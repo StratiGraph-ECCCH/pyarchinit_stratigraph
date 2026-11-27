@@ -1,5 +1,7 @@
 # PyArchInit - StratiGraph: Painel de Sincronizacao
 
+> O painel e a janela da sala seguem a lingua da interface do QGIS; aqui os botoes sao citados como aparecem em portugues.
+
 ## Indice
 1. [Introducao](#introducao)
 2. [Aceder ao Painel](#aceder-ao-painel)
@@ -7,9 +9,10 @@
 4. [Exportar Bundles](#exportar-bundles)
 5. [Sincronizacao](#sincronizacao)
 6. [Gestao da Fila](#gestao-da-fila)
-7. [Configuracao](#configuracao)
-8. [Resolucao de Problemas](#resolucao-de-problemas)
-9. [Perguntas Frequentes](#perguntas-frequentes)
+7. [Enviar um sitio para uma sala StratiGraph](#enviar-um-sitio-para-uma-sala-stratigraph)
+8. [Configuracao](#configuracao)
+9. [Resolucao de Problemas](#resolucao-de-problemas)
+10. [Perguntas Frequentes](#perguntas-frequentes)
 
 ---
 
@@ -98,6 +101,7 @@ Mostra a **marca temporal** e o **resultado** (sucesso ou falha) da tentativa de
 | **Exportar Bundle** | Cria um bundle a partir dos dados locais, valida-o e adiciona-o a fila de sincronizacao |
 | **Sincronizar Agora** | Forca uma tentativa de sincronizacao imediata (apenas disponivel quando online) |
 | **Fila...** | Abre o dialogo de gestao da fila mostrando todas as entradas |
+| **Enviar o sítio para uma sala...** | Inicia sessao num no StratiGraph e leva um sitio para uma sala (ver abaixo) |
 
 ### Registo de Atividade
 
@@ -210,6 +214,122 @@ Este ficheiro persiste entre sessoes do QGIS, de modo que os bundles pendentes n
 
 <!-- IMAGEM: Dialogo da fila mostrando varias entradas -->
 > **Fig. 6**: O dialogo de gestao da fila com entradas de bundles
+
+---
+
+## Enviar um sitio para uma sala StratiGraph
+
+A partir da versao **5.14.0-alpha** o botao **Enviar o sítio para uma sala...** leva um sitio para uma *sala* de um no StratiGraph (StratiGraph Server). O grafo do sitio torna-se o conteudo da sala, onde o EMStudio, o EM Tools e as outras ferramentas do projeto o veem e trabalham nele.
+
+![Painel StratiGraph Sync](images/32_stratigraph_sync/06_sync_panel_send_button.png)
+
+> **Fig. 7**: O painel StratiGraph Sync com o botao **Enviar o sítio para uma sala...**
+
+### Procedimento passo a passo
+
+1. No painel **StratiGraph Sync**, carregar em **Enviar o sítio para uma sala...**
+2. **Nó**: o endereco do no, por exemplo `https://no.example.org/em`. Fica memorizado entre sessoes.
+3. **Sítio**: escolher o sitio. **Id da sala** e **Título da sala** sao preenchidos com o nome do sitio e podem ser alterados; o id da sala e uma so palavra, sem espacos.
+4. Carregar em **Iniciar sessão...**: a pagina de acesso do no abre-se no navegador. Entrar com a sua conta e voltar ao QGIS: a linha **Identidade** mostra o nome e se pode criar salas. Se o nó tiver um cliente Keycloak dedicado ao pyArchInit, o seu nome vai na definição do QGIS `pyArchInit/stratigraph/client_id`; caso contrário usa-se o cliente que o nó indica.
+5. Opcional: **Apenas plano** mostra o que seria enviado sem escrever nada no no.
+6. Carregar em **Enviar o sítio**: o registo indica os nos e as arestas exportados e o resultado.
+
+![Janela Enviar o sitio para uma sala](images/32_stratigraph_sync/07_send_site_dialog.png)
+
+> **Fig. 8**: A janela depois do acesso e do envio do sitio de exemplo para um no de desenvolvimento: 745 operacoes aplicadas, 0 recusadas, a base de dados mantida como referencia
+
+### O que e enviado
+
+- O grafo do sitio inteiro, como um so grafo mesmo quando o sitio tem varias sondagens: assim as relacoes entre unidades de sondagens diferentes viajam com o resto.
+- Os ficheiros citados pelo grafo sao carregados uma so vez. Enviar de novo o mesmo sitio nao duplica nada.
+- **Os ficheiros de base de dados nunca sao carregados** (sqlite, spatialite, gpkg): na sala fica apenas uma referencia. Os outros sitios da base de dados ficam no seu computador.
+- A palavra-passe nunca passa pelo pyArchInit: escreve-se apenas na pagina do no. O token de acesso fica em memoria e perde-se ao fechar a janela.
+
+### Pela linha de comandos
+
+O mesmo envio sem QGIS (sem `--dry-run` escreve de facto; sem `--token` abre o navegador para iniciar sessao):
+
+```bash
+python scripts/stratigraph_send_site.py --db ~/pyarchinit_5/pyarchinit_DB_folder/pyarchinit_db.sqlite \
+    --site "Scavo archeologico" --node https://nodo.example.org/em --room scavo-2026 --dry-run
+```
+
+### Trabalhar com uma sala que ja tem dados
+
+Quando na sala trabalham tambem outros (EMStudio, StratiField, EM Tools), depois de iniciar sessao:
+
+1. **Comparar com a sala** compara o sitio com a sala nos dois sentidos, sem escrever nada: o que a sala tem de novo para o pyArchInit (unidades novas, definicoes alteradas, relacoes) e o que o pyArchInit acrescenta a sala.
+2. **Enviar as alterações** envia para a sala o trabalho feito aqui: unidades e relações novas, campos alterados aqui, relações retiradas aqui. O que mudou só na sala não é tocado; um campo alterado dos dois lados é um conflito e só é mostrado (ver «Sincronização com memória»).
+3. **Trazer da sala** traz a sala para as fichas do pyArchInit (UE, definicoes, periodizacao, relacoes), reconhecendo cada ficha pelo seu identificador. Se o pull retirasse relacoes locais que a sala nao conhece, a janela enumera-as e pede confirmacao.
+
+Com **Trazer da sala** tambem se pode reconstruir um sitio numa base de dados que nao o tem: as unidades voltam com numero, tipo, definicoes e periodizacao. As unidades de continuidade (CON) nao viajam: o pyArchInit regenera-as com **Genera continuita**.
+
+A sala recebe a ficha UE inteira, nao apenas os campos do grafo: descricao, interpretacao, cor, consistencia, cotas, medidas, sondagem, compartimento, quadricula, sector, os campos de alvenaria (USM). Uma ficha reconstruida a partir de uma sala e igual a original; as relacoes mudam apenas na escrita (com area e sitio). Uma sala enviada com uma versao anterior do pyArchInit tem apenas os campos do grafo: a comparacao mostra muitos campos diferentes; basta um novo **Enviar o sítio** para a completar.
+
+Tudo isto vale tanto para SQLite como para PostgreSQL. Para reconstruir um sitio basta uma base de dados do pyArchInit criada e vazia, aberta no pyArchInit: **Trazer da sala** preenche-a (sitio, fichas, periodizacao, relacoes, media). As relacoes tem sempre quatro elementos: tipo, UE, area, sitio.
+
+![Comparacao com a sala](images/32_stratigraph_sync/08_compare_with_room.png)
+
+> **Fig. 9**: A comparacao com uma sala em que se trabalhou tambem no EMStudio: uma UE nova e uma definicao revista na sala, uma UE nova do pyArchInit para enviar
+
+### Fotografias e media na sala
+
+As fotografias, os videos, os modelos 3D e os documentos ligados as fichas UE viajam com o sitio, nos dois sentidos. Os ortofotomapas e os outros raster ficam de fora: sao camadas do QGIS, nao media do pyArchInit.
+
+- **Enviar o sítio** e **Enviar as alterações** carregam cada ficheiro no deposito da sala uma unica vez: um ficheiro que a sala ja tem (mesmo conteudo) nao e reenviado. Se o original ja nao esta no disco, usa-se a copia da pasta Resize.
+- **Trazer da sala** descarrega os media novos para a pasta `stratigraph_media/<sala>` da home do pyArchInit, cria miniatura e copia como ao carregar um ficheiro a partir da ficha e liga-os a sua UE, com descricao e etiquetas. Um media que a base de dados ja tem (reconhecido pelo seu identificador) nao e descarregado de novo: verifica-se apenas a ligacao.
+- Os media de achados, ceramica, sepulturas e estruturas ficam por agora locais: a janela conta-os.
+
+![Uma fotografia nova enviada a sala](images/32_stratigraph_sync/09_room_media.png)
+
+> **Fig. 10**: Uma fotografia acrescentada a UE 3 depois do envio do sitio: a comparacao encontra-a e Enviar as alterações carrega o ficheiro e a sua ligacao
+
+### Sincronização com memória
+
+Depois do primeiro **Trazer da sala** (ou do primeiro **Enviar o sítio**) o pyArchInit lembra-se da sala tal como era nesse momento: a *base* comum, guardada na pasta `stratigraph_rooms` da home do pyArchInit, uma por base de dados, sítio e sala. A partir daí:
+
+- a comparação lê da sala **só as novidades** desde a última sincronização, não o documento inteiro;
+- cada diferença tem um autor: **alterado aqui** (envia-se), **alterado na sala** (trá-lo o «Trazer»), **alterado dos dois lados** (conflito, mostrado com os dois valores), **retirado na sala** (retira-se também aqui), **retirado aqui** (envia-se);
+- **Trazer da sala** nunca sobrescreve em silêncio trabalho ainda não enviado: se houver alterações locais, conflitos, relações retiradas aqui, a janela lista-os e aconselha enviá-los primeiro. Num conflito confirmado ganha o valor da sala.
+- os campos que o pyArchInit **calcula** (ordem estratigráfica, código de período, datação) nunca são alterações nem conflitos: no fim do trazer o pyArchInit recalcula-os sozinho, como os botões da ficha UE;
+- **as relações são um conjunto**: as acrescentadas aqui e ainda não enviadas mantêm-se depois do trazer, juntamente com as que outros acrescentaram na sala;
+- se confirmar um trazer que substitui valores locais, esses valores **não se perdem**: **Repor os valores substituídos** repõe-nos, e voltam a ser alterações a enviar.
+
+As unidades que o trazer deixa de fora de propósito (as continuidades CON geradas e os seus media) ficam na sala e não contam como remoções. Funciona da mesma forma com SQLite e PostgreSQL.
+
+![Comparação a três vias](images/32_stratigraph_sync/10_three_way_compare.png)
+
+> **Fig. 11**: A comparação depois de uma sincronização: um campo alterado aqui a enviar, um alterado na sala a trazer, um conflito no mesmo campo
+
+### Geometrias: sítio, sondagens, áreas e cortes
+
+Com o sítio viajam também os desenhos das camadas SIG do pyArchInit, como pegadas no seu próprio sistema de referência: o polígono do **sítio** (`pyarchinit_siti_polygonal`), as **sondagens** (`pyarchinit_sondaggi`), **áreas e sectores** (`pyarchinit_ripartizioni_spaziali`) e os **cortes**, ou seja as UE negativas (`pyunitastratigrafiche`). Partem do SQLite e do PostGIS.
+
+**Trazer da sala** volta a escrevê-los nas camadas, SpatiaLite ou PostGIS, no sistema de referência da camada: um elemento que falta é acrescentado, um igual não é tocado, e um elemento **desenhado aqui de outra forma fica como está** e é assinalado: o trazer nunca sobrescreve um desenho local.
+
+Ortofotomapas e rasters ficam no QGIS.
+
+### Plantas de escavação: os polígonos das UE positivas
+
+Os polígonos das UE positivas não são a geometria da unidade (para o Extended Matrix é o modelo 3D) mas a sua **documentação**: viajam como **plantas de escavação**, na forma acordada com a equipa do s3dgraphy.
+
+- O sítio tem **um só documento**, «Piante di scavo · *sítio*», que fica aberto enquanto a escavação continua.
+- Cada **planta** é o conjunto dos polígonos desenhados para uma UE numa data, na camada das UE ou na das USM. Na sala é um modelo de representação documental (RMDoc) do documento, ligado à sua UE.
+- A geometria é um **ficheiro GeoJSON** com o seu sistema de referência, um por planta, carregado no armazém da sala como as fotografias. O grafo só leva o nó, as suas ligações e o endereço do ficheiro.
+
+**Enviar o sítio** envia as plantas com as fichas. **Trazer da sala** descarrega as que faltam aqui e escreve-as nas camadas `pyunitastratigrafiche` e `pyunitastratigrafiche_usm`, com as suas colunas (tipo, desenhador, data…). Uma planta que já existe aqui, igual ou diferente, nunca é tocada: a diferente é assinalada no registo. Um polígono desenhado sobre uma UE que as fichas não têm fica de fora, e o registo di-lo.
+
+As plantas são documentação, não fichas: nunca aparecem entre as alterações a enviar. Uma planta nova desenhada aqui chega à sala com um novo **Enviar o sítio**.
+
+### Problemas frequentes
+
+| Mensagem | O que fazer |
+|----------|-------------|
+| `401` ou sessao expirada | A sessao renova-se sozinha enquanto se trabalha; se expirou por completo (muitas horas sem uso) clique de novo em **Iniciar sessão...** |
+| ⚠ «O número … pertence a várias unidades» | Na mesma área duas unidades têm o mesmo número e tipo diferente: as relações indicam a unidade só com número, área e sítio, por isso na sala chegam às duas. Renumerar uma delas antes de enviar |
+| `403` / *may create rooms: False* | A conta nao tem um papel na sala ou nao pode criar salas: perguntar ao administrador do no |
+| `CERTIFICATE_VERIFY_FAILED` | O no usa um certificado local (no de desenvolvimento ou de campo): instalar a sua CA no computador, ou usar `--ca-file` na linha de comandos |
+| `409 ... already declared` | A sala existe e pertence a outro utilizador: escolher outro id |
 
 ---
 

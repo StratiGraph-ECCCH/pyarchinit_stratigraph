@@ -1,5 +1,7 @@
 # PyArchInit - StratiGraph: Panoul de sincronizare
 
+> Panoul si fereastra camerei urmeaza limba interfetei QGIS; aici butoanele sunt citate asa cum apar in romana.
+
 ## Cuprins
 1. [Introducere](#introducere)
 2. [Accesarea panoului](#accesarea-panoului)
@@ -7,9 +9,10 @@
 4. [Exportul pachetelor](#exportul-pachetelor)
 5. [Sincronizare](#sincronizare)
 6. [Gestionarea cozii](#gestionarea-cozii)
-7. [Configurare](#configurare)
-8. [Depanare](#depanare)
-9. [Intrebari frecvente](#intrebari-frecvente)
+7. [Trimiterea unui sit intr-o camera StratiGraph](#trimiterea-unui-sit-intr-o-camera-stratigraph)
+8. [Configurare](#configurare)
+9. [Depanare](#depanare)
+10. [Intrebari frecvente](#intrebari-frecvente)
 
 ---
 
@@ -97,8 +100,9 @@ Afiseaza **marca temporala** si **rezultatul** (succes sau esec) al celei mai re
 | Buton | Actiune |
 |-------|---------|
 | **Export pachet** | Creeaza un pachet din datele locale, il valideaza si il adauga in coada de sincronizare |
-| **Sincronizeaza acum** | Forteaza o tentativa imediata de sincronizare (disponibil doar cand este online) |
+| **Sincronizează acum** | Forteaza o tentativa imediata de sincronizare (disponibil doar cand este online) |
 | **Coada...** | Deschide dialogul de gestionare a cozii care afiseaza toate intrarile |
+| **Trimite situl într-o cameră...** | Se autentifica pe un nod StratiGraph si aduce un sit intr-o camera (vezi mai jos) |
 
 ### Jurnalul de activitate
 
@@ -153,10 +157,10 @@ Procesul de sincronizare automata:
 Daca doriti sa fortati o tentativa imediata de sincronizare:
 
 1. Asigurati-va ca indicatorul de conexiune arata **Online**
-2. Faceti clic pe butonul **Sincronizeaza acum**
+2. Faceti clic pe butonul **Sincronizează acum**
 3. Sistemul incearca imediat sa incarce toate pachetele in asteptare
 
-Butonul **Sincronizeaza acum** este eficient doar cand sistemul este online.
+Butonul **Sincronizează acum** este eficient doar cand sistemul este online.
 
 ### Reincercare automata cu intarziere exponentiala
 
@@ -173,7 +177,7 @@ Daca o incarcare esueaza, sistemul **nu renunta**. In schimb, reincearca automat
 Aceasta previne supraincarcarea serverului cand este temporar indisponibil, asigurand in acelasi timp livrarea eventuala.
 
 <!-- IMAGINE: Butonul Sincronizeaza acum si indicatorul de conexiune -->
-> **Fig. 5**: Butonul "Sincronizeaza acum" si indicatorul starii conexiunii
+> **Fig. 5**: Butonul "Sincronizează acum" si indicatorul starii conexiunii
 
 ---
 
@@ -211,6 +215,122 @@ Acest fisier persista intre sesiunile QGIS, deci pachetele in asteptare nu se pi
 
 <!-- IMAGINE: Dialogul cozii care afiseaza mai multe intrari -->
 > **Fig. 6**: Dialogul de gestionare a cozii cu intrarile pachetelor
+
+---
+
+## Trimiterea unui sit intr-o camera StratiGraph
+
+Incepand cu versiunea **5.14.0-alpha**, butonul **Trimite situl într-o cameră...** aduce un sit intr-o *camera* a unui nod StratiGraph (StratiGraph Server). Graful sitului devine continutul camerei, unde EMStudio, EM Tools si celelalte instrumente ale proiectului il vad si lucreaza cu el.
+
+![Panoul StratiGraph Sync](images/32_stratigraph_sync/06_sync_panel_send_button.png)
+
+> **Fig. 7**: Panoul StratiGraph Sync cu butonul **Trimite situl într-o cameră...**
+
+### Procedura pas cu pas
+
+1. In panoul **StratiGraph Sync**, apasati **Trimite situl într-o cameră...**
+2. **Nod**: adresa nodului, de exemplu `https://nod.example.org/em`. Este retinuta intre sesiuni.
+3. **Sit**: alegeti situl. **Id-ul camerei** si **Titlul camerei** se completeaza din numele sitului si pot fi modificate; id-ul camerei este un singur cuvant, fara spatii.
+4. Apasati **Autentificare...**: pagina de autentificare a nodului se deschide in browser. Autentificati-va cu contul propriu si reveniti in QGIS: randul **Identitate** arata numele si daca puteti crea camere. Dacă nodul are un client Keycloak dedicat pyArchInit, numele lui se pune în setarea QGIS `pyArchInit/stratigraph/client_id`; altfel se folosește clientul indicat de nod.
+5. Optional: **Doar plan** arata ce s-ar trimite fara sa scrie nimic pe nod.
+6. Apasati **Trimite situl**: jurnalul arata nodurile si muchiile exportate si rezultatul.
+
+![Fereastra Trimite situl intr-o camera](images/32_stratigraph_sync/07_send_site_dialog.png)
+
+> **Fig. 8**: Fereastra dupa autentificare si trimiterea sitului de exemplu catre un nod de dezvoltare: 745 de operatii aplicate, 0 refuzate, baza de date pastrata ca referinta
+
+### Ce se trimite
+
+- Graful intregului sit, ca un singur graf chiar daca situl are mai multe sondaje: astfel relatiile dintre unitati din sondaje diferite calatoresc impreuna cu restul.
+- Fisierele citate de graf sunt incarcate o singura data. Retrimiterea aceluiasi sit nu dubleaza nimic.
+- **Fisierele de baza de date nu sunt incarcate niciodata** (sqlite, spatialite, gpkg): in camera ramane doar o referinta. Celelalte situri din baza de date raman pe calculatorul dumneavoastra.
+- Parola nu trece niciodata prin pyArchInit: se scrie doar pe pagina nodului. Tokenul de acces ramane in memorie si se pierde la inchiderea ferestrei.
+
+### Din linia de comanda
+
+Aceeasi trimitere fara QGIS (fara `--dry-run` scrie efectiv; fara `--token` deschide browserul pentru autentificare):
+
+```bash
+python scripts/stratigraph_send_site.py --db ~/pyarchinit_5/pyarchinit_DB_folder/pyarchinit_db.sqlite \
+    --site "Scavo archeologico" --node https://nodo.example.org/em --room scavo-2026 --dry-run
+```
+
+### Lucrul cu o camera care contine deja date
+
+Cand in camera lucreaza si altii (EMStudio, StratiField, EM Tools), dupa autentificare:
+
+1. **Compară cu camera** compara situl cu camera in ambele sensuri, fara sa scrie nimic: ce are nou camera pentru pyArchInit (unitati noi, definitii schimbate, relatii) si ce adauga pyArchInit in camera.
+2. **Trimite modificările** trimite camerei munca făcută aici: unități și relații noi, câmpuri schimbate aici, relații eliminate aici. Ce s-a schimbat doar în cameră nu este atins; un câmp schimbat de ambele părți este un conflict și doar se afișează (vezi «Sincronizare cu memorie»).
+3. **Adu din cameră** aduce camera in fisele pyArchInit (US, definitii, periodizare, relatii), recunoscand fiecare fisa dupa identificatorul ei. Daca pull-ul ar elimina relatii locale pe care camera nu le cunoaste, fereastra le enumera si cere confirmare.
+
+Cu **Adu din cameră** se poate si reconstrui un sit intr-o baza de date care nu il are: unitatile revin cu numar, tip, definitii si periodizare. Unitatile de continuitate (CON) nu calatoresc: pyArchInit le regenereaza cu **Genera continuita**.
+
+Camera primeste fisa US intreaga, nu doar campurile grafului: descriere, interpretare, culoare, consistenta, cote, dimensiuni, sondaj, incapere, carou, sector, campurile de zidarie (USM). O fisa reconstruita dintr-o camera este identica cu originalul; relatiile se schimba doar in scriere (cu zona si situl). O camera trimisa cu o versiune anterioara de pyArchInit are doar campurile grafului: comparatia arata multe campuri diferite; un nou **Trimite situl** o completeaza.
+
+Toate acestea functioneaza atat cu SQLite cat si cu PostgreSQL. Pentru a reconstrui un sit ajunge o baza de date pyArchInit creata si goala, deschisa in pyArchInit: **Adu din cameră** o populeaza (sit, fise, periodizare, relatii, media). Relatiile au mereu patru elemente: tip, US, zona, sit.
+
+![Comparatia cu camera](images/32_stratigraph_sync/08_compare_with_room.png)
+
+> **Fig. 9**: Comparatia cu o camera in care s-a lucrat si in EMStudio: o US noua si o definitie revizuita in camera, o US noua din pyArchInit de trimis
+
+### Fotografii si media in camera
+
+Fotografiile, videoclipurile, modelele 3D si documentele legate de fisele US calatoresc cu situl, in ambele sensuri. Ortofotografiile si celelalte rastere raman deoparte: sunt straturi QGIS, nu media pyArchInit.
+
+- **Trimite situl** si **Trimite modificările** incarca fiecare fisier in depozitul camerei o singura data: un fisier pe care camera il are deja (acelasi continut) nu se retrimite. Daca originalul nu mai este pe disc, se foloseste copia din folderul Resize.
+- **Adu din cameră** descarca media noi in folderul `stratigraph_media/<camera>` din home-ul pyArchInit, creeaza miniatura si copia ca la incarcarea unui fisier din fisa si le leaga de US-ul lor, cu descriere si etichete. Un media pe care baza de date il are deja (recunoscut dupa identificator) nu se descarca din nou: se verifica doar legatura.
+- Media pentru artefacte, ceramica, morminte si structuri raman deocamdata locale: fereastra le numara.
+
+![O fotografie noua trimisa in camera](images/32_stratigraph_sync/09_room_media.png)
+
+> **Fig. 10**: O fotografie adaugata la US 3 dupa trimiterea sitului: comparatia o gaseste si Trimite modificările incarca fisierul si legatura
+
+### Sincronizare cu memorie
+
+După prima **Adu din cameră** (sau prima **Trimite situl**) pyArchInit își amintește camera așa cum era în acel moment: *baza* comună, salvată în folderul `stratigraph_rooms` din home-ul pyArchInit, câte una pentru fiecare bază de date, sit și cameră. De atunci:
+
+- comparația citește din cameră **doar noutățile** de la ultima sincronizare, nu tot documentul;
+- fiecare diferență are un autor: **schimbat aici** (se trimite), **schimbat în cameră** (o aduce aducerea), **schimbat de ambele părți** (conflict, afișat cu ambele valori), **eliminat în cameră** (se elimină și aici), **eliminat aici** (se trimite);
+- **Adu din cameră** nu suprascrie niciodată în tăcere munca încă netrimisă: dacă există modificări locale, conflicte, relații eliminate aici, fereastra le enumeră și recomandă trimiterea lor mai întâi. Într-un conflict confirmat câștigă valoarea camerei.
+- câmpurile pe care pyArchInit le **calculează** (ordinea stratigrafică, codul perioadei, datarea) nu sunt niciodată modificări sau conflicte: la sfârșitul aducerii pyArchInit le recalculează singur, ca butoanele fișei US;
+- **relațiile sunt o mulțime**: cele adăugate aici și încă netrimise rămân după aducere, împreună cu cele adăugate de alții în cameră;
+- dacă confirmați o aducere care înlocuiește valori locale, acele valori **nu se pierd**: **Restaurează valorile înlocuite** le pune la loc, și redevin modificări de trimis.
+
+Unitățile pe care aducerea le lasă deoparte intenționat (continuitățile CON generate și media lor) rămân în cameră și nu contează ca eliminări. Funcționează la fel cu SQLite și PostgreSQL.
+
+![Comparație în trei căi](images/32_stratigraph_sync/10_three_way_compare.png)
+
+> **Fig. 11**: Comparația după o sincronizare: un câmp schimbat aici de trimis, unul schimbat în cameră de adus, un conflict pe același câmp
+
+### Geometrii: sit, sondaje, zone și tăieturi
+
+Odată cu situl călătoresc și desenele straturilor GIS din pyArchInit, ca amprente în propriul sistem de referință: poligonul **sitului** (`pyarchinit_siti_polygonal`), **sondajele** (`pyarchinit_sondaggi`), **zonele și sectoarele** (`pyarchinit_ripartizioni_spaziali`) și **tăieturile**, adică US negative (`pyunitastratigrafiche`). Pleacă din SQLite și din PostGIS.
+
+**Adu din cameră** le scrie înapoi în straturi, SpatiaLite sau PostGIS, în sistemul de referință al stratului: un element care lipsește este adăugat, unul identic nu este atins, iar un element **desenat altfel aici rămâne cum este** și este semnalat: aducerea nu suprascrie niciodată un desen local.
+
+Ortofotografiile și rasterele rămân în QGIS.
+
+### Planuri de săpătură: poligoanele US pozitive
+
+Poligoanele US pozitive nu sunt geometria unității (pentru Extended Matrix aceasta este modelul 3D), ci **documentația** ei: călătoresc ca **planuri de săpătură**, în forma convenită cu echipa s3dgraphy.
+
+- Situl are **un singur document**, «Piante di scavo · *sit*», care rămâne deschis cât timp săpătura continuă.
+- Fiecare **plan** este mulțimea poligoanelor desenate pentru o US la o dată, în stratul US sau în stratul USM. În cameră este un model de reprezentare documentară (RMDoc) al documentului, legat de US-ul său.
+- Geometria este un **fișier GeoJSON** cu sistemul său de referință, câte unul pe plan, încărcat în depozitul camerei ca fotografiile. Graful poartă doar nodul, legăturile lui și adresa fișierului.
+
+**Trimite situl** trimite planurile împreună cu fișele. **Adu din cameră** descarcă planurile care lipsesc aici și le scrie în straturile `pyunitastratigrafiche` și `pyunitastratigrafiche_usm`, cu coloanele lor (tip, desenator, dată…). Un plan care există deja aici, identic sau nu, nu este atins niciodată: unul diferit este semnalat în jurnal. Un poligon desenat pe o US pe care fișele nu o au rămâne afară, iar jurnalul o spune.
+
+Planurile sunt documentație, nu fișe: nu apar niciodată printre modificările de trimis. Un plan nou desenat aici ajunge în cameră cu un nou **Trimite situl**.
+
+### Probleme frecvente
+
+| Mesaj | Ce trebuie facut |
+|-------|------------------|
+| `401` sau autentificare expirata | Sesiunea se reinnoieste singura in timpul lucrului; daca a expirat complet (multe ore nefolosita) apasati din nou **Autentificare...** |
+| ⚠ «Numărul … aparține mai multor unități» | În aceeași zonă două unități au același număr și tip diferit: relațiile indică unitatea doar prin număr, zonă și sit, deci în cameră ajung la ambele. Renumerotați una dintre ele înainte de trimitere |
+| `403` / *may create rooms: False* | Contul nu are un rol in camera sau nu poate crea camere: intrebati administratorul nodului |
+| `CERTIFICATE_VERIFY_FAILED` | Nodul foloseste un certificat local (nod de dezvoltare sau de teren): instalati-i autoritatea de certificare pe calculator, sau folositi `--ca-file` in linia de comanda |
+| `409 ... already declared` | Camera exista si apartine altui utilizator: alegeti alt id |
 
 ---
 

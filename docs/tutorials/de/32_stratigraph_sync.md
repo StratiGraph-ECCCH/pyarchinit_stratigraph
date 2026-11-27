@@ -1,5 +1,7 @@
 # PyArchInit - StratiGraph: Synchronisierungs-Panel
 
+> Das Panel und das Raumfenster folgen der Sprache der QGIS-Oberflaeche; die Schaltflaechen sind hier so genannt, wie sie auf Deutsch erscheinen.
+
 ## Inhaltsverzeichnis
 1. [Einfuehrung](#einfuehrung)
 2. [Zugriff auf das Panel](#zugriff-auf-das-panel)
@@ -7,9 +9,10 @@
 4. [Bundles exportieren](#bundles-exportieren)
 5. [Synchronisierung](#synchronisierung)
 6. [Warteschlangen-Verwaltung](#warteschlangen-verwaltung)
-7. [Konfiguration](#konfiguration)
-8. [Fehlerbehebung](#fehlerbehebung)
-9. [Haeufig gestellte Fragen](#haeufig-gestellte-fragen)
+7. [Eine Fundstelle in einen StratiGraph-Raum senden](#eine-fundstelle-in-einen-stratigraph-raum-senden)
+8. [Konfiguration](#konfiguration)
+9. [Fehlerbehebung](#fehlerbehebung)
+10. [Haeufig gestellte Fragen](#haeufig-gestellte-fragen)
 
 ---
 
@@ -96,9 +99,10 @@ Zeigt den **Zeitstempel** und das **Ergebnis** (Erfolg oder Fehlschlag) des letz
 
 | Schaltflaeche | Aktion |
 |---------------|--------|
-| **Export Bundle** | Erstellt ein Bundle aus Ihren lokalen Daten, validiert es und fuegt es der Synchronisierungs-Warteschlange hinzu |
-| **Sync Now** | Erzwingt einen sofortigen Synchronisierungsversuch (nur verfuegbar wenn online) |
-| **Queue...** | Oeffnet den Warteschlangen-Verwaltungsdialog mit allen Eintraegen |
+| **Paket exportieren** | Erstellt ein Bundle aus Ihren lokalen Daten, validiert es und fuegt es der Synchronisierungs-Warteschlange hinzu |
+| **Jetzt synchronisieren** | Erzwingt einen sofortigen Synchronisierungsversuch (nur verfuegbar wenn online) |
+| **Warteschlange...** | Oeffnet den Warteschlangen-Verwaltungsdialog mit allen Eintraegen |
+| **Fundstelle an einen Raum senden...** | Meldet sich an einem StratiGraph-Knoten an und bringt eine Fundstelle in einen Raum (siehe unten) |
 
 ### Aktivitaetsprotokoll
 
@@ -117,7 +121,7 @@ Das Exportieren eines Bundles verpackt Ihre lokalen archaeologischen Daten in ei
 
 1. Stellen Sie sicher, dass Sie alle aktuelle Arbeit in PyArchInit gespeichert haben
 2. Oeffnen Sie das StratiGraph Sync-Panel (falls nicht bereits sichtbar)
-3. Klicken Sie auf die Schaltflaeche **Export Bundle**
+3. Klicken Sie auf die Schaltflaeche **Paket exportieren**
 4. Das System fuehrt automatisch drei Operationen aus:
    - **Export**: Lokale Daten werden in eine Bundle-Datei verpackt
    - **Validierung**: Das Bundle wird auf Vollstaendigkeit und Datenintegritaet geprueft
@@ -129,8 +133,8 @@ Das Exportieren eines Bundles verpackt Ihre lokalen archaeologischen Daten in ei
 
 Ein Bundle enthaelt alle archaeologischen Entitaeten, die UUIDs haben (siehe Tutorial 31 fuer UUID-Details). Jede Entitaet wird durch ihre `entity_uuid` identifiziert, wodurch sichergestellt wird, dass derselbe Datensatz immer auf dem Server erkannt wird.
 
-<!-- IMAGE: Export Bundle-Schaltflaeche und Statusuebergang -->
-> **Abb. 4**: Klick auf "Export Bundle" und Beobachtung der Statusaenderungen im Panel
+<!-- IMAGE: Paket exportieren-Schaltflaeche und Statusuebergang -->
+> **Abb. 4**: Klick auf "Paket exportieren" und Beobachtung der Statusaenderungen im Panel
 
 ---
 
@@ -153,10 +157,10 @@ Der automatische Synchronisierungsprozess:
 Wenn Sie einen sofortigen Synchronisierungsversuch erzwingen moechten:
 
 1. Stellen Sie sicher, dass die Verbindungsanzeige **Online** zeigt
-2. Klicken Sie auf die Schaltflaeche **Sync Now**
+2. Klicken Sie auf die Schaltflaeche **Jetzt synchronisieren**
 3. Das System versucht sofort, alle ausstehenden Bundles hochzuladen
 
-Die Schaltflaeche **Sync Now** ist nur wirksam, wenn das System online ist.
+Die Schaltflaeche **Jetzt synchronisieren** ist nur wirksam, wenn das System online ist.
 
 ### Automatischer Retry mit exponentiellem Backoff
 
@@ -172,14 +176,14 @@ Wenn ein Upload fehlschlaegt, gibt das System **nicht** auf. Stattdessen versuch
 
 Dies verhindert eine Ueberlastung des Servers bei voruebergehender Nichtverfuegbarkeit und stellt gleichzeitig die endgueltige Zustellung sicher.
 
-<!-- IMAGE: Sync Now-Schaltflaeche und Verbindungsanzeige -->
-> **Abb. 5**: Die "Sync Now"-Schaltflaeche und die Verbindungsstatusanzeige
+<!-- IMAGE: Jetzt synchronisieren-Schaltflaeche und Verbindungsanzeige -->
+> **Abb. 5**: Die "Jetzt synchronisieren"-Schaltflaeche und die Verbindungsstatusanzeige
 
 ---
 
 ## Warteschlangen-Verwaltung
 
-Die Schaltflaeche **Queue...** oeffnet einen detaillierten Dialog, in dem Sie alle Bundles in der Synchronisierungs-Warteschlange einsehen koennen.
+Die Schaltflaeche **Warteschlange...** oeffnet einen detaillierten Dialog, in dem Sie alle Bundles in der Synchronisierungs-Warteschlange einsehen koennen.
 
 ### Spalten des Warteschlangen-Dialogs
 
@@ -211,6 +215,122 @@ Diese Datei bleibt zwischen QGIS-Sitzungen erhalten, sodass ausstehende Bundles 
 
 <!-- IMAGE: Warteschlangen-Dialog mit mehreren Eintraegen -->
 > **Abb. 6**: Der Warteschlangen-Verwaltungsdialog mit Bundle-Eintraegen
+
+---
+
+## Eine Fundstelle in einen StratiGraph-Raum senden
+
+Ab Version **5.14.0-alpha** bringt die Schaltflaeche **Fundstelle an einen Raum senden...** eine Fundstelle in einen *Raum* eines StratiGraph-Knotens (StratiGraph Server). Der Graph der Fundstelle wird zum Inhalt des Raums, wo EMStudio, EM Tools und die anderen Werkzeuge des Projekts ihn sehen und bearbeiten.
+
+![Panel StratiGraph Sync](images/32_stratigraph_sync/06_sync_panel_send_button.png)
+
+> **Fig. 7**: Das Panel StratiGraph Sync mit der Schaltflaeche **Fundstelle an einen Raum senden...**
+
+### Schritt-fuer-Schritt-Anleitung
+
+1. Im Panel **StratiGraph Sync** auf **Fundstelle an einen Raum senden...** klicken.
+2. **Knoten**: die Adresse des Knotens, zum Beispiel `https://knoten.example.org/em`. Sie wird zwischen den Sitzungen gespeichert.
+3. **Fundstelle**: die Fundstelle waehlen. **Raum-ID** und **Raumtitel** werden aus dem Namen der Fundstelle ausgefuellt und koennen geaendert werden; die Raum-ID ist ein Wort ohne Leerzeichen.
+4. Auf **Anmelden...** klicken: die Anmeldeseite des Knotens oeffnet sich im Browser. Mit dem eigenen Konto anmelden und zu QGIS zurueckkehren: die Zeile **Identität** zeigt den Namen und ob Raeume erstellt werden duerfen. Hat der Knoten einen eigenen Keycloak-Client für pyArchInit, gehört sein Name in die QGIS-Einstellung `pyArchInit/stratigraph/client_id`; sonst wird der vom Knoten genannte Client verwendet.
+5. Optional: **Nur planen** zeigt, was gesendet wuerde, ohne etwas auf dem Knoten zu schreiben.
+6. Auf **Fundstelle senden** klicken: das Protokoll nennt die exportierten Knoten und Kanten und das Ergebnis.
+
+![Fenster Fundstelle an einen Raum senden](images/32_stratigraph_sync/07_send_site_dialog.png)
+
+> **Fig. 8**: Das Fenster nach der Anmeldung und dem Senden der Beispiel-Fundstelle an einen Entwicklungsknoten: 745 Operationen angewendet, 0 abgelehnt, die Datenbank als Verweis behalten
+
+### Was gesendet wird
+
+- Der Graph der ganzen Fundstelle, als ein einziger Graph auch bei mehreren Sondagen: so reisen die Beziehungen zwischen Einheiten verschiedener Sondagen mit.
+- Vom Graphen zitierte Dateien werden nur einmal hochgeladen. Erneutes Senden derselben Fundstelle verdoppelt nichts.
+- **Datenbankdateien werden nie hochgeladen** (sqlite, spatialite, gpkg): im Raum bleibt nur ein Verweis. Die anderen Fundstellen der Datenbank bleiben auf dem eigenen Rechner.
+- Das Passwort geht nie durch pyArchInit: es wird nur auf der Seite des Knotens eingegeben. Das Zugangstoken bleibt im Speicher und verfaellt beim Schliessen des Fensters.
+
+### Ueber die Kommandozeile
+
+Dieselbe Uebertragung ohne QGIS (ohne `--dry-run` wird wirklich geschrieben; ohne `--token` oeffnet sich der Browser zur Anmeldung):
+
+```bash
+python scripts/stratigraph_send_site.py --db ~/pyarchinit_5/pyarchinit_DB_folder/pyarchinit_db.sqlite \
+    --site "Scavo archeologico" --node https://nodo.example.org/em --room scavo-2026 --dry-run
+```
+
+### Mit einem Raum arbeiten, der bereits Daten enthaelt
+
+Wenn auch andere im Raum arbeiten (EMStudio, StratiField, EM Tools), nach der Anmeldung:
+
+1. **Mit dem Raum vergleichen** vergleicht die Fundstelle mit dem Raum in beide Richtungen, ohne etwas zu schreiben: was der Raum Neues fuer pyArchInit hat (neue Einheiten, geaenderte Definitionen, Beziehungen) und was pyArchInit dem Raum hinzufuegt.
+2. **Änderungen senden** sendet dem Raum die hier geleistete Arbeit: neue Einheiten und Beziehungen, hier geänderte Felder, hier entfernte Beziehungen. Was sich nur im Raum geändert hat, bleibt unberührt; ein auf beiden Seiten geändertes Feld ist ein Konflikt und wird nur angezeigt (siehe «Synchronisation mit Gedächtnis»).
+3. **Aus dem Raum holen** bringt den Raum in die Datenblaetter von pyArchInit (SE, Definitionen, Periodisierung, Beziehungen) und erkennt jedes Blatt an seiner Kennung. Wuerde der Pull lokale Beziehungen entfernen, die der Raum nicht kennt, listet das Fenster sie auf und fragt nach Bestaetigung.
+
+Mit **Aus dem Raum holen** laesst sich auch eine Fundstelle in einer Datenbank wiederherstellen, die sie nicht enthaelt: die Einheiten kommen mit Nummer, Typ, Definitionen und Periodisierung zurueck. Kontinuitaetseinheiten (CON) reisen nicht mit: pyArchInit erzeugt sie mit **Genera continuita** neu.
+
+Der Raum erhaelt den ganzen SE-Datensatz, nicht nur die Felder des Graphen: Beschreibung, Interpretation, Farbe, Konsistenz, Hoehen, Masse, Sondage, Raum, Quadrat, Sektor, die Mauerwerksfelder (USM). Ein aus einem Raum wiederhergestellter Datensatz gleicht dem Original; die Beziehungen aendern sich nur in der Schreibweise (mit Areal und Fundstelle). Ein Raum, der mit einer frueheren pyArchInit-Version gesendet wurde, enthaelt nur die Felder des Graphen: der Vergleich zeigt viele abweichende Felder; ein neues **Fundstelle senden** vervollstaendigt ihn.
+
+All das gilt fuer SQLite wie fuer PostgreSQL. Um eine Fundstelle wiederherzustellen, genuegt eine leere, in pyArchInit angelegte und geoeffnete Datenbank: **Aus dem Raum holen** fuellt sie (Fundstelle, Datensaetze, Periodisierung, Beziehungen, Medien). Beziehungen haben immer vier Elemente: Typ, SE, Areal, Fundstelle.
+
+![Vergleich mit dem Raum](images/32_stratigraph_sync/08_compare_with_room.png)
+
+> **Fig. 9**: Der Vergleich mit einem Raum, in dem auch in EMStudio gearbeitet wurde: eine neue SE und eine ueberarbeitete Definition im Raum, eine neue SE aus pyArchInit zum Senden
+
+### Fotos und Medien im Raum
+
+Fotos, Videos, 3D-Modelle und Dokumente, die mit SE-Datensaetzen verknuepft sind, reisen mit der Fundstelle, in beide Richtungen. Orthofotos und andere Raster bleiben aussen vor: sie sind QGIS-Layer, keine pyArchInit-Medien.
+
+- **Fundstelle senden** und **Änderungen senden** laden jede Datei nur einmal in den Speicher des Raums: eine Datei, die der Raum schon hat (gleicher Inhalt), wird nicht erneut gesendet. Ist das Original nicht mehr auf der Festplatte, wird die Kopie im Resize-Ordner verwendet.
+- **Aus dem Raum holen** laedt neue Medien in den Ordner `stratigraph_media/<Raum>` des pyArchInit-Home, erzeugt Vorschau und Kopie wie beim Laden einer Datei aus dem Formular und verknuepft sie mit ihrer SE, mit Beschreibung und Tags. Ein Medium, das die Datenbank schon hat (an seiner Kennung erkannt), wird nicht erneut geladen: nur die Verknuepfung wird geprueft.
+- Medien von Funden, Keramik, Graebern und Strukturen bleiben vorerst lokal: das Fenster zaehlt sie.
+
+![Ein neues Foto an den Raum gesendet](images/32_stratigraph_sync/09_room_media.png)
+
+> **Fig. 10**: Ein Foto, das nach dem Senden der Fundstelle zur SE 3 hinzugefuegt wurde: der Vergleich findet es und Änderungen senden laedt Datei und Verknuepfung hoch
+
+### Synchronisation mit Gedächtnis
+
+Nach dem ersten **Aus dem Raum holen** (oder dem ersten **Fundstelle senden**) merkt sich pyArchInit den Raum, wie er in diesem Moment war: die gemeinsame *Basis*, gespeichert im Ordner `stratigraph_rooms` des pyArchInit-Home, eine pro Datenbank, Fundstelle und Raum. Von da an:
+
+- liest der Vergleich aus dem Raum **nur das Neue** seit der letzten Synchronisation, nicht das ganze Dokument;
+- hat jeder Unterschied einen Urheber: **hier geändert** (wird gesendet), **im Raum geändert** (das Holen bringt es), **auf beiden Seiten geändert** (Konflikt, mit beiden Werten angezeigt), **im Raum entfernt** (das Holen entfernt es auch hier), **hier entfernt** (wird gesendet);
+- überschreibt **Aus dem Raum holen** nie stillschweigend noch nicht gesendete Arbeit: gibt es lokale Änderungen, Konflikte, hier entfernte Beziehungen, listet das Fenster sie auf und empfiehlt, sie zuerst zu senden. Bei einem bestätigten Konflikt gewinnt der Wert des Raums.
+- die von pyArchInit **berechneten** Felder (stratigraphische Ordnung, Periodencode, Datierung) sind nie Änderungen oder Konflikte: am Ende des Holens berechnet pyArchInit sie selbst neu, wie die Schaltflächen des SE-Formulars;
+- **Beziehungen sind eine Menge**: hier hinzugefügte und noch nicht gesendete bleiben nach dem Holen erhalten, zusammen mit denen, die andere im Raum hinzugefügt haben;
+- bestätigst du ein Holen, das lokale Werte ersetzt, **gehen diese nicht verloren**: **Ersetzte Werte wiederherstellen** setzt sie zurück, und sie werden wieder zu sendende Änderungen.
+
+Einheiten, die das Holen absichtlich auslässt (erzeugte Kontinuitätseinheiten CON und ihre Medien), bleiben im Raum und zählen nicht als Entfernungen. Es funktioniert mit SQLite und PostgreSQL gleich.
+
+![Drei-Wege-Vergleich](images/32_stratigraph_sync/10_three_way_compare.png)
+
+> **Fig. 11**: Der Vergleich nach einer Synchronisation: ein hier geändertes Feld zum Senden, ein im Raum geändertes zum Holen, ein Konflikt im selben Feld
+
+### Geometrien: Fundstelle, Sondagen, Areale und Eingriffe
+
+Mit der Fundstelle reisen auch die Zeichnungen der GIS-Layer von pyArchInit, als Footprints in ihrem eigenen Bezugssystem: das Polygon der **Fundstelle** (`pyarchinit_siti_polygonal`), die **Sondagen** (`pyarchinit_sondaggi`), **Areale und Sektoren** (`pyarchinit_ripartizioni_spaziali`) und die **Eingriffe**, also die negativen SE (`pyunitastratigrafiche`). Sie gehen von SQLite und von PostGIS aus.
+
+**Aus dem Raum holen** schreibt sie in die Layer zurück, SpatiaLite oder PostGIS, im Bezugssystem des Layers: ein fehlendes Objekt wird ergänzt, ein gleiches bleibt unberührt, und ein **hier anders gezeichnetes Objekt bleibt, wie es ist**, und wird gemeldet: das Holen überschreibt nie eine lokale Zeichnung.
+
+Orthofotos und Raster bleiben in QGIS.
+
+### Grabungspläne: die Polygone der positiven SE
+
+Die Polygone der positiven SE sind nicht die Geometrie der Einheit (für die Extended Matrix ist das das 3D-Modell), sondern ihre **Dokumentation**: Sie reisen als **Grabungspläne**, in der mit dem s3dgraphy-Team vereinbarten Form.
+
+- Die Fundstelle hat **ein einziges Dokument**, «Piante di scavo · *Fundstelle*», das offen bleibt, solange die Grabung andauert.
+- Jeder **Plan** ist die Menge der Polygone, die für eine SE an einem Datum gezeichnet wurden, im SE-Layer oder im USM-Layer. Im Raum ist er ein dokumentarisches Repräsentationsmodell (RMDoc) des Dokuments, mit seiner SE verbunden.
+- Die Geometrie ist eine **GeoJSON-Datei** mit ihrem Bezugssystem, eine pro Plan, die wie die Fotos in den Speicher des Raums hochgeladen wird. Der Graph trägt nur den Knoten, seine Verbindungen und die Adresse der Datei.
+
+**Fundstelle senden** schickt die Pläne mit den Datensätzen. **Aus dem Raum holen** lädt die hier fehlenden herunter und schreibt sie in die Layer `pyunitastratigrafiche` und `pyunitastratigrafiche_usm`, mit ihren Spalten (Typ, Zeichner, Datum…). Ein Plan, der hier schon existiert, gleich oder nicht, wird nie angerührt: ein abweichender wird im Protokoll gemeldet. Ein Polygon auf einer SE, die die Datensätze nicht haben, bleibt draußen, und das Protokoll sagt es.
+
+Pläne sind Dokumentation, keine Datensätze: Sie erscheinen nie unter den zu sendenden Änderungen. Ein hier neu gezeichneter Plan kommt mit einem neuen **Fundstelle senden** in den Raum.
+
+### Haeufige Probleme
+
+| Meldung | Was tun |
+|---------|---------|
+| `401` oder Anmeldung abgelaufen | Die Sitzung erneuert sich waehrend der Arbeit selbst; ist sie ganz abgelaufen (viele Stunden ungenutzt), erneut **Anmelden...** druecken |
+| ⚠ «Die Nummer … gehört mehreren Einheiten» | Im selben Areal haben zwei Einheiten dieselbe Nummer und verschiedene Typen: Beziehungen nennen eine Einheit nur mit Nummer, Areal und Fundstelle und erreichen im Raum daher beide. Vor dem Senden eine davon umnummerieren |
+| `403` / *may create rooms: False* | Das Konto hat keine Rolle im Raum oder darf keine Raeume erstellen: den Administrator des Knotens fragen |
+| `CERTIFICATE_VERIFY_FAILED` | Der Knoten nutzt ein lokales Zertifikat (Entwicklungs- oder Feldknoten): dessen CA auf dem Rechner installieren oder auf der Kommandozeile `--ca-file` verwenden |
+| `409 ... already declared` | Der Raum existiert und gehoert einem anderen Benutzer: eine andere ID waehlen |
 
 ---
 
@@ -298,11 +418,11 @@ Ausstehende Bundles werden in der Warteschlangen-Datenbank gespeichert und sind 
 
 ### Kann ich mehrere Bundles exportieren?
 
-Ja. Jedes Mal, wenn Sie auf "Export Bundle" klicken, wird ein neues Bundle erstellt und der Warteschlange hinzugefuegt. Mehrere Bundles koennen in die Warteschlange gestellt werden und werden nacheinander hochgeladen.
+Ja. Jedes Mal, wenn Sie auf "Paket exportieren" klicken, wird ein neues Bundle erstellt und der Warteschlange hinzugefuegt. Mehrere Bundles koennen in die Warteschlange gestellt werden und werden nacheinander hochgeladen.
 
 ### Wie weiss ich, ob meine Daten synchronisiert wurden?
 
-Pruefen Sie die Anzeige der **letzten Synchronisierung** im Panel fuer das juengste Ergebnis. Sie koennen auch den **Queue...**-Dialog oeffnen, um den Status jedes einzelnen Bundles zu sehen.
+Pruefen Sie die Anzeige der **letzten Synchronisierung** im Panel fuer das juengste Ergebnis. Sie koennen auch den **Warteschlange...**-Dialog oeffnen, um den Status jedes einzelnen Bundles zu sehen.
 
 ### Funktioniert StratiGraph Sync sowohl mit PostgreSQL als auch mit SQLite?
 

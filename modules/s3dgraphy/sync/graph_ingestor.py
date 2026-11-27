@@ -226,6 +226,45 @@ def _resync_pg_serial_sequences(conn, handle) -> None:
             pass
 
 
+def footprint_chain_ids(graph) -> set:
+    """I nodi della catena dell'impronta GIS che l'esportazione aggiunge a
+    sito e saggi (s3dgraphy dev113+): la proprietà ``footprint``, l'estrattore
+    ``gis_analysis`` che legge il layer e il documento del piano a cui è
+    legato. Abitano la mappa, non le schede: al ritorno da una stanza
+    diventavano tre righe nuove di us_table. Un nodo nato da una scheda non
+    ne fa mai parte."""
+    def dati(n):
+        d = getattr(n, "data", None)
+        return d if isinstance(d, dict) else (getattr(n, "attributes", None) or {})
+
+    def nato_da_scheda(n):
+        d = dati(n)
+        return bool(d.get("node_uuid") or d.get("us") not in (None, ""))
+
+    nodi = {getattr(n, "node_id", None): n for n in getattr(graph, "nodes", None) or []}
+    def campo(n, chiave):
+        # il tipo sta in ``data`` (em.json come esportato) o, dopo il
+        # caricamento, come attributo del nodo (PropertyNode.property_type)
+        return dati(n).get(chiave) or getattr(n, chiave, None)
+
+    # e le piante di scavo (s3Dgraphy#44, 27 nov 2026): il catalogo del sito,
+    # le RMDoc e i loro GeoJSON tornano nei layer, non in us_table (il
+    # catalogo diventava una riga DOC)
+    catena = {nid for nid, n in nodi.items()
+              if not nato_da_scheda(n) and (
+                  campo(n, "property_type") == "footprint"
+                  or campo(n, "extractor_type") == "gis_analysis"
+                  or campo(n, "pyarchinit_plans") or campo(n, "pyarchinit_plan"))}
+    estrattori = {nid for nid in catena if campo(nodi[nid], "extractor_type") == "gis_analysis"}
+    for e in getattr(graph, "edges", None) or []:
+        for a, b in ((e.edge_source, e.edge_target), (e.edge_target, e.edge_source)):
+            altro = nodi.get(b)
+            if (a in estrattori and altro is not None
+                    and type(altro).__name__ == "DocumentNode" and not nato_da_scheda(altro)):
+                catena.add(b)
+    return catena
+
+
 def _is_synthetic_node(node) -> bool:
     """True for graph artifacts that must NEVER become a us_table row.
 
@@ -362,7 +401,11 @@ def _pyarchinit_epoch(node):
             periodo, fase = m.group(1), m.group(2)
     if periodo is None:
         return None
-    descrizione = getattr(node, "name", "") or ""
+    # L'esportazione scrive datazione_estesa come NOME dell'epoca e la
+    # descrizione del periodo come sua DESCRIZIONE: tornando, ognuna al suo
+    # posto (prima la descrizione del periodo diventava il nome: 26 nov 2026).
+    nome = getattr(node, "name", "") or ""
+    descrizione = str(getattr(node, "description", "") or "").strip() or nome
     cron_ini = getattr(node, "start_time", None)
     cron_fin = getattr(node, "end_time", None)
     return {
@@ -372,7 +415,7 @@ def _pyarchinit_epoch(node):
         "cron_fin": int(cron_fin) if cron_fin not in (None, 0, 0.0) else None,
         # datazione_estesa: free-text human label, often the epoch name.
         "datazione": (eattrs.get("datazione") or eattrs.get("datazione_estesa")
-                      or descrizione),
+                      or nome),
     }
 
 
@@ -529,6 +572,12 @@ class GraphIngestor:
                 # Defensive: if hydration fails, the graph still has
                 # whatever attributes the s3dgraphy importer preserved.
                 pass
+        else:
+            # Un grafo letto da un em.json (una stanza di un nodo, un file di
+            # EMStudio) tiene i campi della scheda in ``node.data``, non in
+            # ``attributes``: senza questo, «400» di un Extractor tornava
+            # «1.Extractor400» e il nodo sembrava nato in EMStudio.
+            hydrate_row_fields_from_data(graph)
         # AI07 Stage B: promote legacy 5.5.x ActivityNodeGroup nodes
         # with spatial group_kind to LocationNodeGroup (in-memory only;
         # emits DeprecationWarning if any). Run after the hydrator so
@@ -599,8 +648,10 @@ class GraphIngestor:
         # forme e processi restano fuori invece di diventare «US» — la
         # colonna unita_tipo vale 'US' per default (Enzo, 16 ottobre 2026:
         # 1064 «US» da TempluMare_v3.2.em.json).
+        impronta = footprint_chain_ids(graph)
         rows = _emn.row_nodes(graph, _NON_STRAT_TYPES - _PARADATA_ROW_TYPES,
-                              _is_synthetic_node)
+                              lambda n: _is_synthetic_node(n)
+                              or getattr(n, "node_id", None) in impronta)
         names = _emn.row_names(rows, getattr(graph, "edges", None) or [])
         area_of = {nid: str((getattr(n, "attributes", None) or {}).get("area") or "1")
                    for nid, (n, _ut) in rows.items()}
@@ -654,6 +705,19 @@ class GraphIngestor:
                 # dry-run too, because dry-run executes the INSERTs (then
                 # rolls back) and would otherwise crash on the preview.
                 _resync_pg_serial_sequences(conn, handle)
+                # La scheda intera di un nodo nato da pyArchInit: ogni sua
+                # chiave che è una colonna vera di us_table si riscrive (una
+                # stanza ricostruita dava 15 colonne su 131: 26 nov 2026). Un
+                # nodo di EMStudio resta alle colonne del giro di andata e
+                # ritorno.
+                from sqlalchemy import inspect as _inspect
+                _scheda = tuple(c["name"] for c in _inspect(conn).get_columns("us_table")
+                                if c["name"] not in _WRITE_COLUMNS
+                                and c["name"] not in ("id_us", "node_uuid", "sito"))
+
+                def _cols(node):
+                    return _WRITE_COLUMNS + _scheda if _emn.is_row_born(node) else _WRITE_COLUMNS
+
                 # Ensure site_table has a row for `sito` — create if missing.
                 count_row = conn.execute(
                     text("SELECT COUNT(*) FROM site_table WHERE sito = :sito"),
@@ -876,7 +940,7 @@ class GraphIngestor:
                         inserted += 1
                         continue
                     row_changed = False
-                    for col in _WRITE_COLUMNS:
+                    for col in _cols(node):
                         if col not in attrs or col == "node_uuid":
                             # Identity column — never counts as a change
                             # (a natural-key copy match has a different uuid
@@ -914,7 +978,7 @@ class GraphIngestor:
                         node_uuid, attrs = pronto
                         existing, eff_uuid = _completa(nid, node, attrs)
                         col_payload = {col: attrs.get(col)
-                                       for col in _WRITE_COLUMNS
+                                       for col in _cols(node)
                                        if col in attrs}
                         col_payload["node_uuid"] = eff_uuid
                         col_payload["sito"] = sito
@@ -940,7 +1004,7 @@ class GraphIngestor:
                             db_row = existing
                             diff_cols = []
                             diff_vals = []
-                            for col in _WRITE_COLUMNS:
+                            for col in _cols(node):
                                 if col not in attrs or col == "node_uuid":
                                     continue
                                 if _values_equal(col, db_row.get(col),
@@ -1382,6 +1446,24 @@ def _values_equal(col: str, a, b) -> bool:
             return forma(a) == forma(b)
         except (ValueError, SyntaxError, TypeError, IndexError):
             return str(a) == str(b)
+    # Un numero è lo stesso numero comunque arrivi: PostgreSQL dà
+    # Decimal('1.40') per una colonna numeric, l'em.json 1.4 (con il testo
+    # le 44 schede di una stanza risultavano «aggiornate» a ogni pull).
+    import datetime
+    import decimal
+    import math
+    numeri = (int, float, decimal.Decimal)
+    if (isinstance(a, numeri) or isinstance(b, numeri)) and not isinstance(a, bool) \
+            and not isinstance(b, bool):
+        try:
+            return math.isclose(float(a), float(b), rel_tol=1e-9, abs_tol=1e-9)
+        except (TypeError, ValueError):
+            pass
+    # Una data di PostgreSQL contro il suo testo ISO dell'em.json.
+    if isinstance(a, (datetime.date, datetime.time)) and not isinstance(b, (datetime.date, datetime.time)):
+        return a.isoformat() == str(b)
+    if isinstance(b, (datetime.date, datetime.time)) and not isinstance(a, (datetime.date, datetime.time)):
+        return b.isoformat() == str(a)
     return str(a) == str(b)
 
 
@@ -1412,6 +1494,35 @@ from s3dgraphy.rapporti import (
     CONTINUITY_UNIT_TYPES as _CONTINUITY_UNIT_TYPES,
     EDGE_TYPE_DIRECTION_FORWARD as _EDGE_TYPE_DIRECTION_FORWARD,
 )
+
+
+def hydrate_row_fields_from_data(graph) -> int:
+    """Per i nodi nati da una scheda di pyArchInit (``data`` con ``node_uuid``
+    o ``us``), i campi di ``data`` passano in ``attributes`` dove mancano —
+    dove li mette l'import GraphML e dove l'ingestore li legge. Un nodo nato
+    in EMStudio (senza quei due campi) non si tocca: le sue regole restano
+    quelle di ``em_native_import``. Torna quanti nodi ha completato."""
+    completati = 0
+    for node in getattr(graph, "nodes", None) or []:
+        data = getattr(node, "data", None)
+        if not isinstance(data, dict) or not (data.get("node_uuid") or data.get("us") not in (None, "")):
+            continue
+        attrs = getattr(node, "attributes", None)
+        if attrs is None:
+            attrs = {}
+            node.attributes = attrs
+        prima = dict(attrs)
+        for chiave, valore in data.items():
+            if attrs.get(chiave) in (None, "") and valore not in (None, ""):
+                attrs[chiave] = valore
+        # La descrizione del nodo È d_stratigrafica (la colonna ``is_description``
+        # del mapping us_table): EMStudio, StratiField o una stanza cambiano
+        # ``description``, non ``data.d_stratigrafica`` — vale la descrizione.
+        testo = str(getattr(node, "description", "") or "").strip()
+        if "d_stratigrafica" in data and testo and "d_stratigrafica" not in prima:
+            attrs["d_stratigrafica"] = testo
+        completati += attrs != prima
+    return completati
 
 
 def _hydrate_pyarchinit_data_keys(graph, graphml_path: Path) -> None:

@@ -5,6 +5,212 @@
 
 ---
 
+## [feat] - 2026-11-27 — Piante di scavo nella stanza e ritorno (s3Dgraphy#44) — 5.17.0-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2654 verdi**, 66 saltati, 1 xfail, 0 falliti.
+
+#### Added / Aggiunto
+- `modules/stratigraph/room_plans.py`: i poligoni delle US positive (`pyunitastratigrafiche`, `pyunitastratigrafiche_usm`) viaggiano come **piante di scavo**, nella forma scelta da E.D. (s3Dgraphy#44): un documento per sito «Piante di scavo · sito» (`spatial_documentation`/`cartography`), una `representation_model_doc` per pianta (US + data + layer), la geometria in un **file GeoJSON** con CRS, caricato nel bucket da `room_import` come le foto. La US raggiunge la pianta con `has_linked_resource` sulla stessa risorsa. Le US con impronta (tagli) restano impronte.
+- Pull: le piante si scaricano e si scrivono nei layer solo dove la US non ha disegni in quella data; una pianta già presente, uguale o diversa, non viene toccata (quella diversa è segnalata).
+- Finestra della stanza: righe nel registro per invio, anteprima e pull delle piante, in 10 lingue (`plans_sent`, `plans_preview`, `plans_pulled`).
+
+#### Fixed / Corretto
+- Il catalogo delle piante diventava una riga DOC di `us_table`: `footprint_chain_ids` tiene fuori catalogo, RMDoc e GeoJSON.
+- Le risorse delle piante non sono media (`pull_media` le esclude); il pull scrive le piante prima dei media, che azzerano l'indirizzo delle risorse non importate.
+- Il confronto delle unioni rende valide le parti: un poligono che si autointerseca rendeva l'unione dipendente dall'ordine (US 5: 0,70 m² contro 1,47 m²).
+
+#### Verificato
+- Dev-stack, sito d'esempio: 57 piante (501 poligoni, 37 US), 56 inviate (una è su USM 0, assente dalle schede: segnalata). Pull in SQLite vuoto e in PostGIS vuoto (5433, DB di prova eliminato): 56/56 identiche, secondo pull 56 «già uguali», confronto pulito, 0 righe DOC, 150 foto come prima.
+
+---
+
+## [fix] - 2026-11-27 — rapporti2 è dismesso, non un campo da confrontare — 5.16.3-alpha
+
+- `rapporti2` è dismesso dall'8 maggio 2026 (`7cd9588c`: scheda «Rapporti per EM» nascosta, duplicava `rapporti`; l'esportazione s3dgraphy legge `rapporti`). In 5.16.2 era tornato un campo normale per errore: ora (`RETIRED_FIELDS`) viaggia ancora col record, così una ricostruzione non perde nulla, ma non è mai una modifica né un conflitto.
+
+---
+
+## [feat] - 2026-11-27 — Campi calcolati ricalcolati a fine pull — 5.16.2-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2649 verdi**, 66 saltati, 1 xfail, 0 falliti.
+
+#### Added / Aggiunto
+- `modules/stratigraph/room_derived.recompute`: a fine pull la finestra della stanza ricalcola datazione (`update_us_dating_from_periodizzazione`), codice periodo (`update_cont_per(quiet=True)`) e ordine stratigrafico area per area (`Order_layer_graph.compute`, stesso calcolo del pulsante della scheda US, senza finestra di avanzamento). Riga nel registro in 10 lingue (`derived_recomputed`).
+- `Order_layer_graph.compute()` e `update_cont_per(..., quiet=True)`: le stesse funzioni della scheda US, senza message box.
+
+#### Changed / Modificato
+- `rapporti2` non è più un campo calcolato (`DERIVED_FIELDS`): i rapporti estesi si compilano nella scheda, viaggiano come gli altri campi.
+
+#### Fixed / Corretto
+- Datazione raddoppiata («Età A/Età A») quando periodo iniziale e finale coincidono: su tutte le 51 US del sito d'esempio. Ora 49/51 uguali all'originale, le 2 diverse hanno periodo finale diverso (il valore salvato era vecchio).
+- Ordine stratigrafico: i rapporti in minuscolo («copre») restavano fuori dal grafo; il confronto ora ignora maiuscole e spazi.
+
+#### Verificato
+- Dev-stack: pull di `scavo-geometrie` dalla finestra in un DB vuoto → 50 US, 150 media, «Campi calcolati aggiornati: datazione 1, codice periodo 50, ordine stratigrafico di 50 US in 1 aree»; order_layer/cont_per/datazione pieni su 50/50.
+
+---
+
+## [feat] - 2026-11-27 — Regole per tipo di campo e valori sostituiti recuperabili — 5.16.1-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2648 verdi**, 66 saltati, 1 xfail, 0 falliti.
+
+#### Added / Aggiunto
+- 🇮🇹 **IT**: **campi calcolati** (`order_layer`, `cont_per`, `datazione`, `rapporti2`): mai modifiche né conflitti nel confronto con la stanza, pyArchInit li ricalcola.
+- 🇮🇹 **IT**: **i rapporti sono un insieme**: quelli aggiunti qui e non ancora inviati non bloccano più il pull e non si perdono — il pull porta i rapporti della stanza e poi rimette quelli locali (confrontati su tipo, US, area, sito). I rapporti TOLTI qui chiedono ancora conferma, perché il pull li riporterebbe.
+- 🇮🇹 **IT**: **valori sostituiti recuperabili**: un pull confermato che fa vincere la stanza su un conflitto, o sostituisce una modifica non inviata, prima scrive il valore locale in `stratigraph_rooms/<…>/overwritten.jsonl` (scheda, campo, valore locale e della stanza, data); il pulsante **Ripristina i valori sostituiti** li rimette e tornano modifiche da inviare.
+- 🇮🇹 **IT**: idee prese da gogoymh/git-ontology-agent (MIT: regole di unione per tipo, valore precedente conservato accanto a quello che lo sostituisce); nessun codice copiato.
+- 🇬🇧 **EN**: derived fields never conflict; relations merge as a set through a pull; values a pull replaces are logged and can be restored.
+
+#### Test / Verifica
+- 🇮🇹 **IT**: sul dev-stack, due computer: B cambia il colore della US 5 e lo invia; A cambia lo stesso colore, tocca `order_layer` della US 3, aggiunge «US 5 copre US 7». Confronto di A: un conflitto, nessuna modifica per `order_layer`; il pull senza conferma si ferma solo per il conflitto; con conferma vince la stanza, il valore di A va nel registro, il rapporto 5→7 resta; il ripristino rimette il valore di A, che torna «da inviare». Nuovi test in `tests/sync/test_room_state.py`. Tutorial 32 nelle dieci lingue.
+
+---
+
+## [feat] - 2026-11-26 — Le geometrie tornano dalla stanza nei layer GIS; avviso sui numeri US ambigui — 5.16.0-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2645 verdi**, 66 saltati, 1 xfail, 0 falliti.
+
+#### Added / Aggiunto
+- 🇮🇹 **IT**: **geometrie dalla stanza a pyArchInit** (`modules/stratigraph/room_geometry.py`). Le impronte che partono con il sito — sito (`pyarchinit_siti_polygonal`), saggi (`pyarchinit_sondaggi`), aree e settori (`pyarchinit_ripartizioni_spaziali`), tagli cioè US negative (`pyunitastratigrafiche`) — tornano con **Porta dalla stanza** negli stessi layer, SpatiaLite o PostGIS, nel sistema di riferimento del layer (OGR; layer senza CRS dichiarato scritti con il loro srid). Ciò che manca viene aggiunto, ciò che è uguale resta, un elemento **disegnato qui in modo diverso non viene mai sovrascritto** e viene segnalato. Il confronto legge le geometrie in WKB (esatto) e le unità con più poligoni come unione. Anteprima nel pull a secco, riepilogo nella finestra, nelle dieci lingue.
+- 🇮🇹 **IT**: **avviso sui numeri US ambigui** (`modules/stratigraph/room_checks.py`, s3dgraphy#40): prima dell'invio e nel confronto, pyArchInit segnala quando nella stessa area due unità hanno lo stesso numero e tipo diverso, e quali schede hanno rapporti verso quel numero (nella stanza raggiungerebbero entrambe le unità).
+- 🇬🇧 **EN**: room footprints written back into pyArchInit's GIS layers (site, trenches, areas, cuts; SpatiaLite and PostGIS; local drawings never overwritten); a warning for unit numbers shared by different types.
+
+#### Test / Verifica
+- 🇮🇹 **IT**: sul dev-stack, sito con sito, saggio e taglio disegnati inviato a una stanza (1.068 operazioni) e portato in un database senza quei disegni: 3 geometrie scritte, secondo pull 3 «uguali». Su PostgreSQL 17 + PostGIS 3.4 (5433, database di prova poi cancellato): sito, saggio (colonne `sito`/`id_sondagg`) e taglio scritti come POLYGON/MULTIPOLYGON in EPSG:3004, secondo giro senza cambiamenti. Un saggio ridisegnato a mano resta e viene segnalato. Nuovi `tests/sync/test_room_geometry.py`, `tests/sync/test_room_checks.py`. Tutorial 32 nelle dieci lingue (sezione «Geometrie» e riga nei problemi frequenti).
+
+---
+
+## [fix] - 2026-11-26 — Impronte da PostGIS, client Keycloak dedicato, siti grandi più veloci — 5.15.1-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2640 verdi**, 66 saltati, 1 xfail, 0 falliti.
+
+#### Fixed / Corretto
+- 🇮🇹 **IT**: **impronte GIS da PostgreSQL/PostGIS**: lo schema PostGIS chiama le colonne di `pyarchinit_sondaggi` `sito` / `id_sondagg` (SQLite `sito_sond` / `id_sondaggio`); il lettore delle impronte di s3dgraphy interrogava i nomi SQLite, la query falliva e con lei la lettura di TUTTE le impronte, sito compreso. Ora la proiezione adatta il mapping alle colonne reali e salta un layer che non le ha. Verificato sul PostgreSQL 17 della porta 5433: l'impronta del sito parte in WKT con EPSG:3004.
+- 🇮🇹 **IT**: una **base vecchia** (database ricreato o svuotato con lo stesso nome) faceva credere al pull di avere una storia comune con un sito che non c'era: ora viene scartata.
+- 🇮🇹 **IT**: un **database vecchio** senza `media_table.entity_uuid` (Pesaro) fermava confronto e invio: ora i media aspettano (lo dice il rapporto) e il resto va.
+- 🇮🇹 **IT**: **siti grandi**: due passate della proiezione erano quadratiche (rimozione degli archi inversi uno a uno; confronto con una lista). Export di 1.020 US da 6,2 a 3,9 s, di 3.060 US da 47,8 a 17,8 s, grafo identico (stessa firma). Il resto è in s3dgraphy (`_find_node_by_name`, issue #27).
+- 🇬🇧 **EN**: GIS footprints from PostGIS; stale bases dropped; old databases without media identity no longer block; quadratic passes removed from the projection.
+
+#### Added / Aggiunto
+- 🇮🇹 **IT**: **client Keycloak dedicato**: `docs/stratigraph/keycloak-client-pyarchinit.json` (stessa forma e mapper di `em-tools`) e istruzioni per WP4; pyArchInit usa l'impostazione `pyArchInit/stratigraph/client_id`, oppure `native_clients.pyarchinit` se il nodo la pubblica, altrimenti il client del nodo. Verificato sul dev-stack: accesso PKCE completo come `pyarchinit`, il nodo lo accetta, il rinnovo resta su `pyarchinit`.
+- 🇮🇹 **IT**: copione della demo del 10 dicembre (`docs/stratigraph/DEMO-2026-12-10.md`).
+
+#### Test / Verifica
+- 🇮🇹 **IT**: misure su Pesaro (288 US) e su siti sintetici da 1.020 e 3.060 US: confronto a tre vie sotto i 2 s, pull di 3.000 schede in un database vuoto 4,0 s, secondo pull 2,8 s, nessuna differenza spuria. Nuovi test per la scelta del client, l'adattamento dei layer, la base vecchia, il database senza identità dei media. Tutorial 32 nelle dieci lingue (nota sul client dedicato).
+
+---
+
+## [feat] - 2026-11-26 — Sincronizzazione con memoria: confronto a tre vie e lettura incrementale della stanza — 5.15.0-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2636 verdi**, 66 saltati, 1 xfail, 0 falliti. / Sync with memory: three-way compare and incremental room reads.
+
+#### Added / Aggiunto
+- 🇮🇹 **IT**: **la base** (`modules/stratigraph/room_state.py`): per ogni database + sito + nodo + stanza pyArchInit ricorda la stanza dell'ultima sincronizzazione e il suo cursore (`<PYARCHINIT_HOME>/stratigraph_rooms/`, nessuna password nel percorso o nei file). Si salva dopo **Porta dalla stanza** e dopo **Invia il sito**; dopo **Invia le modifiche** avanza solo di ciò che è stato inviato (non assorbe le modifiche di altri non ancora portate, che altrimenti sembrerebbero modifiche locali da annullare).
+- 🇮🇹 **IT**: **lettura incrementale**: confronto e pull leggono solo le operazioni arrivate dopo il cursore (`GET …/ops?after=`), applicate alla base con `s3dgraphy.api.apply_op`, la funzione del server; se il nodo non può servire il cursore, si rilegge il documento intero.
+- 🇮🇹 **IT**: **confronto a tre vie**: cambiato qui (si invia), cambiato nella stanza (lo porta il pull), cambiato da entrambe le parti (conflitto con i due valori, mai inviato), tolto nella stanza (il pull lo toglie anche qui, senza conferma), tolto qui (si invia: rapporti fra unità; un'unità cancellata qui è solo segnalata). Il pulsante diventa **Invia le modifiche** (campi e rimozioni oltre alle aggiunte).
+- 🇮🇹 **IT**: **pull sicuro**: con una base, **Porta dalla stanza** chiede conferma solo se sovrascriverebbe lavoro non inviato (modifiche, conflitti, rapporti aggiunti o tolti qui); in un conflitto confermato vince la stanza. Ciò che il pull non porta di proposito (continuità CON generate e loro media; su PostgreSQL i legami area→sito che vengono dai layer GIS) è ricordato come «non presente qui», non come rimozione.
+- 🇬🇧 **EN**: a per-room base and cursor; incremental room reads through the ops feed; three-way compare (here / room / conflict / removed in room / removed here); «Send changes» sends fields and relation removals too; the pull never silently overwrites unsent work.
+
+#### Fixed / Corretto
+- 🇮🇹 **IT**: le rimozioni nella stanza sono lapidi CRDT: lette come vive, un rapporto tolto da un collega nella stanza non veniva mai tolto qui dal pull. Ora la stanza si legge senza lapidi (`crdt.live_nodes` / `live_edges`).
+
+#### Test / Verifica
+- 🇮🇹 **IT**: sul dev-stack, due computer simulati (SQLite) su una stanza: modifiche di B arrivate ad A come «cambiate nella stanza»; conflitto sullo stesso campo riconosciuto; pull di A rifiutato finché non invia; US e rapporto nuovi di A arrivati a B; rapporto tolto da un collega nella stanza tolto anche da A e B; rapporto tolto da B inviato e arrivato ad A; confronti successivi a zero. Su PostgreSQL 17 (porta 5433, database di prova poi cancellato): pull, modifica locale riconosciuta e inviata, confronto a zero. Nuovo `tests/sync/test_room_state.py`. Tutorial 32 nelle dieci lingue, nuova sezione «Sincronizzazione con memoria» con la Fig. 11.
+
+---
+
+## [fix] - 2026-11-26 — Un solo sito nel grafo; verificato sul PostgreSQL 17 + PostGIS 3.4 del Mac (porta 5433) — 5.14.4-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2628 verdi**, 0 falliti.
+
+#### Fixed / Corretto
+- 🇮🇹 **IT**: l'esportazione da SQLite metteva nel grafo **due nodi del sito**: il lettore delle impronte GIS di s3dgraphy chiama `add_site(graph, nome)` senza `entity_uuid` prima che il proiettore emetta il sito vero, e nasce un secondo sito con id `sha1(nome|site)` che porta impronta e legami di area, settore e saggi. Da PostgreSQL (dove quella lettura non arriva) il sito era uno solo, quindi lo stesso sito dava grafi diversi e una stanza inviata da PostgreSQL e portata in SQLite mostrava il sito come «nuovo». Ora la proiezione fonde il doppione nel sito vero (`_merge_hashed_site_place`). Da segnalare a monte (s3dgraphy, `pyarchinit_footprints` → `add_site` senza `entity_uuid`).
+- 🇬🇧 **EN**: one site node per projection (the footprint reader's hashed duplicate is merged into the real one).
+
+#### Test / Verifica
+- 🇮🇹 **IT**: sul PostgreSQL del Mac (17.2, PostGIS 3.4.3, porta 5433), database di prova creato con lo schema di pyArchInit e poi cancellato: stanza nuova inviata da SQLite → ricostruzione su PostgreSQL e in uno SQLite vuoto: 50 US e 150 foto in entrambi, secondo pull 0/0, confronto con la stanza 0 nodi nuovi, 0 archi nuovi, 0 campi diversi. Restano solo nella stanza (non toccati): la CON 500 generata e le sue 3 foto; su PostgreSQL anche i legami area/settore → sito, che nascono dalla lettura delle impronte GIS (i layer GIS non viaggiano con il pull).
+
+---
+
+## [fix] - 2026-11-26 — Stanze anche su PostgreSQL, rapporti a quattro elementi, pannello e finestra nelle dieci lingue — 5.14.3-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2628 verdi**, 66 saltati, 1 xfail, 0 falliti. / Rooms on PostgreSQL too; four-element relations; StratiGraph panel and room window in ten languages.
+
+#### Fixed / Corretto
+- 🇮🇹 **IT**: **PostgreSQL**, misurato su un database creato vuoto con `CreateDatabase` + `pyarchinit_schema_updated.sql` (come dalla configurazione) e popolato dal pull:
+  - l'esportazione da PostgreSQL passava da un lettore ridotto di s3dgraphy (`import_from_pg`) che usa il **numero US** come identificativo del nodo invece del `node_uuid`, senza località, epoche, documenti, autori, vuoti: un sito esportato da PostgreSQL risultava con 39 unità «nuove» e 77 elementi «solo nella stanza». Ora la proiezione di pyArchInit legge PostgreSQL con lo stesso importatore completo di SQLite (solo nel thread della proiezione: la funzione della libreria resta quella per gli altri chiamanti);
+  - i legami dei media si scrivevano con la sequenza di PostgreSQL, rimasta indietro rispetto agli id espliciti dell'import dei media → `UniqueViolation`; ora id espliciti come l'import, e alla fine sequenze riallineate;
+  - `Decimal('1.40')` contro `1.4` era una differenza: 44 schede «aggiornate» a ogni pull; ora i numeri e le date si confrontano come valori;
+  - il sito creato dal pull prende l'identità che ha nella stanza (`entity_uuid` del toponimo), altrimenti l'export successivo gli dava un altro id;
+  - colonne che lo schema locale non ha (cinque colonne legacy dello SQLite di esempio) e i campi di tracciamento di PostgreSQL non contano come differenze e non viaggiano.
+- 🇮🇹 **IT**: **rapporti a quattro elementi** (tipo, US, area, sito): il confronto teneva solo (tipo, US), così «Copre 2» dell'area 1 e dell'area 2 sembravano lo stesso rapporto. Ora area e sito contano; un'area o un sito vuoti valgono quelli dell'unità.
+- 🇮🇹 **IT**: la descrizione del periodo tornava come nome dell'epoca; ora `datazione_estesa` e `descrizione` tornano ognuna al suo posto.
+- 🇬🇧 **EN**: PostgreSQL now projects through the full importer (node id = node_uuid), media links use explicit ids and resynced sequences, numeric/date values compare as values, a pulled site keeps its room identity; relations compare on all four elements; the epoch description comes back in its place.
+
+#### Added / Aggiunto
+- 🇮🇹 **IT**: il pannello StratiGraph Sync e la finestra della stanza sono **nelle dieci lingue** (`gui/stratigraph_i18n.py`, 72 testi, lingua dell'interfaccia di QGIS, inglese se manca). Il tutorial 32 cita i pulsanti come appaiono in ogni lingua.
+- 🇬🇧 **EN**: StratiGraph panel and room window translated into the ten languages.
+
+#### Test / Verifica
+- 🇮🇹 **IT**: PostgreSQL+PostGIS (container usa e getta): pull a secco (50 US, 153 media), pull applicato (50 US, 150 foto con miniature, sequenze allineate), secondo pull 0/0, confronto con la stanza 0 nodi, 0 archi, 0 campi diversi; invio da PostgreSQL e pull in uno SQLite vuoto. SQLite: stesso ciclo, stessi zeri. Nuovo `tests/sync/test_room_postgres_and_i18n.py`.
+
+---
+
+## [fix] - 2026-11-26 — Dalla stanza torna la scheda US intera, non 15 colonne su 131 — 5.14.2-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2621 verdi**, 66 saltati, 1 xfail, 0 falliti. / The whole SU record comes back from a room.
+
+#### Fixed / Corretto
+- 🇮🇹 **IT**: una scheda ricostruita da una stanza riportava solo i campi del grafo (15 colonne di `us_table` su 131): si perdevano descrizione, interpretazione, colore, consistenza, quote, misure, saggio, ambiente, quadrato, settore, i campi USM. Ora all'invio ogni unità porta nella stanza le colonne non vuote della sua scheda (`modules/stratigraph/room_records.py`, senza sostituire i campi che l'export scrive già), e l'ingestor riscrive ogni colonna vera di `us_table` di un nodo nato da pyArchInit (un nodo di EMStudio resta alle colonne di sempre). Correggo così anche quanto scritto in 5.14.0/5.14.1: il «50 unità su 51 identiche» confrontava solo i campi del grafo.
+- 🇬🇧 **EN**: a record rebuilt from a room came back with 15 of us_table's 131 columns; the whole record now travels and is written back.
+
+#### Test / Verifica
+- 🇮🇹 **IT**: sul dev-stack, stanza nuova: invio 51 unità con 3080 campi della scheda, ricostruzione su un altro computer → **130 colonne su 131 identiche** (i rapporti differiscono solo nella scrittura), confronto 0 campi diversi, secondo pull senza effetti. Una stanza inviata prima: 3080 campi diversi, un nuovo *Send site* (246 operazioni) li porta a 0. Nuovo `tests/sync/test_room_records.py` (andata e ritorno su mini_volterra).
+
+---
+
+## [feat] - 2026-11-26 — Sito e stanza nei due sensi, foto comprese — 5.14.1-alpha
+
+> Branch `Stratigraph_00001`. `tests/sync` **1010 verdi**, 0 falliti. / Site and room both ways, photos included.
+
+#### Added / Aggiunto
+- 🇮🇹 **IT**: **la sessione sul nodo si rinnova da sola** (`NodeSession`, refresh token): niente nuovo login a metà lavoro.
+- 🇮🇹 **IT**: **sito e stanza nei due sensi** (`modules/stratigraph/room_sync.py`), tre pulsanti nella finestra della stanza: *Compare with room* (cosa ha di nuovo la stanza, cosa aggiunge pyArchInit, senza scrivere), *Send additions* (solo unità e rapporti nuovi; i campi diversi si mostrano e non si inviano; quello che c'è solo nella stanza non si tocca), *Pull from room* (la stanza nelle schede native riconosciute dal loro identificativo; conferma se si toglierebbero rapporti locali). Il sito viaggia come un solo grafo: la room import non porta i legami fra grafi.
+- 🇮🇹 **IT**: **foto e media delle US nella stanza e dalla stanza** (`modules/stratigraph/room_media.py`). All'invio ogni media collegato a una US diventa una risorsa del grafo (id = `entity_uuid` del media) legata alla sua US; s3dgraphy carica ogni file una volta sola, riconoscendolo dal contenuto. Se l'originale manca si usa la copia di Resize. Al pull i media nuovi si scaricano in `stratigraph_media/<stanza>` della home, si registrano con miniatura e copia come dalla scheda e si collegano alla loro US con descrizione e tag; quelli già presenti non si riscaricano. Le ortofoto restano fuori: sono layer di QGIS. I media di reperti, ceramica, tombe e strutture per ora restano locali (la finestra li conta).
+- 🇬🇧 **EN**: token renewal; compare / send additions / pull with a room; SU media (photos, videos, 3D models, documents) to and from the room, each file uploaded once and recognised by its identifier on the way back. Orthophotos stay out (QGIS layers).
+
+#### Test / Verifica
+- 🇮🇹 **IT**: sul dev-stack (Keycloak attivo): 153 foto del sito di esempio in una stanza (1056 operazioni, 0 rifiutate); ricostruzione su un secondo computer simulato: 50 US e 150 foto con legami (foto, US) identici, nessun doppione; secondo pull: niente scaricato, niente cambiato; una foto aggiunta a casa → *Send additions* carica il file → il pull sull'altro computer la registra con descrizione e tag. Trovato e corretto lungo la strada: l'import dei media registrava di nuovo i media noti attraverso l'indirizzo locale del mittente (150 doppioni), e mandava le foto di una proprietà all'unità che la possiede (regola di EMStudio, non di pyArchInit). Nuovi `tests/sync/test_room_media.py`, `tests/sync/test_room_sync.py`.
+- 🇮🇹 **IT**: trovato e non ancora corretto: il pull non riporta saggio, ambiente, quadrato e settore (nella stanza sono nodi `loc::`).
+
+---
+
+## [feat] - 2026-11-26 — Fase 3 avviata: un sito di pyArchInit in una stanza di un nodo StratiGraph, con login Keycloak — 5.14.0-alpha
+
+> Branch `Stratigraph_00001`. Suite completa **2602 verdi**, 66 saltati, 1 xfail, 6 falliti già presenti prima di questa release (5 dell'esportazione HTML/Word della narrativa, che con s3dgraphy dev113 erano 13; `test_db_update` legge da tastiera). `tests/sync` 1000 verdi, 0 falliti. / Phase 3 started: a pyArchInit site into a room of a StratiGraph node, with Keycloak sign-in.
+
+#### Added / Aggiunto
+- 🇮🇹 **IT**: **pyArchInit corrispondente dello StratiGraph Server** (`StratiGraph-ECCCH/stratigraph-server`). Dal pannello StratiGraph Sync, pulsante «Send site to a room…»: login sul nodo e invio di un sito in una stanza. Anche da riga di comando: `scripts/stratigraph_send_site.py` (opzioni `--dry-run`, `--ca-file`).
+  - **Login come applicazione nativa** (`modules/stratigraph/node_client.py`, solo libreria standard): Authorization Code + PKCE S256 sul realm del nodo, con il client che il nodo indica in `/v1/auth-config` (`native_client_id`); il codice torna a un ascoltatore di una sola richiesta su `http://127.0.0.1:<porta>/`. Nessun segreto, nessuna password scritta in pyArchInit, token solo in memoria, `state` verificato. Lo stesso contratto dell'«Open in…» di EM Tools.
+  - **Invio del sito**: il grafo esportato dall'esportatore del plugin (`em_export.export_site`) passa al motore unico di s3dgraphy (`room_import`: piano → scelte → esecuzione), lo stesso di EMStudio ed EM Tools: crea la stanza, carica i file una volta sola, siede il grafo come operazioni. Un secondo invio non duplica niente.
+  - **I database non partono mai**: l'impronta GIS del sito è una risorsa che punta al database intero di pyArchInit; ogni file sqlite / spatialite / gpkg resta un riferimento, così la stanza non riceve gli altri siti né i loro record.
+  - **Ordine stratigrafico**: `Order_layer_graph` conta anche `>`, la voce di `is_after` di s3dgraphy dalla dev139 (concordato con E.D.).
+- 🇬🇧 **EN**: pyArchInit signs in to a StratiGraph node as a native app (Authorization Code + PKCE against the node's Keycloak) and brings a site into a room through s3dgraphy's `room_import`; database files are always kept as references, never uploaded. The stratigraphic order now counts `>` (is_after).
+
+#### Changed / Modificato
+- 🇮🇹 **IT**: s3dgraphy **1.6.0.dev141**: la voce del rapporto segue il tipo di relazione (fisico esteso per tutti, temporale `>`/`<`, paradati `>>`/`<<`, `has_same_time` senza voce); nove test riscritti sulla convenzione nuova. Nell'estensione em_tools di Blender wheel e impronta del datamodel allineate alla dev141.
+- 🇬🇧 **EN**: s3dgraphy 1.6.0.dev141 (MICRO-LG7 rapporti convention); em_tools wheel and datamodel fingerprint aligned.
+
+#### Test / Verifica
+- 🇮🇹 **IT**: sul dev-stack di stratigraph-server (Keycloak attivo): login nativo completo; sito di esempio → 4 grafi, 844 operazioni applicate, 0 rifiutate, documento della stanza identico all'em.json; 401 senza token, 403 a un utente senza ruolo. Nuovi `tests/sync/test_node_client.py` (login su un nodo finto: PKCE, state, nessun segreto; regola dei database) e `tests/sync/test_order_layer_is_after.py`.
+- 🇬🇧 **EN**: measured end to end on the stratigraph-server dev-stack with Keycloak enforcing; new client and order tests.
+
+#### Documentation / Documentazione
+- 🇮🇹 **IT**: `metadata.txt` 5.14.0-alpha. Stato aggiornato sulla card T5.4 della board tecnica del progetto.
+- 🇬🇧 **EN**: status posted on the T5.4 card of the project's technical board.
+
+---
+
 ## [fix] - 2026-10-27 — QGIS 3.44 per macOS: mod_spatialite si trova nel QGIS che gira, anche senza Homebrew — 5.13.140-alpha
 
 > Branch `Stratigraph_00001`. Suite **2570 verdi** sul QGIS 3.44.15 nuovo di questo Mac (+13 test); i 35 falliti e 16 errori rimasti sono gli stessi sul commit di prima e vengono dall'ambiente (in `ext_libs` del QGIS nuovo manca ancora `s3dgraphy`, test che lanciano un Python senza PYTHONHOME). / QGIS 3.44 on macOS: mod_spatialite is found inside the running QGIS, also without Homebrew.

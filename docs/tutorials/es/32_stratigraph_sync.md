@@ -1,5 +1,7 @@
 # PyArchInit - StratiGraph: Panel de Sincronizacion
 
+> El panel y la ventana de la sala siguen el idioma de la interfaz de QGIS; aqui los botones se citan como aparecen en espanol.
+
 ## Indice
 1. [Introduccion](#introduccion)
 2. [Acceso al panel](#acceso-al-panel)
@@ -7,9 +9,10 @@
 4. [Exportacion de bundles](#exportacion-de-bundles)
 5. [Sincronizacion](#sincronizacion)
 6. [Gestion de la cola](#gestion-de-la-cola)
-7. [Configuracion](#configuracion)
-8. [Resolucion de problemas](#resolucion-de-problemas)
-9. [Preguntas Frecuentes](#preguntas-frecuentes)
+7. [Enviar un sitio a una sala StratiGraph](#enviar-un-sitio-a-una-sala-stratigraph)
+8. [Configuracion](#configuracion)
+9. [Resolucion de problemas](#resolucion-de-problemas)
+10. [Preguntas Frecuentes](#preguntas-frecuentes)
 
 ---
 
@@ -96,9 +99,10 @@ Muestra la **marca de tiempo** y el **resultado** (exito o fallo) del ultimo int
 
 | Boton | Accion |
 |-------|--------|
-| **Export Bundle** | Crea un bundle desde los datos locales, lo valida y lo agrega a la cola de sincronizacion |
-| **Sync Now** | Fuerza un intento inmediato de sincronizacion (solo disponible cuando esta online) |
-| **Queue...** | Abre el dialogo de gestion de cola mostrando todas las entradas |
+| **Exportar paquete** | Crea un bundle desde los datos locales, lo valida y lo agrega a la cola de sincronizacion |
+| **Sincronizar ahora** | Fuerza un intento inmediato de sincronizacion (solo disponible cuando esta online) |
+| **Cola...** | Abre el dialogo de gestion de cola mostrando todas las entradas |
+| **Enviar el sitio a una sala...** | Inicia sesion en un nodo StratiGraph y lleva un sitio a una sala (ver abajo) |
 
 ### Registro de actividad
 
@@ -117,7 +121,7 @@ La exportacion de un bundle empaqueta los datos arqueologicos locales en un form
 
 1. Asegurarse de haber guardado todo el trabajo actual en PyArchInit
 2. Abrir el panel StratiGraph Sync (si no esta ya visible)
-3. Hacer clic en el boton **Export Bundle**
+3. Hacer clic en el boton **Exportar paquete**
 4. El sistema realiza automaticamente tres operaciones:
    - **Exportacion**: Los datos locales se empaquetan en un archivo bundle
    - **Validacion**: El bundle se comprueba en cuanto a completitud e integridad de datos
@@ -129,8 +133,8 @@ La exportacion de un bundle empaqueta los datos arqueologicos locales en un form
 
 Un bundle contiene todas las entidades arqueologicas que tienen UUID (ver Tutorial 31 para detalles sobre UUID). Cada entidad se identifica por su `entity_uuid`, asegurando que el mismo registro siempre sea reconocido en el servidor.
 
-<!-- IMAGE: Boton Export Bundle y transicion de estado -->
-> **Fig. 4**: Clic en "Export Bundle" y observacion de los cambios de estado en el panel
+<!-- IMAGE: Boton Exportar paquete y transicion de estado -->
+> **Fig. 4**: Clic en "Exportar paquete" y observacion de los cambios de estado en el panel
 
 ---
 
@@ -153,10 +157,10 @@ El proceso de sincronizacion automatica:
 Si se desea forzar un intento inmediato de sincronizacion:
 
 1. Asegurarse de que el indicador de conexion muestre **Online**
-2. Hacer clic en el boton **Sync Now**
+2. Hacer clic en el boton **Sincronizar ahora**
 3. El sistema intenta inmediatamente subir todos los bundles pendientes
 
-El boton **Sync Now** solo es efectivo cuando el sistema esta online.
+El boton **Sincronizar ahora** solo es efectivo cuando el sistema esta online.
 
 ### Reintento automatico con backoff exponencial
 
@@ -172,14 +176,14 @@ Si una subida falla, el sistema **no** se rinde. En su lugar, reintenta automati
 
 Esto evita sobrecargar el servidor cuando no esta disponible temporalmente, asegurando al mismo tiempo la entrega eventual.
 
-<!-- IMAGE: Boton Sync Now e indicador de conexion -->
-> **Fig. 5**: El boton "Sync Now" y el indicador de estado de conexion
+<!-- IMAGE: Boton Sincronizar ahora e indicador de conexion -->
+> **Fig. 5**: El boton "Sincronizar ahora" y el indicador de estado de conexion
 
 ---
 
 ## Gestion de la cola
 
-El boton **Queue...** abre un dialogo detallado donde se pueden inspeccionar todos los bundles en la cola de sincronizacion.
+El boton **Cola...** abre un dialogo detallado donde se pueden inspeccionar todos los bundles en la cola de sincronizacion.
 
 ### Columnas del dialogo de cola
 
@@ -211,6 +215,122 @@ Este archivo persiste entre sesiones de QGIS, por lo que los bundles pendientes 
 
 <!-- IMAGE: Dialogo de cola mostrando varias entradas -->
 > **Fig. 6**: El dialogo de gestion de cola con entradas de bundles
+
+---
+
+## Enviar un sitio a una sala StratiGraph
+
+Desde la version **5.14.0-alpha** el boton **Enviar el sitio a una sala...** lleva un sitio a una *sala* de un nodo StratiGraph (StratiGraph Server). El grafo del sitio se convierte en el contenido de la sala, donde EMStudio, EM Tools y las demas herramientas del proyecto lo ven y trabajan con el.
+
+![Panel StratiGraph Sync](images/32_stratigraph_sync/06_sync_panel_send_button.png)
+
+> **Fig. 7**: El panel StratiGraph Sync con el boton **Enviar el sitio a una sala...**
+
+### Procedimiento paso a paso
+
+1. En el panel **StratiGraph Sync**, pulse **Enviar el sitio a una sala...**
+2. **Nodo**: la direccion del nodo, por ejemplo `https://nodo.example.org/em`. Se recuerda entre sesiones.
+3. **Sitio**: elija el sitio. **Id de la sala** y **Título de la sala** se rellenan con el nombre del sitio y se pueden cambiar; el id de la sala es una sola palabra, sin espacios.
+4. Pulse **Iniciar sesión...**: la pagina de acceso del nodo se abre en el navegador. Acceda con su cuenta y vuelva a QGIS: la linea **Identidad** muestra su nombre y si puede crear salas. Si el nodo tiene un cliente Keycloak dedicado a pyArchInit, su nombre va en el ajuste de QGIS `pyArchInit/stratigraph/client_id`; si no, se usa el cliente que indica el nodo.
+5. Opcional: **Solo plan** muestra lo que se enviaria sin escribir nada en el nodo.
+6. Pulse **Enviar el sitio**: el registro indica los nodos y aristas exportados y el resultado.
+
+![Ventana Enviar el sitio a una sala](images/32_stratigraph_sync/07_send_site_dialog.png)
+
+> **Fig. 8**: La ventana tras el acceso y el envio del sitio de ejemplo a un nodo de desarrollo: 745 operaciones aplicadas, 0 rechazadas, la base de datos conservada como referencia
+
+### Que se envia
+
+- El grafo del sitio entero, como un solo grafo aunque el sitio tenga varios sondeos: asi las relaciones entre unidades de sondeos distintos viajan con el resto.
+- Los archivos citados por el grafo se suben una sola vez. Volver a enviar el mismo sitio no duplica nada.
+- **Los archivos de base de datos nunca se suben** (sqlite, spatialite, gpkg): en la sala queda solo una referencia. Los demas sitios de su base de datos se quedan en su ordenador.
+- La contrasena nunca pasa por pyArchInit: se escribe solo en la pagina del nodo. El token de acceso queda en memoria y se pierde al cerrar la ventana.
+
+### Desde la linea de comandos
+
+El mismo envio sin QGIS (sin `--dry-run` escribe de verdad; sin `--token` abre el navegador para acceder):
+
+```bash
+python scripts/stratigraph_send_site.py --db ~/pyarchinit_5/pyarchinit_DB_folder/pyarchinit_db.sqlite \
+    --site "Scavo archeologico" --node https://nodo.example.org/em --room scavo-2026 --dry-run
+```
+
+### Trabajar con una sala que ya tiene datos
+
+Cuando en la sala trabajan tambien otros (EMStudio, StratiField, EM Tools), despues de acceder:
+
+1. **Comparar con la sala** compara el sitio con la sala en los dos sentidos, sin escribir nada: que tiene de nuevo la sala para pyArchInit (unidades nuevas, definiciones cambiadas, relaciones) y que anade pyArchInit a la sala.
+2. **Enviar los cambios** envía a la sala el trabajo hecho aquí: unidades y relaciones nuevas, campos cambiados aquí, relaciones quitadas aquí. Lo que cambió solo en la sala no se toca; un campo cambiado en ambos lados es un conflicto y solo se muestra (véase «Sincronización con memoria»).
+3. **Traer de la sala** lleva la sala a las fichas de pyArchInit (UE, definiciones, periodizacion, relaciones), reconociendo cada ficha por su identificador. Si el pull quitara relaciones locales que la sala no conoce, la ventana las enumera y pide confirmacion.
+
+Con **Traer de la sala** tambien se puede reconstruir un sitio en una base de datos que no lo tiene: las unidades vuelven con numero, tipo, definiciones y periodizacion. Las unidades de continuidad (CON) no viajan: pyArchInit las regenera con **Genera continuita**.
+
+La sala recibe la ficha UE entera, no solo los campos del grafo: descripcion, interpretacion, color, consistencia, cotas, medidas, sondeo, ambiente, cuadro, sector, los campos de mamposteria (USM). Una ficha reconstruida desde una sala es igual a la original; las relaciones cambian solo en la escritura (con area y sitio). Una sala enviada con una version anterior de pyArchInit tiene solo los campos del grafo: la comparacion muestra muchos campos distintos; basta un nuevo **Enviar el sitio** para completarla.
+
+Todo esto vale tanto para SQLite como para PostgreSQL. Para reconstruir un sitio basta una base de datos de pyArchInit creada y vacia, abierta en pyArchInit: **Traer de la sala** la rellena (sitio, fichas, periodizacion, relaciones, medios). Las relaciones tienen siempre cuatro elementos: tipo, UE, area, sitio.
+
+![Comparacion con la sala](images/32_stratigraph_sync/08_compare_with_room.png)
+
+> **Fig. 9**: La comparacion con una sala en la que se ha trabajado tambien en EMStudio: una UE nueva y una definicion revisada en la sala, una UE nueva de pyArchInit para enviar
+
+### Fotos y medios en la sala
+
+Las fotos, los videos, los modelos 3D y los documentos vinculados a las fichas UE viajan con el sitio, en ambos sentidos. Las ortofotos y los demas raster quedan fuera: son capas de QGIS, no medios de pyArchInit.
+
+- **Enviar el sitio** y **Enviar los cambios** suben cada archivo al deposito de la sala una sola vez: un archivo que la sala ya tiene (mismo contenido) no se reenvia. Si el original ya no esta en el disco se usa la copia de la carpeta Resize.
+- **Traer de la sala** descarga los medios nuevos en la carpeta `stratigraph_media/<sala>` del home de pyArchInit, crea miniatura y copia como al cargar un archivo desde la ficha y los vincula a su UE, con descripcion y etiquetas. Un medio que la base de datos ya tiene (reconocido por su identificador) no se vuelve a descargar: solo se comprueba el vinculo.
+- Los medios de hallazgos, ceramica, tumbas y estructuras por ahora quedan en local: la ventana los cuenta.
+
+![Una foto nueva enviada a la sala](images/32_stratigraph_sync/09_room_media.png)
+
+> **Fig. 10**: Una foto anadida a la UE 3 despues de enviar el sitio: la comparacion la encuentra y Enviar los cambios sube el archivo y su vinculo
+
+### Sincronización con memoria
+
+Después del primer **Traer de la sala** (o del primer **Enviar el sitio**) pyArchInit recuerda la sala tal como era en ese momento: la *base* común, guardada en la carpeta `stratigraph_rooms` del home de pyArchInit, una por base de datos, sitio y sala. Desde entonces:
+
+- la comparación lee de la sala **solo lo nuevo** desde la última sincronización, no todo el documento;
+- cada diferencia tiene un autor: **cambiado aquí** (se envía), **cambiado en la sala** (lo trae «Traer»), **cambiado en ambos lados** (conflicto, mostrado con los dos valores), **quitado en la sala** (se quita también aquí), **quitado aquí** (se envía);
+- **Traer de la sala** nunca sobrescribe en silencio trabajo aún no enviado: si hay cambios locales, conflictos, relaciones quitadas aquí, la ventana los lista y aconseja enviarlos antes. En un conflicto confirmado gana el valor de la sala.
+- los campos que pyArchInit **calcula** (orden estratigráfico, código de periodo, datación) nunca son cambios ni conflictos: al final del traer pyArchInit los recalcula solo, como los botones de la ficha UE;
+- **las relaciones son un conjunto**: las añadidas aquí y aún no enviadas se mantienen tras el traer, junto con las que otros añadieron en la sala;
+- si confirmas un traer que sustituye valores locales, esos valores **no se pierden**: **Restaurar los valores sustituidos** los repone, y vuelven a ser cambios por enviar.
+
+Las unidades que el traer deja fuera a propósito (las continuidades CON generadas y sus medios) quedan en la sala y no cuentan como eliminaciones. Funciona igual con SQLite y PostgreSQL.
+
+![Comparación a tres vías](images/32_stratigraph_sync/10_three_way_compare.png)
+
+> **Fig. 11**: La comparación tras una sincronización: un campo cambiado aquí por enviar, uno cambiado en la sala por traer, un conflicto en el mismo campo
+
+### Geometrías: sitio, sondeos, áreas y cortes
+
+Con el sitio viajan también los dibujos de las capas SIG de pyArchInit, como huellas en su propio sistema de referencia: el polígono del **sitio** (`pyarchinit_siti_polygonal`), los **sondeos** (`pyarchinit_sondaggi`), **áreas y sectores** (`pyarchinit_ripartizioni_spaziali`) y los **cortes**, es decir las UE negativas (`pyunitastratigrafiche`). Salen de SQLite y de PostGIS.
+
+**Traer de la sala** los vuelve a escribir en las capas, SpatiaLite o PostGIS, en el sistema de referencia de la capa: un elemento que falta se añade, uno igual no se toca, y un elemento **dibujado aquí de otro modo se queda como está** y se señala: el traer nunca sobrescribe un dibujo local.
+
+Ortofotos y ráster se quedan en QGIS.
+
+### Plantas de excavación: los polígonos de las UE positivas
+
+Los polígonos de las UE positivas no son la geometría de la unidad (para el Extended Matrix es el modelo 3D) sino su **documentación**: viajan como **plantas de excavación**, en la forma acordada con el equipo de s3dgraphy.
+
+- El sitio tiene **un solo documento**, «Piante di scavo · *sitio*», que sigue abierto mientras la excavación continúa.
+- Cada **planta** es el conjunto de polígonos dibujados para una UE en una fecha, en la capa de las UE o en la de las USM. En la sala es un modelo de representación documental (RMDoc) del documento, vinculado a su UE.
+- La geometría es un **archivo GeoJSON** con su sistema de referencia, uno por planta, subido al almacén de la sala como las fotos. El grafo solo lleva el nodo, sus vínculos y la dirección del archivo.
+
+**Enviar el sitio** manda las plantas con las fichas. **Traer de la sala** descarga las que faltan aquí y las escribe en las capas `pyunitastratigrafiche` y `pyunitastratigrafiche_usm`, con sus columnas (tipo, dibujante, fecha…). Una planta que ya existe aquí, igual o distinta, nunca se toca: la distinta se señala en el registro. Un polígono dibujado sobre una UE que las fichas no tienen se queda fuera, y el registro lo dice.
+
+Las plantas son documentación, no fichas: no aparecen entre los cambios por enviar. Una planta nueva dibujada aquí llega a la sala con un nuevo **Enviar el sitio**.
+
+### Problemas frecuentes
+
+| Mensaje | Que hacer |
+|---------|-----------|
+| `401` o acceso caducado | La sesion se renueva sola mientras se trabaja; si ha caducado del todo (muchas horas sin usarla) pulse de nuevo **Iniciar sesión...** |
+| ⚠ «El número … es de varias unidades» | En la misma área dos unidades tienen el mismo número y distinto tipo: las relaciones indican la unidad solo con número, área y sitio, así que en la sala alcanzan ambas. Renumerar una de ellas antes de enviar |
+| `403` / *may create rooms: False* | La cuenta no tiene un rol en la sala o no puede crear salas: pregunte al administrador del nodo |
+| `CERTIFICATE_VERIFY_FAILED` | El nodo usa un certificado local (nodo de desarrollo o de campo): instale su CA en el ordenador, o use `--ca-file` en la linea de comandos |
+| `409 ... already declared` | La sala existe y pertenece a otro usuario: elija otro id |
 
 ---
 
@@ -298,11 +418,11 @@ Los bundles pendientes se guardan en la base de datos de la cola y estaran dispo
 
 ### Puedo exportar multiples bundles?
 
-Si. Cada vez que se hace clic en "Export Bundle", se crea un nuevo bundle y se agrega a la cola. Se pueden encolar multiples bundles y se subiran secuencialmente.
+Si. Cada vez que se hace clic en "Exportar paquete", se crea un nuevo bundle y se agrega a la cola. Se pueden encolar multiples bundles y se subiran secuencialmente.
 
 ### Como se si mis datos se han sincronizado?
 
-Comprobar el indicador de **ultima sincronizacion** en el panel para el resultado mas reciente. Tambien se puede abrir el dialogo **Queue...** para ver el estado de cada bundle individual.
+Comprobar el indicador de **ultima sincronizacion** en el panel para el resultado mas reciente. Tambien se puede abrir el dialogo **Cola...** para ver el estado de cada bundle individual.
 
 ### StratiGraph Sync funciona tanto con PostgreSQL como con SQLite?
 

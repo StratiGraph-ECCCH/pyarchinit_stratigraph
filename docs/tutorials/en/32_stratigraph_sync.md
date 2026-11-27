@@ -1,5 +1,7 @@
 # PyArchInit - StratiGraph: Sync Panel
 
+> The panel and the room window follow the language of the QGIS interface; the buttons are quoted here as they appear in English.
+
 ## Index
 1. [Introduction](#introduction)
 2. [Accessing the Panel](#accessing-the-panel)
@@ -7,9 +9,10 @@
 4. [Exporting Bundles](#exporting-bundles)
 5. [Synchronization](#synchronization)
 6. [Queue Management](#queue-management)
-7. [Configuration](#configuration)
-8. [Troubleshooting](#troubleshooting)
-9. [Frequently Asked Questions](#frequently-asked-questions)
+7. [Sending a Site to a StratiGraph Room](#sending-a-site-to-a-stratigraph-room)
+8. [Configuration](#configuration)
+9. [Troubleshooting](#troubleshooting)
+10. [Frequently Asked Questions](#frequently-asked-questions)
 
 ---
 
@@ -98,6 +101,7 @@ Shows the **timestamp** and **result** (success or failure) of the most recent s
 | **Export Bundle** | Creates a bundle from your local data, validates it, and adds it to the sync queue |
 | **Sync Now** | Forces an immediate synchronization attempt (only available when online) |
 | **Queue...** | Opens the queue management dialog showing all entries |
+| **Send site to a room...** | Signs in to a StratiGraph node and brings a site into a room (see below) |
 
 ### Activity Log
 
@@ -210,6 +214,122 @@ This file persists between QGIS sessions, so pending bundles are not lost if you
 
 <!-- IMAGE: Queue dialog showing several entries -->
 > **Fig. 6**: The queue management dialog with bundle entries
+
+---
+
+## Sending a Site to a StratiGraph Room
+
+Since version **5.14.0-alpha** the **Send site to a room...** button brings a site into a *room* of a StratiGraph node (StratiGraph Server). The site's graph becomes the room's content, where EMStudio, EM Tools and the project's other tools see it and work on it.
+
+![StratiGraph Sync panel](images/32_stratigraph_sync/06_sync_panel_send_button.png)
+
+> **Fig. 7**: The StratiGraph Sync panel with the **Send site to a room...** button
+
+### Step-by-Step Procedure
+
+1. In the **StratiGraph Sync** panel, click **Send site to a room...**
+2. **Node**: the node's address, for example `https://node.example.org/em`. It is remembered between sessions.
+3. **Site**: choose the site. **Room id** and **Room title** are filled in from the site name and can be changed; the room id is one word, without spaces.
+4. Click **Sign in...**: the node's sign-in page opens in the browser. Sign in with your account and go back to QGIS: the **Identity** line shows your name and whether you may create rooms. If the node has a Keycloak client dedicated to pyArchInit, its name goes in the QGIS setting `pyArchInit/stratigraph/client_id`; otherwise the client the node names is used.
+5. Optional: **Plan only** shows what would be sent without writing anything on the node.
+6. Click **Send site**: the log reports the exported nodes and edges and the result.
+
+![Send site to a room window](images/32_stratigraph_sync/07_send_site_dialog.png)
+
+> **Fig. 8**: The window after signing in and sending the sample site to a development node: 745 operations applied, 0 refused, the database kept as a reference
+
+### What Is Sent
+
+- The whole site's graph, as one graph even when the site has several trenches: this way relations between units of different trenches travel with the rest.
+- Files cited by the graph are uploaded once. Sending the same site again duplicates nothing.
+- **Database files are never uploaded** (sqlite, spatialite, gpkg): the room keeps only a reference. The other sites in your database stay on your computer.
+- Your password never passes through pyArchInit: you type it only on the node's page. The access token stays in memory and is gone when the window closes.
+
+### From the Command Line
+
+The same transfer without QGIS (without `--dry-run` it really writes; without `--token` it opens the browser to sign in):
+
+```bash
+python scripts/stratigraph_send_site.py --db ~/pyarchinit_5/pyarchinit_DB_folder/pyarchinit_db.sqlite \
+    --site "Scavo archeologico" --node https://nodo.example.org/em --room scavo-2026 --dry-run
+```
+
+### Working with a Room That Already Holds Data
+
+When others work in the room too (EMStudio, StratiField, EM Tools), after signing in:
+
+1. **Compare with room** compares the site with the room in both directions, writing nothing: what the room has that is new for pyArchInit (new units, changed definitions, relations) and what pyArchInit adds to the room.
+2. **Send changes** sends the room the work done here: new units and relations, fields changed here, relations removed here. What changed only in the room is not touched; a field changed on both sides is a conflict and is only shown (see «Sync with memory»).
+3. **Pull from room** brings the room into pyArchInit's records (SU, definitions, periodisation, relations), recognising each record by its identifier. If the pull would remove local relations the room does not know, the window lists them and asks for confirmation.
+
+**Pull from room** can also rebuild a site in a database that does not have it: the units come back with number, type, definitions and periodisation. Continuity units (CON) do not travel: pyArchInit regenerates them with **Genera continuita**.
+
+The room receives the whole SU record, not only the graph's fields: description, interpretation, colour, consistency, levels, measures, trench, room, square, sector, the masonry (USM) fields. A record rebuilt from a room equals the original; relations change only in how they are written (with area and site). A room sent with an earlier pyArchInit version holds only the graph's fields: the comparison shows many differing fields; a new **Send site** completes it.
+
+All of this works with both SQLite and PostgreSQL. To rebuild a site an empty pyArchInit database, created and opened in pyArchInit, is enough: **Pull from room** fills it (site, records, periodisation, relations, media). Relations always have four elements: type, SU, area, site.
+
+![Compare with room](images/32_stratigraph_sync/08_compare_with_room.png)
+
+> **Fig. 9**: Comparing with a room that was also worked on in EMStudio: a new SU and a revised definition in the room, a new pyArchInit SU to send
+
+### Photos and Media in the Room
+
+Photos, videos, 3D models and documents linked to SU records travel with the site, in both directions. Orthophotos and other rasters stay out: they are QGIS layers, not pyArchInit media.
+
+- **Send site** and **Send changes** upload each file to the room's store only once: a file the room already has (same content) is not sent again. If the original is no longer on disk, the copy in the Resize folder is used.
+- **Pull from room** downloads new media into the `stratigraph_media/<room>` folder of the pyArchInit home, makes thumbnail and copy as when a file is loaded from the form, and links them to their SU with description and tags. A medium the database already has (recognised by its identifier) is not downloaded again: only its link is checked.
+- Media of finds, pottery, tombs and structures stay local for now: the window counts them.
+
+![A new photo sent to the room](images/32_stratigraph_sync/09_room_media.png)
+
+> **Fig. 10**: A photo added to SU 3 after the site was sent: the comparison finds it and Send changes uploads the file and its link
+
+### Sync with Memory
+
+After the first **Pull from room** (or the first **Send site**) pyArchInit remembers the room as it was at that moment: the common *base*, saved in the `stratigraph_rooms` folder of the pyArchInit home, one per database, site and room. From then on:
+
+- the comparison reads from the room **only what is new** since the last sync, not the whole document;
+- every difference has an author: **changed here** (sent), **changed in the room** (the pull brings it), **changed on both sides** (a conflict, shown with both values), **removed in the room** (the pull removes it here too), **removed here** (sent);
+- **Pull from room** never silently overwrites work not yet sent: if there are local edits, conflicts, relations removed here, the window lists them and suggests sending them first. In a confirmed conflict the room's value wins.
+- the fields pyArchInit **computes** (stratigraphic order, period code, dating) are never edits nor conflicts: at the end of the pull pyArchInit recomputes them by itself, as the SU form's buttons do;
+- **relations are a set**: those added here and not yet sent stay after the pull, together with those others added in the room;
+- if you confirm a pull that replaces local values, those values **are not lost**: **Restore replaced values** puts them back, and they become changes to send again.
+
+Units the pull leaves out on purpose (generated CON continuity units and their media) stay in the room and do not count as removals. It works the same with SQLite and PostgreSQL.
+
+![Three-way comparison](images/32_stratigraph_sync/10_three_way_compare.png)
+
+> **Fig. 11**: The comparison after a sync: a field changed here to send, one changed in the room to pull, a conflict on the same field
+
+### Geometries: site, trenches, areas and cuts
+
+The drawings of pyArchInit's GIS layers travel with the site too, as footprints in their own reference system: the **site** polygon (`pyarchinit_siti_polygonal`), the **trenches** (`pyarchinit_sondaggi`), **areas and sectors** (`pyarchinit_ripartizioni_spaziali`) and the **cuts**, i.e. the negative SU (`pyunitastratigrafiche`). They leave from SQLite and from PostGIS.
+
+**Pull from room** writes them back into the layers, SpatiaLite or PostGIS, in the layer's reference system: a missing feature is added, an identical one is left alone, and a feature **drawn differently here stays as it is** and is reported: the pull never overwrites a local drawing.
+
+Orthophotos and rasters stay in QGIS.
+
+### Excavation plans: the polygons of positive SU
+
+The polygons of positive SU are not the unit's geometry (for the Extended Matrix that is the 3D model) but its **documentation**: they travel as **excavation plans**, in the shape agreed with the s3dgraphy team.
+
+- The site has **one document**, «Piante di scavo · *site*», which stays open while the excavation goes on.
+- Each **plan** is the set of polygons drawn for one SU on one date, in the SU layer or in the USM layer. In the room it is a documentary representation model (RMDoc) of the document, linked to its SU.
+- The geometry is a **GeoJSON file** with its reference system, one per plan, uploaded to the room's store like the photos. The graph only carries the node, its links and the file's address.
+
+**Send site** sends the plans with the records. **Pull from room** downloads the ones missing here and writes them into the `pyunitastratigrafiche` and `pyunitastratigrafiche_usm` layers, with their columns (type, draughtsman, date…). A plan that already exists here, the same or not, is never touched: a different one is reported in the log. A polygon drawn on a SU the records do not have stays out, and the log says so.
+
+Plans are documentation, not records: they never appear among the changes to send. A new plan drawn here goes to the room with a new **Send site**.
+
+### Common Problems
+
+| Message | What to do |
+|---------|------------|
+| `401` or sign-in expired | The session renews itself while you work; if it has expired completely (many hours unused) click **Sign in...** again |
+| ⚠ «Number … belongs to several units» | In the same area two units share a number with different types: rapporti name a unit only by number, area and site, so in the room they reach both. Renumber one of them before sending |
+| `403` / *may create rooms: False* | Your account has no role in the room or may not create rooms: ask the node's administrator |
+| `CERTIFICATE_VERIFY_FAILED` | The node uses a local certificate (development or field node): install its CA on your computer, or use `--ca-file` on the command line |
+| `409 ... already declared` | The room exists and belongs to another user: choose another id |
 
 ---
 

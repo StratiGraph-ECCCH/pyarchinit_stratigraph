@@ -1,5 +1,7 @@
 # PyArchInit - StratiGraph: Panell de Sincronitzacio
 
+> El tauler i la finestra de la sala segueixen la llengua de la interficie de QGIS; aqui els botons es citen tal com apareixen en catala.
+
 ## Index
 1. [Introduccio](#introduccio)
 2. [Acces al panell](#acces-al-panell)
@@ -7,9 +9,10 @@
 4. [Exportacio de bundles](#exportacio-de-bundles)
 5. [Sincronitzacio](#sincronitzacio)
 6. [Gestio de la cua](#gestio-de-la-cua)
-7. [Configuracio](#configuracio)
-8. [Resolucio de problemes](#resolucio-de-problemes)
-9. [Preguntes Frequents](#preguntes-frequents)
+7. [Enviar un jaciment a una sala StratiGraph](#enviar-un-jaciment-a-una-sala-stratigraph)
+8. [Configuracio](#configuracio)
+9. [Resolucio de problemes](#resolucio-de-problemes)
+10. [Preguntes Frequents](#preguntes-frequents)
 
 ---
 
@@ -96,9 +99,10 @@ Mostra la **marca de temps** i el **resultat** (exit o fallada) de l'ultim inten
 
 | Boto | Accio |
 |------|-------|
-| **Export Bundle** | Crea un bundle des de les vostres dades locals, el valida i l'afegeix a la cua de sincronitzacio |
-| **Sync Now** | Forca un intent immediat de sincronitzacio (nomes disponible quan esta online) |
-| **Queue...** | Obre el dialeg de gestio de cua mostrant totes les entrades |
+| **Exporta el paquet** | Crea un bundle des de les vostres dades locals, el valida i l'afegeix a la cua de sincronitzacio |
+| **Sincronitza ara** | Forca un intent immediat de sincronitzacio (nomes disponible quan esta online) |
+| **Cua...** | Obre el dialeg de gestio de cua mostrant totes les entrades |
+| **Envia el jaciment a una sala...** | Inicia sessio en un node StratiGraph i porta un jaciment a una sala (vegeu mes avall) |
 
 ### Registre d'activitat
 
@@ -117,7 +121,7 @@ L'exportacio d'un bundle empaqueta les vostres dades arqueologiques locals en un
 
 1. Assegureu-vos d'haver desat tot el treball actual a PyArchInit
 2. Obriu el panell StratiGraph Sync (si no es ja visible)
-3. Feu clic al boto **Export Bundle**
+3. Feu clic al boto **Exporta el paquet**
 4. El sistema realitza automaticament tres operacions:
    - **Exportacio**: Les dades locals s'empaqueten en un fitxer bundle
    - **Validacio**: El bundle es comprova per completesa i integritat de dades
@@ -129,8 +133,8 @@ L'exportacio d'un bundle empaqueta les vostres dades arqueologiques locals en un
 
 Un bundle conte totes les entitats arqueologiques que tenen UUID (vegeu el Tutorial 31 per a detalls sobre UUID). Cada entitat s'identifica pel seu `entity_uuid`, assegurant que el mateix registre sempre sigui reconegut al servidor.
 
-<!-- IMAGE: Boto Export Bundle i transicio d'estat -->
-> **Fig. 4**: Clic a "Export Bundle" i observacio dels canvis d'estat al panell
+<!-- IMAGE: Boto Exporta el paquet i transicio d'estat -->
+> **Fig. 4**: Clic a "Exporta el paquet" i observacio dels canvis d'estat al panell
 
 ---
 
@@ -153,10 +157,10 @@ El proces de sincronitzacio automatica:
 Si voleu forcar un intent immediat de sincronitzacio:
 
 1. Assegureu-vos que l'indicador de connexio mostri **Online**
-2. Feu clic al boto **Sync Now**
+2. Feu clic al boto **Sincronitza ara**
 3. El sistema intenta immediatament pujar tots els bundles pendents
 
-El boto **Sync Now** nomes es efectiu quan el sistema esta online.
+El boto **Sincronitza ara** nomes es efectiu quan el sistema esta online.
 
 ### Reintent automatic amb backoff exponencial
 
@@ -172,14 +176,14 @@ Si una pujada falla, el sistema **no** es rendeix. En lloc d'aixo, reintenta aut
 
 Aixo evita sobrecarregar el servidor quan no esta disponible temporalment, assegurant alhora el lliurament final.
 
-<!-- IMAGE: Boto Sync Now i indicador de connexio -->
-> **Fig. 5**: El boto "Sync Now" i l'indicador d'estat de connexio
+<!-- IMAGE: Boto Sincronitza ara i indicador de connexio -->
+> **Fig. 5**: El boto "Sincronitza ara" i l'indicador d'estat de connexio
 
 ---
 
 ## Gestio de la cua
 
-El boto **Queue...** obre un dialeg detallat on podeu inspeccionar tots els bundles a la cua de sincronitzacio.
+El boto **Cua...** obre un dialeg detallat on podeu inspeccionar tots els bundles a la cua de sincronitzacio.
 
 ### Columnes del dialeg de cua
 
@@ -211,6 +215,122 @@ Aquest fitxer persisteix entre sessions de QGIS, de manera que els bundles pende
 
 <!-- IMAGE: Dialeg de cua mostrant diverses entrades -->
 > **Fig. 6**: El dialeg de gestio de cua amb entrades de bundles
+
+---
+
+## Enviar un jaciment a una sala StratiGraph
+
+Des de la versio **5.14.0-alpha** el boto **Envia el jaciment a una sala...** porta un jaciment a una *sala* d'un node StratiGraph (StratiGraph Server). El graf del jaciment es converteix en el contingut de la sala, on EMStudio, EM Tools i les altres eines del projecte el veuen i hi treballen.
+
+![Panell StratiGraph Sync](images/32_stratigraph_sync/06_sync_panel_send_button.png)
+
+> **Fig. 7**: El panell StratiGraph Sync amb el boto **Envia el jaciment a una sala...**
+
+### Procediment pas a pas
+
+1. Al panell **StratiGraph Sync**, premeu **Envia el jaciment a una sala...**
+2. **Node**: l'adreca del node, per exemple `https://node.example.org/em`. Es recorda entre sessions.
+3. **Jaciment**: trieu el jaciment. **Id de la sala** i **Títol de la sala** s'omplen amb el nom del jaciment i es poden canviar; l'id de la sala es una sola paraula, sense espais.
+4. Premeu **Inicia sessió...**: la pagina d'acces del node s'obre al navegador. Accediu amb el vostre compte i torneu a QGIS: la linia **Identitat** mostra el nom i si podeu crear sales. Si el node té un client Keycloak dedicat a pyArchInit, el seu nom va al paràmetre de QGIS `pyArchInit/stratigraph/client_id`; si no, s'utilitza el client que indica el node.
+5. Opcional: **Només pla** mostra el que s'enviaria sense escriure res al node.
+6. Premeu **Envia el jaciment**: el registre indica els nodes i les arestes exportats i el resultat.
+
+![Finestra Envia el jaciment a una sala](images/32_stratigraph_sync/07_send_site_dialog.png)
+
+> **Fig. 8**: La finestra despres de l'acces i l'enviament del jaciment d'exemple a un node de desenvolupament: 745 operacions aplicades, 0 rebutjades, la base de dades conservada com a referencia
+
+### Que s'envia
+
+- El graf del jaciment sencer, com un sol graf encara que el jaciment tingui diversos sondeigs: aixi les relacions entre unitats de sondeigs diferents viatgen amb la resta.
+- Els fitxers citats pel graf es pugen una sola vegada. Tornar a enviar el mateix jaciment no duplica res.
+- **Els fitxers de base de dades no es pugen mai** (sqlite, spatialite, gpkg): a la sala nomes en queda una referencia. Els altres jaciments de la base de dades es queden al vostre ordinador.
+- La contrasenya no passa mai per pyArchInit: nomes s'escriu a la pagina del node. El token d'acces queda en memoria i es perd en tancar la finestra.
+
+### Des de la linia d'ordres
+
+El mateix enviament sense QGIS (sense `--dry-run` escriu de debo; sense `--token` obre el navegador per accedir):
+
+```bash
+python scripts/stratigraph_send_site.py --db ~/pyarchinit_5/pyarchinit_DB_folder/pyarchinit_db.sqlite \
+    --site "Scavo archeologico" --node https://nodo.example.org/em --room scavo-2026 --dry-run
+```
+
+### Treballar amb una sala que ja te dades
+
+Quan a la sala hi treballen tambe altres (EMStudio, StratiField, EM Tools), despres d'accedir:
+
+1. **Compara amb la sala** compara el jaciment amb la sala en els dos sentits, sense escriure res: que te de nou la sala per a pyArchInit (unitats noves, definicions canviades, relacions) i que hi afegeix pyArchInit.
+2. **Envia els canvis** envia a la sala la feina feta aquí: unitats i relacions noves, camps canviats aquí, relacions tretes aquí. El que només ha canviat a la sala no es toca; un camp canviat a les dues bandes és un conflicte i només es mostra (vegeu «Sincronització amb memòria»).
+3. **Porta de la sala** porta la sala a les fitxes de pyArchInit (UE, definicions, perioditzacio, relacions), reconeixent cada fitxa pel seu identificador. Si el pull tragues relacions locals que la sala no coneix, la finestra les enumera i demana confirmacio.
+
+Amb **Porta de la sala** tambe es pot reconstruir un jaciment en una base de dades que no el te: les unitats tornen amb numero, tipus, definicions i perioditzacio. Les unitats de continuitat (CON) no viatgen: pyArchInit les regenera amb **Genera continuita**.
+
+La sala rep la fitxa UE sencera, no nomes els camps del graf: descripcio, interpretacio, color, consistencia, cotes, mesures, sondeig, ambient, quadre, sector, els camps de parament (USM). Una fitxa reconstruida des d'una sala es igual a l'original; les relacions nomes canvien en l'escriptura (amb area i jaciment). Una sala enviada amb una versio anterior de pyArchInit nomes te els camps del graf: la comparacio mostra molts camps diferents; n'hi ha prou amb un nou **Envia el jaciment** per completar-la.
+
+Tot aixo val tant per a SQLite com per a PostgreSQL. Per reconstruir un jaciment n'hi ha prou amb una base de dades de pyArchInit creada i buida, oberta a pyArchInit: **Porta de la sala** l'omple (jaciment, fitxes, perioditzacio, relacions, mitjans). Les relacions tenen sempre quatre elements: tipus, UE, area, jaciment.
+
+![Comparacio amb la sala](images/32_stratigraph_sync/08_compare_with_room.png)
+
+> **Fig. 9**: La comparacio amb una sala on tambe s'ha treballat a EMStudio: una UE nova i una definicio revisada a la sala, una UE nova de pyArchInit per enviar
+
+### Fotos i mitjans a la sala
+
+Les fotos, els videos, els models 3D i els documents vinculats a les fitxes UE viatgen amb el jaciment, en tots dos sentits. Les ortofotos i els altres raster en queden fora: son capes de QGIS, no mitjans de pyArchInit.
+
+- **Envia el jaciment** i **Envia els canvis** pugen cada fitxer al diposit de la sala una sola vegada: un fitxer que la sala ja te (mateix contingut) no es torna a enviar. Si l'original ja no es al disc s'utilitza la copia de la carpeta Resize.
+- **Porta de la sala** descarrega els mitjans nous a la carpeta `stratigraph_media/<sala>` del home de pyArchInit, crea miniatura i copia com quan es carrega un fitxer des de la fitxa i els vincula a la seva UE, amb descripcio i etiquetes. Un mitja que la base de dades ja te (reconegut pel seu identificador) no es torna a descarregar: nomes se'n comprova el vincle.
+- Els mitjans de troballes, ceramica, tombes i estructures de moment queden en local: la finestra els compta.
+
+![Una foto nova enviada a la sala](images/32_stratigraph_sync/09_room_media.png)
+
+> **Fig. 10**: Una foto afegida a la UE 3 despres d'enviar el jaciment: la comparacio la troba i Envia els canvis puja el fitxer i el seu vincle
+
+### Sincronització amb memòria
+
+Després del primer **Porta de la sala** (o del primer **Envia el jaciment**) pyArchInit recorda la sala tal com era en aquell moment: la *base* comuna, desada a la carpeta `stratigraph_rooms` del home de pyArchInit, una per base de dades, jaciment i sala. A partir d'aleshores:
+
+- la comparació llegeix de la sala **només les novetats** des de la darrera sincronització, no tot el document;
+- cada diferència té un autor: **canviat aquí** (s'envia), **canviat a la sala** (el porta «Porta»), **canviat a les dues bandes** (conflicte, mostrat amb els dos valors), **tret a la sala** (es treu també aquí), **tret aquí** (s'envia);
+- **Porta de la sala** mai no sobreescriu en silenci feina encara no enviada: si hi ha canvis locals, conflictes, relacions tretes aquí, la finestra els llista i aconsella enviar-los abans. En un conflicte confirmat guanya el valor de la sala.
+- els camps que pyArchInit **calcula** (ordre estratigràfic, codi de període, datació) no són mai canvis ni conflictes: al final del portar pyArchInit els recalcula sol, com els botons de la fitxa UE;
+- **les relacions són un conjunt**: les afegides aquí i encara no enviades es mantenen després del portar, juntament amb les que altres han afegit a la sala;
+- si confirmes un portar que substitueix valors locals, aquests valors **no es perden**: **Restaura els valors substituïts** els torna a posar, i tornen a ser canvis per enviar.
+
+Les unitats que el portar deixa fora a propòsit (les continuïtats CON generades i els seus mitjans) queden a la sala i no compten com a eliminacions. Funciona igual amb SQLite i PostgreSQL.
+
+![Comparació a tres vies](images/32_stratigraph_sync/10_three_way_compare.png)
+
+> **Fig. 11**: La comparació després d'una sincronització: un camp canviat aquí per enviar, un canviat a la sala per portar, un conflicte en el mateix camp
+
+### Geometries: jaciment, sondejos, àrees i retalls
+
+Amb el jaciment viatgen també els dibuixos de les capes SIG de pyArchInit, com a empremtes en el seu propi sistema de referència: el polígon del **jaciment** (`pyarchinit_siti_polygonal`), els **sondejos** (`pyarchinit_sondaggi`), **àrees i sectors** (`pyarchinit_ripartizioni_spaziali`) i els **retalls**, és a dir les UE negatives (`pyunitastratigrafiche`). Surten de SQLite i de PostGIS.
+
+**Porta de la sala** els torna a escriure a les capes, SpatiaLite o PostGIS, en el sistema de referència de la capa: un element que falta s'afegeix, un d'igual no es toca, i un element **dibuixat aquí d'una altra manera es queda com està** i se senyala: el portar mai no sobreescriu un dibuix local.
+
+Ortofotos i ràsters es queden a QGIS.
+
+### Plantes d'excavació: els polígons de les UE positives
+
+Els polígons de les UE positives no són la geometria de la unitat (per a l'Extended Matrix és el model 3D) sinó la seva **documentació**: viatgen com a **plantes d'excavació**, en la forma acordada amb l'equip de s3dgraphy.
+
+- El jaciment té **un sol document**, «Piante di scavo · *jaciment*», que roman obert mentre l'excavació continua.
+- Cada **planta** és el conjunt de polígons dibuixats per a una UE en una data, a la capa de les UE o a la de les USM. A la sala és un model de representació documental (RMDoc) del document, vinculat a la seva UE.
+- La geometria és un **fitxer GeoJSON** amb el seu sistema de referència, un per planta, pujat al magatzem de la sala com les fotos. El graf només porta el node, els seus vincles i l'adreça del fitxer.
+
+**Envia el jaciment** envia les plantes amb les fitxes. **Porta de la sala** baixa les que falten aquí i les escriu a les capes `pyunitastratigrafiche` i `pyunitastratigrafiche_usm`, amb les seves columnes (tipus, dibuixant, data…). Una planta que ja existeix aquí, igual o diferent, no es toca mai: la diferent s'assenyala al registre. Un polígon dibuixat sobre una UE que les fitxes no tenen es queda fora, i el registre ho diu.
+
+Les plantes són documentació, no fitxes: no apareixen mai entre els canvis per enviar. Una planta nova dibuixada aquí arriba a la sala amb un nou **Envia el jaciment**.
+
+### Problemes frequents
+
+| Missatge | Que cal fer |
+|----------|-------------|
+| `401` o acces caducat | La sessio es renova sola mentre es treballa; si ha caducat del tot (moltes hores sense fer-la servir) premeu de nou **Inicia sessió...** |
+| ⚠ «El número … és de diverses unitats» | A la mateixa àrea dues unitats tenen el mateix número i tipus diferent: les relacions indiquen la unitat només amb número, àrea i jaciment, així que a la sala arriben a totes dues. Renumerar-ne una abans d'enviar |
+| `403` / *may create rooms: False* | El compte no te cap rol a la sala o no pot crear sales: pregunteu a l'administrador del node |
+| `CERTIFICATE_VERIFY_FAILED` | El node fa servir un certificat local (node de desenvolupament o de camp): instal·leu-ne la CA a l'ordinador, o feu servir `--ca-file` a la linia d'ordres |
+| `409 ... already declared` | La sala existeix i pertany a un altre usuari: trieu un altre id |
 
 ---
 
@@ -298,11 +418,11 @@ Els bundles pendents es desen a la base de dades de la cua i estaran disponibles
 
 ### Puc exportar multiples bundles?
 
-Si. Cada vegada que feu clic a "Export Bundle", es crea un nou bundle i s'afegeix a la cua. Es poden encuar multiples bundles i es pujaran sequencialment.
+Si. Cada vegada que feu clic a "Exporta el paquet", es crea un nou bundle i s'afegeix a la cua. Es poden encuar multiples bundles i es pujaran sequencialment.
 
 ### Com se si les meves dades s'han sincronitzat?
 
-Comproveu l'indicador d'**ultima sincronitzacio** al panell per al resultat mes recent. Tambe podeu obrir el dialeg **Queue...** per veure l'estat de cada bundle individual.
+Comproveu l'indicador d'**ultima sincronitzacio** al panell per al resultat mes recent. Tambe podeu obrir el dialeg **Cua...** per veure l'estat de cada bundle individual.
 
 ### StratiGraph Sync funciona tant amb PostgreSQL com amb SQLite?
 
