@@ -117,7 +117,7 @@ _PARADATA_ROW_TYPES: frozenset = frozenset({
 #: e il codice periodo (questi due dalla periodizzazione, solo se la scheda
 #: non li ha: Enzo, 17 ottobre 2026).
 _WRITE_COLUMNS: tuple = MAPPED_COLUMNS + ("descrizione", "periodo_finale", "fase_finale",
-                                          "datazione", "cont_per")
+                                          "datazione", "cont_per", "doc_usv")
 
 
 # ---------------------------------------------------------------------------
@@ -674,11 +674,18 @@ class GraphIngestor:
             if "unita_tipo" not in attrs or attrs["unita_tipo"] is None:
                 attrs["unita_tipo"] = unita_tipo
             # DocumentNode: its `url` goes into documentazione (#6 H.4 fix).
-            if (type(node).__name__ == "DocumentNode"
-                    and not attrs.get("documentazione")):
+            if type(node).__name__ == "DocumentNode":
                 doc_url = getattr(node, "url", None) or attrs.get("url")
-                if doc_url:
+                if doc_url and not attrs.get("documentazione"):
                     attrs["documentazione"] = str(doc_url)
+                # A DOC row keeps its file in doc_usv — s3dgraphy's rule
+                # (unit_row: «for a DOC row, the document's own url») and
+                # pyArchInit's (the DOC triggers mirror it into
+                # d_interpretativa). A document born in EMStudio came in
+                # without it, and came back from a room with it: 37 DOC
+                # rows of TempluMare differed after the round trip.
+                if doc_url and not attrs.get("doc_usv"):
+                    attrs["doc_usv"] = str(doc_url)
             if not attrs.get("attivita") and attivita_of.get(nid):
                 attrs["attivita"] = attivita_of[nid]
             # Un nodo di EMStudio porta il testo nella descrizione del nodo.
@@ -1502,11 +1509,47 @@ def hydrate_row_fields_from_data(graph) -> int:
     dove li mette l'import GraphML e dove l'ingestore li legge. Un nodo nato
     in EMStudio (senza quei due campi) non si tocca: le sue regole restano
     quelle di ``em_native_import``. Torna quanti nodi ha completato."""
+    # s3dgraphy dev143 (`unit_row`, E.D. 27 Nov 2026): what a row says is
+    # written as nodes and edges — the place in is_in_location, the type in
+    # the class, the description, the properties, the epochs, the checklist
+    # documents — and a unit's data keeps only node_uuid. RowReader reads
+    # each column back from the graph; older s3dgraphy: data as before.
+    try:
+        from s3dgraphy.unit_row import RowReader
+        lettore = RowReader(graph)
+    except ImportError:
+        lettore = None
     completati = 0
     for node in getattr(graph, "nodes", None) or []:
         data = getattr(node, "data", None)
         if not isinstance(data, dict) or not (data.get("node_uuid") or data.get("us") not in (None, "")):
             continue
+        if lettore is not None:
+            try:
+                dal_grafo = lettore.columns(node)
+            except Exception:  # noqa: BLE001 — a node the reader cannot read: data only
+                dal_grafo = {}
+            attrs0 = getattr(node, "attributes", None)
+            if attrs0 is None:
+                attrs0 = {}
+                node.attributes = attrs0
+            dal_grafo = dict(dal_grafo or {})
+            if (dal_grafo.get("periodo_finale"), dal_grafo.get("fase_finale")) == \
+                    (dal_grafo.get("periodo_iniziale"), dal_grafo.get("fase_iniziale")):
+                # an empty final period means «the same»: the graph says it as
+                # survive_in_epoch of the first epoch — not written back
+                dal_grafo.pop("periodo_finale", None)
+                dal_grafo.pop("fase_finale", None)
+            descr = str(getattr(node, "description", "") or "").strip()
+            if descr and str(data.get("descrizione") or "").strip() == descr:
+                # for USV, SF and the paradata rows the node's description is
+                # the `descrizione` column, not d_stratigrafica (which RowReader
+                # always reads it as): an empty d_stratigrafica stays empty
+                dal_grafo.pop("d_stratigrafica", None)
+            for chiave, valore in dal_grafo.items():
+                if valore not in (None, "") and attrs0.get(chiave) in (None, "") \
+                        and data.get(chiave) in (None, ""):
+                    attrs0[chiave] = valore
         attrs = getattr(node, "attributes", None)
         if attrs is None:
             attrs = {}

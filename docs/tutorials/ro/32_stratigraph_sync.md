@@ -58,6 +58,8 @@ Panoul apare ca un **widget dock in stanga** in interfata QGIS. Il puteti trage 
 
 ## Intelegerea interfetei
 
+> **Începând cu versiunea 5.18.1 panoul arată doar «Trimite situl într-o cameră…» și jurnalul.** Starea, conexiunea, coada, «Exportă pachetul», «Sincronizează acum» și «Coadă…» sunt ascunse: aparțin sincronizării prin pachete (bundle) din Faza 2, în timp ce nodul StratiGraph schimbă **camere și operații**, nu pachete. Secțiunile următoare, până la «Trimiterea unui sit intr-o camera StratiGraph», descriu acel mecanism: va reveni sau va fi eliminat când se va decide sincronizarea între noduri.
+
 Panoul StratiGraph Sync este impartit in mai multe sectiuni, de sus in jos.
 
 ### Indicatorul de stare
@@ -301,6 +303,21 @@ Unitățile pe care aducerea le lasă deoparte intenționat (continuitățile CO
 ![Comparație în trei căi](images/32_stratigraph_sync/10_three_way_compare.png)
 
 > **Fig. 11**: Comparația după o sincronizare: un câmp schimbat aici de trimis, unul schimbat în cameră de adus, un conflict pe același câmp
+
+
+### Ce s-a schimbat în cameră
+
+Butonul **Ce s-a schimbat în cameră** (fereastra camerei, după autentificare) arată modificările ajunse în cameră **după ultima ta «Trimite situl» sau «Adu din cameră»**, scrise așa cum se citește o fișă:
+
+- sus, câte **modificări**, pe câte **unități**, de la câte **persoane**, și cine a scris (tu sau ORCID-ul unui coleg), cu ora ultimei modificări;
+- **o fișă pe unitate** (US 2 · zona 1): pentru fiecare câmp numele din fișa US, **valoarea veche tăiată → valoarea nouă îngroșată**, cine și când; relațiile ca formulări ale fișei («＋ US 6 acoperă US 8»); fotografiile adăugate; unitățile noi;
+- pentru fiecare modificare o stare colorată: **De descărcat** (aici este încă valoarea veche), **Deja în baza ta de date**, **Schimbat și de tine** (aici este o a treia valoare, arătată dedesubt: «la tine acum: …»).
+
+Fereastra doar citește: nu scrie nimic, nici aici, nici pe nod. Ca să aduci modificările în baza ta: **Compară cu camera**, apoi **Adu din cameră**. Modificările tehnice ale grafului (locuri, acte, planuri, legături) sunt numărate jos, fără a fi listate. Dacă nodul nu mai păstrează operațiile de atunci, fereastra o spune: atunci se aplică comparația completă.
+
+![Ce s-a schimbat în cameră](images/32_stratigraph_sync/11_room_changes.png)
+
+> **Fig. 12**: Fereastra «Ce s-a schimbat în cameră»: trei unități, un conflict la culoare, o relație adăugată
 
 ### Geometrii: sit, sondaje, zone și tăieturi
 

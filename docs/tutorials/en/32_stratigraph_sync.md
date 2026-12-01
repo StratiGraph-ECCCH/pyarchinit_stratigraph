@@ -57,6 +57,8 @@ The panel appears as a **left dock widget** in the QGIS interface. You can drag 
 
 ## Understanding the Interface
 
+> **Since version 5.18.1 the panel shows only «Send site to a room…» and the log.** Status, connection, queue, «Export Bundle», «Sync Now» and «Queue…» are hidden: they belong to the Phase 2 bundle sync, while the StratiGraph node exchanges **rooms and operations**, not bundles. The sections below, up to «Sending a Site to a StratiGraph Room», describe that mechanism: it will come back, or be removed, once node-to-node sync is decided.
+
 The StratiGraph Sync panel is divided into several sections, from top to bottom.
 
 ### State Indicator
@@ -300,6 +302,21 @@ Units the pull leaves out on purpose (generated CON continuity units and their m
 ![Three-way comparison](images/32_stratigraph_sync/10_three_way_compare.png)
 
 > **Fig. 11**: The comparison after a sync: a field changed here to send, one changed in the room to pull, a conflict on the same field
+
+
+### What changed in the room
+
+The **What changed in the room** button (room window, after signing in) shows the changes that reached the room **after your last «Send site» or «Pull from room»**, written the way a sheet reads:
+
+- at the top, how many **changes**, on how many **units**, by how many **people**, and who wrote (you, or a colleague's ORCID) with the time of the last change;
+- **one card per unit** (US 2 · area 1): for each field the SU sheet's name, the **old value struck through → the new value in bold**, who and when; relations as sheet voices («＋ US 6 covers US 8»); photos added; new units;
+- a coloured state for each change: **To pull** (the old value is still here), **Already in your database**, **Changed by you too** (a third value is here, shown below: «yours now: …»).
+
+The window only reads: it writes nothing, here or on the node. To bring the changes into your database: **Compare with room**, then **Pull from room**. Technical changes of the graph (places, acts, plans, links) are counted at the bottom, not listed. If the node no longer keeps the operations since then, the window says so: then the full compare applies.
+
+![What changed in the room](images/32_stratigraph_sync/11_room_changes.png)
+
+> **Fig. 12**: The «What changed in the room» window: three units, a conflict on the colour, a relation added
 
 ### Geometries: site, trenches, areas and cuts
 

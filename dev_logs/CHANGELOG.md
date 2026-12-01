@@ -5,6 +5,142 @@
 
 ---
 
+## [fix] - 2026-11-30 — «Chi ha scritto» conta le modifiche come la pagina — 5.20.1-alpha
+
+#### Fixed / Corretto
+- Nella finestra «Cosa è cambiato nella stanza» la riga di ogni persona contava le **operazioni** del nodo, mentre in alto si contano le **modifiche**: con un'interpretazione cambiata (due operazioni, `description` e `data.value`, una sola riga) la pagina diceva «4 modifiche» in alto e «Tu — 5 modifiche» sotto. Ora `room_changes.describe` dà per persona anche `changes` (le righe che mostra, attribuite a chi le ha scritte) e la pagina usa quelle; le persone sono ordinate per modifiche.
+- Trovato nella prova sul nodo CNR aggiornato (stratigraph-server dev102, s3dgraphy dev149, stanza `scavo-pyarchinit-prova-1130-1152`): A manda (431 nodi, 1055 archi, i 209 file già sul nodo non ricaricati), B vuoto scarica (50 US, 150 foto, 56 piante), B modifica e manda (5 operazioni), A vede le 4 modifiche nella finestra e le scarica, alla fine niente da mandare da nessuna parte.
+- Test: `tests/sync/test_room_changes.py` controlla il conteggio per persona.
+
+## [feat] - 2026-11-30 — Cosa è cambiato nella stanza — 5.20.0-alpha
+
+#### Added / Aggiunto
+- **Finestra «Cosa è cambiato nella stanza»**, dal nuovo pulsante della finestra della stanza (dopo l'accesso). Mostra le modifiche arrivate nella stanza dopo l'ultimo «Invia il sito» o «Porta dalla stanza» di questo database, lette dal registro del nodo (`GET …/ops?after=` dal cursore della base):
+  - in alto quante modifiche, su quante unità, da quante persone, e chi ha scritto («Tu» o l'ORCID) con l'ora;
+  - una scheda per unità (US 2 · area 1): per ogni campo il nome della scheda US, il valore di prima barrato → il nuovo in grassetto, chi e quando; i rapporti come voci nella lingua dell'interfaccia («＋ USM 6 copre US 8»); le foto aggiunte; le unità nuove o tolte;
+  - per ogni modifica uno stato a colori rispetto al database: da scaricare, già nel tuo database, cambiato anche da te (con il valore che hai qui).
+- I campi che nella stanza stanno su nodi collegati all'unità (l'interpretazione, le proprietà) sono riportati alla loro US e letti come colonne di pyArchInit (`s3dgraphy.unit_row.RowReader`, come il pull). Due modifiche dello stesso campo sono una riga: il primo «prima», l'ultimo «dopo».
+- Solo lettura, né qui né sul nodo. Testi e nomi dei campi in 10 lingue, arabo da destra a sinistra; i nomi dei pulsanti citati sono quelli della finestra della stanza; colori nel tema chiaro/scuro di pyArchInit.
+- Tutorial 32 (10 lingue): sezione «Cosa è cambiato nella stanza» con figura. Test `tests/sync/test_room_changes.py` (9).
+
+## [chore] - 2026-11-30 — s3dgraphy dev149 e prima prova sul nodo CNR — 5.19.7-alpha
+
+#### Changed / Modificato
+- **s3dgraphy 1.6.0.dev149**, la versione che fissa stratigraph-server dev99. Dalla dev144 cambia una cosa sola (MICRO-BK1): nel timbro di provenienza del bucket, `declared.as_of` è la data in cui la dichiarazione è stata firmata, non quella dell'atto. Suite completa invariata (2668).
+
+#### Verified / Verificato
+- **Nodo CNR di staging** (`strativerse-test.ispc.cnr.it/em`, stratigraph-server dev89, s3dgraphy dev141, login ORCID, profilo «Node editor»): invio del sito di esempio (431 nodi, 1055 archi, 153 foto, 56 piante) in 34 s; pull in un database vuoto su un secondo PC (50 US, 150 foto, 56 piante / 500 poligoni) in 70 s; colore, descrizione e un rapporto con il suo reciproco modificati sul secondo PC, inviati (3 operazioni) e tornati sul primo; alla fine nessuna differenza da inviare da nessuna delle due parti.
+- Stesso giro sul nodo locale (server dev97 con s3dgraphy dev149): risultati identici.
+- Residuo noto: CON 500 (unità di continuità generata) non viaggia per scelta, quindi le sue 3 foto restano «nuove» sul secondo PC e il rapporto della USM 12 con la 500 resta «da aggiornare» sul primo.
+
+## [fix] - 2026-11-29 — La scheda US salva al primo colpo — 5.19.6-alpha
+
+#### Fixed / Corretto
+- **Falso «Conflitto di versione» nella scheda US.** L'entità US non mappa `version_number`, quindi la scheda teneva la versione del record a `None` mentre nel database valeva 1: il primo salvataggio di qualsiasi record sembrava una modifica fatta da un altro utente, si apriva la finestra «Conflitto di versione» e il record non veniva scritto. Ora, quando l'entità non porta la versione, la scheda la legge da `us_table` (`_db_record_version`) quando mostra il record.
+- Verificato in QGIS: pull di una stanza in un database vuoto, colore di US 1 cambiato dalla scheda e salvato, confronto → 1 campo inviato.
+
+## [fix] - 2026-11-28 — Una modifica manda un campo, non cento — 5.19.5-alpha
+
+#### Fixed / Corretto
+- **Pull in un database appena creato dal template.** Al template mancano alcune colonne di `us_table` (`organici`, `inorganici`…) che pyArchInit aggiunge vuote quando apre il database. Il pull non aveva dove scrivere i valori della stanza; dopo, pyArchInit aggiungeva le colonne vuote, e il confronto successivo scambiava i vuoti per modifiche fatte qui: cambiando un solo campo, «Send changes» mandava 101 campi e svuotava `organici`/`inorganici` di 50 unità nella stanza. Ora il pull completa le colonne (`SQLiteDBUpdater.update_us_table`) prima di scrivere.
+- **La georeferenza della scena non è una modifica.** Da 5.19.4 l'export scrive EPSG e origine del sito; un database senza sistema di riferimento le esportava a 0, e il confronto proponeva di «azzerare» l'origine della stanza. I campi del nodo `geo_…` sono calcolati all'export e non si inviano mai.
+- Verificato sul dev-stack: pull del sito di esempio in un database vuoto, una modifica (colore di US 1), confronto → 1 campo da inviare.
+
+---
+
+## [fix] - 2026-11-27 — Le piante della stanza disegnate in EMStudio — 5.19.4-alpha
+
+#### Fixed / Corretto
+- **L'em.json dice dove sta il sito.** Il GeoPositionNode di un sito nato in pyArchInit non aveva EPSG, ed EMStudio (che disegna i layer GIS solo con la georeferenza dichiarata) elencava le 56 piante della stanza senza disegnarle. L'export ora scrive il sistema dei layer GIS dello scavo (se metrico: per il sito di esempio EPSG:3004) e un'origine al centro dei disegni, arrotondata a 10 m (`modules/s3dgraphy/site_frame.py`, `api.declare_georeference`). Un em.json che la dichiara già (TempluMare) resta com'è. Verificato in EMStudio 1.6.0-dev.155: le 56 piante disegnate nello Space.
+- **La posizione del sito.** Con la sola georeferenza della scena il capitolo «Dove si trova» della narrativa restava «da scrivere» (regola di s3dgraphy: lo spostamento della scena non è il posto del sito). Ora il nodo del grafo porta anche `site_position` in WGS 84, il centro dei disegni: il capitolo diventa «il contesto geografico», con la mappa.
+
+---
+
+## [fix] - 2026-11-27 — Rifiniture per la demo: DOC, config, EPSG deprecati, LaTeX, verifica nelle 10 lingue — 5.19.3-alpha
+
+#### Fixed / Corretto
+- **Schede DOC da EMStudio.** Il file del documento va anche in `doc_usv` (regola di s3dgraphy per una scheda DOC; i trigger di pyArchInit lo copiano in `d_interpretativa`). Prima restava vuoto all'import e si riempiva solo al ritorno da una stanza: 37 schede di TempluMare risultavano diverse dopo il giro. `doc_usv` è fra le colonne che l'import scrive, solo quando il grafo lo porta.
+- **config.cfg rovinato.** La riparazione delle chiavi mancanti (`SITE_SET`, `LOGO`, `THUMB_RESIZE`, `SSLMODE`) scriveva per posizione di byte e su un file senza a capo finale lasciava `'SITE_SET' :','LOGO'`: ogni export falliva con SyntaxError. Ora il file si legge come dizionario, si completano le chiavi e si riscrive; un file che non si legge resta com'è.
+- **Codici EPSG deprecati.** TempluMare dichiara EPSG:31700, che il selettore di QGIS nasconde. Il messaggio di fermo di «Ricava piante e prospetti dai modelli 3D» propone ora il codice attuale (31700 → 3844, lo stesso Stereo 70, oppure la sostituzione registrata in PROJ); con il database in 3844 pyArchInit converte, e le coordinate non si spostano (0,00 m). Verificato: 65 piante e 320 prospetti come con 31700.
+- **LaTeX nella narrativa HTML.** `\textit{…}`, `\emph{…}`, `\textbf{…}` rimasti nel testo, anche con la graffa mai chiusa (un titolo di TempluMare: «\textit{Forum Novum»), diventano corsivo e grassetto nella pagina e nell'indice.
+
+#### Added / Aggiunto
+- **Verifica rapporti nelle 10 lingue.** Pulsanti, conferme e finestra della continuità (`gui/rapporti_check_i18n.py`, 42 voci) e le spiegazioni dei problemi anche in arabo, catalano, rumeno e greco (prima uscivano in inglese).
+- Tutorial 36 nelle 10 lingue: §8.4 «che cosa si corregge da solo e che cosa no», schede DOC, codici EPSG deprecati, LaTeX nella narrativa. STRATIGRAPH_INTEGRATION.md: il ciclo di TempluMare e la verifica prima dell'invio.
+
+---
+
+## [fix] - 2026-11-27 — Narrativa con mappa e 3D di nuovo; un self-loop si toglie, non si raddoppia — 5.19.2-alpha
+
+#### Fixed / Corretto
+- **Narrativa HTML senza mappa né scena 3D** con s3dgraphy dev143+: il `data` di un'unità tiene solo `node_uuid`, e `units_meta` cadeva su `KeyError 'us'`. Ora numero, area e tipo si rileggono dal grafo (`RowReader`), il sito dal nodo dello studio. TempluMare: 119 disegni sulla mappa, scheda «Map» e «3D», clic su un'unità nel testo.
+- **Verifica rapporti, una scheda in rapporto con sé stessa** («US 1 copre US 1»): il grafo non tiene l'arco, la ricerca dei cicli non la vedeva e la scansione dei reciproci la segnalava come «reciproco mancante» — la correzione automatica scriveva un secondo rapporto con sé stessa. Ora è un self-loop (automatico) e la correzione toglie solo la voce che nomina quella riga (non la US con lo stesso numero di un'altra area).
+
+#### Verificato
+- TempluMare in un DB creato in EPSG:31700 con «Ricava piante e prospetti dai modelli 3D»: 851 schede, 106 media, 65 piante in `pyunitastratigrafiche` e 320 prospetti in `pyunitastratigrafiche_usm` (74 s); narrativa HTML 7,4 MB con mappa delle piante e scena 3D dei 65 proxy.
+- Sito di esempio con 4 errori piantati: 8 problemi, 4 automatici (self-loop, reciproco, 2 datazioni) applicati; restano i 4 manuali (contraddizione, ciclo, 2 paradossi temporali).
+
+---
+
+## [fix] - 2026-11-27 — Un em.json di EMStudio fino alla stanza e ritorno (TempluMare) — 5.19.1-alpha
+
+> Ciclo completo con TempluMare v3.2 (E. Demetrescu): import dell'em.json in un pyArchInit vuoto, export, invio alla stanza, pull in un altro pyArchInit vuoto.
+
+#### Fixed / Corretto
+- I media importati da un em.json non avevano `entity_uuid` e non partivano mai verso una stanza: ora prendono l'id della risorsa da cui vengono (per un file appeso alla scheda stessa, come l'url di un DOC, un id proprio derivato da scheda e nome del file); all'invio un media ancora senza identità ne riceve una.
+- Le risorse che pyArchInit ricorda dall'em.json importato avevano indirizzi relativi alla sua cartella (`DosCo/…`, `../RB/…`): inviate da un'altra cartella non si trovavano e la stanza riceveva 0 file. Ora il file su questo disco diventa l'indirizzo, il vecchio resta come secondo (solo per i nodi risorsa: l'url di un documento è un campo della sua scheda).
+- Un'unità nata in EMStudio non ripete il `node_uuid` nel `data`: i media si collegano anche per id del nodo.
+- Un rapporto di una scheda con sé stessa (il DOC e il documento ricordato dall'em.json, entrambi «D.05») non si scrive più.
+
+#### Verificato (dev-stack, SQLite)
+- Import: 851 schede (114 unità, 360 proprietà, 301 estrattori, 55 documenti, 23 combinatori), 3 periodi, 106 media (3D 65, documenti 30, immagini 11), 1,9 s.
+- Export: 2.005 nodi / 5.079 archi, nessun tipo di nodo perso rispetto all'originale, 8 s.
+- Invio: 7.232 operazioni, 0 rifiutate, 66 file caricati (240 MB; gli altri già nel bucket per impronta), 21 s.
+- Pull in un DB vuoto: 851 schede, 106 media scaricati e registrati, 107 collegamenti, 45 s; rapporti identici come insiemi su 851/851; colonne identiche salvo 37 DOC che ricevono il nome del loro file (`doc_usv`, `d_interpretativa`); confronto dopo l'invio pulito.
+
+---
+
+## [feat] - 2026-11-27 — s3dgraphy 1.6.0.dev144 — 5.19.0-alpha
+
+> Suite completa **2652 verdi**, 66 saltati, 1 xfail, 0 falliti.
+
+#### Changed / Modificato
+- Pin `s3dgraphy==1.6.0.dev144` (s3Dgraphy#40): luoghi col vocabolario EM (`quad_par` → `quadrato`, `ambient` → `ambiente`), CON in `source_code`, un arco per rapporto (copre/coperto da sono lo stesso arco, riscritto su entrambe le schede), epoche da `cron_iniziale`/`cron_finale`/`descrizione`/`datazione_estesa`, `schedatore`/`direttore_us`/`responsabile_us` come autori di atti: ora tornano col pull.
+- `paradata_edge_resolver`: un legame che il modello dati tipizza solo al contrario resta `generic_connection` nel verso scritto, come fa il proiettore di s3dgraphy; girato, la sua voce tornava sull'altra scheda («106 >> 400» diventava «106 << 400» + «400 >> 106»).
+
+#### Verificato
+- Dev-stack SQLite: 50 schede, persone/quadrato/ambiente 50/50 identici, rapporti identici come insiemi salvo la voce inversa ora scritta sulla seconda scheda e il rapporto con la CON 500 generata; 150 foto, 56 piante «già uguali».
+- PostGIS 5433 (DB di prova eliminato): pull 50 US, 56/56 piante; export dal PG 423 nodi senza avvisi; invio 2.039 operazioni; confronto subito dopo pulito.
+
+---
+
+## [chore] - 2026-11-27 — Pannello StratiGraph: nascosta la sincronizzazione a pacchetti — 5.18.1-alpha
+
+- Il pannello mostra solo «Invia il sito a una stanza…» e il registro. Stato, connessione, coda, «Esporta pacchetto», «Sincronizza ora» e «Coda…» (sincronizzazione a bundle della Fase 2, verso `/api/v1/bundles`, che nessun nodo espone: il nodo scambia stanze e operazioni) sono nascosti con `StratiGraphSyncPanel.SHOW_BUNDLE_SYNC = False`. Il codice resta, con i suoi test: tornerà o verrà tolto quando sarà decisa la sincronizzazione fra nodi (D1–D5).
+- Tutorial 32, dieci lingue: nota all'inizio di «Comprensione dell'interfaccia».
+
+---
+
+## [feat] - 2026-11-27 — s3dgraphy 1.6.0.dev143: i campi della scheda come nodi e archi — 5.18.0-alpha
+
+> Unito in `Stratigraph_00001` il 27 novembre. Suite completa **2651 verdi**, 66 saltati, 1 xfail, 0 falliti.
+
+#### Changed / Modificato
+- Pin `s3dgraphy==1.6.0.dev143`: contiene le nostre PR #41–#43 e la regola di E.D. (s3Dgraphy#40): nel `data` di un'unità resta solo `node_uuid`, il resto della riga è scritto come nodi e archi (`s3dgraphy.unit_row`).
+- `em_export`: scrive già la forma nuova (`migrate_legacy_row_fields` prima di salvare), così il file rilegge uguale; l'avviso atteso dei paradati (campi che il modello dati non lega) non arriva all'utente.
+- `graph_ingestor.hydrate_row_fields_from_data`: le colonne si rileggono dal grafo con `RowReader`; un periodo finale vuoto resta vuoto; per USV, SF e paradati la descrizione del nodo è `descrizione`, non `d_stratigrafica`.
+- Matrice: le proprietà e i documenti nati da una riga non sono unità; il pannello ritrova la scheda dal `node_uuid`.
+- `em_sources`: un em.json di pyArchInit si riconosce dal nome dei grafi.
+
+#### Removed / Tolto
+- Gli aggiustamenti provvisori ora in s3dgraphy: `_use_full_pg_importer` (PG con l'importatore completo, #41), `_fit_footprint_layers` (colonne PostGIS delle impronte, #42), `_merge_hashed_site_place` (doppio nodo del sito, #42).
+
+#### Verificato
+- Dev-stack, SQLite: invio, pull in un DB vuoto (50 US, 150 foto, 56 piante «già uguali»), modifica e ritorno, confronto pulito. Differenze rispetto all'originale: spazi finali di un `settore`, ordine delle voci di `documentazione`.
+- PostGIS 5433 (DB di prova eliminato): pull 50 US, 56/56 piante identiche; export dal PG 327 nodi senza avvisi; invio 1.797 operazioni; confronto subito dopo pulito.
+
+---
+
 ## [feat] - 2026-11-27 — Piante di scavo nella stanza e ritorno (s3Dgraphy#44) — 5.17.0-alpha
 
 > Branch `Stratigraph_00001`. Suite completa **2654 verdi**, 66 saltati, 1 xfail, 0 falliti.

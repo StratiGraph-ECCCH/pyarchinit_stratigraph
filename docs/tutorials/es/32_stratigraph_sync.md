@@ -58,6 +58,8 @@ El panel aparece como un **dock widget a la izquierda** en la interfaz de QGIS. 
 
 ## Comprension de la interfaz
 
+> **Desde la versión 5.18.1 el panel muestra solo «Enviar el sitio a una sala…» y el registro.** Estado, conexión, cola, «Exportar paquete», «Sincronizar ahora» y «Cola…» están ocultos: pertenecen a la sincronización por paquetes (bundle) de la Fase 2, mientras que el nodo StratiGraph intercambia **salas y operaciones**, no paquetes. Las secciones siguientes, hasta «Enviar un sitio a una sala StratiGraph», describen ese mecanismo: volverá, o se quitará, cuando se decida la sincronización entre nodos.
+
 El panel StratiGraph Sync se divide en varias secciones, de arriba a abajo.
 
 ### Indicador de estado
@@ -301,6 +303,21 @@ Las unidades que el traer deja fuera a propósito (las continuidades CON generad
 ![Comparación a tres vías](images/32_stratigraph_sync/10_three_way_compare.png)
 
 > **Fig. 11**: La comparación tras una sincronización: un campo cambiado aquí por enviar, uno cambiado en la sala por traer, un conflicto en el mismo campo
+
+
+### Qué ha cambiado en la sala
+
+El botón **Qué ha cambiado en la sala** (ventana de la sala, tras iniciar sesión) muestra los cambios llegados a la sala **después de tu último «Enviar el sitio» o «Traer de la sala»**, escritos como se lee una ficha:
+
+- arriba, cuántos **cambios**, en cuántas **unidades**, de cuántas **personas**, y quién ha escrito (tú, o el ORCID de un colega) con la hora del último cambio;
+- **una tarjeta por unidad** (US 2 · área 1): para cada campo el nombre de la ficha UE, el **valor anterior tachado → el valor nuevo en negrita**, quién y cuándo; las relaciones como voces de la ficha («＋ US 6 cubre US 8»); las fotos añadidas; las unidades nuevas;
+- un estado de color para cada cambio: **Por descargar** (aquí sigue el valor anterior), **Ya en tu base de datos**, **Cambiado también por ti** (aquí hay un tercer valor, mostrado debajo: «en la tuya ahora: …»).
+
+La ventana solo lee: no escribe nada, ni aquí ni en el nodo. Para traer los cambios a tu base de datos: **Comparar con la sala** y luego **Traer de la sala**. Los cambios técnicos del grafo (lugares, actos, planos, vínculos) se cuentan al final, sin listarlos. Si el nodo ya no conserva las operaciones desde entonces, la ventana lo dice: entonces vale la comparación completa.
+
+![Qué ha cambiado en la sala](images/32_stratigraph_sync/11_room_changes.png)
+
+> **Fig. 12**: La ventana «Qué ha cambiado en la sala»: tres unidades, un conflicto en el color, una relación añadida
 
 ### Geometrías: sitio, sondeos, áreas y cortes
 

@@ -58,6 +58,8 @@ El panell apareix com un **dock widget a l'esquerra** a la interficie de QGIS. P
 
 ## Comprensio de la interficie
 
+> **Des de la versió 5.18.1 el tauler només mostra «Envia el jaciment a una sala…» i el registre.** Estat, connexió, cua, «Exporta el paquet», «Sincronitza ara» i «Cua…» estan amagats: pertanyen a la sincronització per paquets (bundle) de la Fase 2, mentre que el node StratiGraph intercanvia **sales i operacions**, no paquets. Les seccions següents, fins a «Enviar un jaciment a una sala StratiGraph», descriuen aquest mecanisme: tornarà, o es traurà, quan es decideixi la sincronització entre nodes.
+
 El panell StratiGraph Sync es divideix en diverses seccions, de dalt a baix.
 
 ### Indicador d'estat
@@ -301,6 +303,21 @@ Les unitats que el portar deixa fora a propòsit (les continuïtats CON generade
 ![Comparació a tres vies](images/32_stratigraph_sync/10_three_way_compare.png)
 
 > **Fig. 11**: La comparació després d'una sincronització: un camp canviat aquí per enviar, un canviat a la sala per portar, un conflicte en el mateix camp
+
+
+### Què ha canviat a la sala
+
+El botó **Què ha canviat a la sala** (finestra de la sala, després d'iniciar sessió) mostra els canvis arribats a la sala **després del teu darrer «Envia el jaciment» o «Porta de la sala»**, escrits com es llegeix una fitxa:
+
+- a dalt, quants **canvis**, en quantes **unitats**, de quantes **persones**, i qui ha escrit (tu, o l'ORCID d'un company) amb l'hora del darrer canvi;
+- **una targeta per unitat** (US 2 · àrea 1): per a cada camp el nom de la fitxa UE, el **valor anterior ratllat → el valor nou en negreta**, qui i quan; les relacions com a veus de la fitxa («＋ US 6 cobreix US 8»); les fotos afegides; les unitats noves;
+- per a cada canvi un estat de color: **Per baixar** (aquí encara hi ha el valor anterior), **Ja a la teva base de dades**, **Canviat també per tu** (aquí hi ha un tercer valor, mostrat a sota: «a la teva ara: …»).
+
+La finestra només llegeix: no escriu res, ni aquí ni al node. Per portar els canvis a la teva base de dades: **Compara amb la sala** i després **Porta de la sala**. Els canvis tècnics del graf (llocs, actes, plantes, enllaços) es compten al final, sense llistar-los. Si el node ja no conserva les operacions des d'aleshores, la finestra ho diu: llavors val la comparació sencera.
+
+![Què ha canviat a la sala](images/32_stratigraph_sync/11_room_changes.png)
+
+> **Fig. 12**: La finestra «Què ha canviat a la sala»: tres unitats, un conflicte en el color, una relació afegida
 
 ### Geometries: jaciment, sondejos, àrees i retalls
 

@@ -57,6 +57,8 @@ O painel aparece como um **widget acoplavel a esquerda** na interface do QGIS. P
 
 ## Compreender a Interface
 
+> **Desde a versão 5.18.1 o painel mostra apenas «Enviar o sítio para uma sala…» e o registo.** Estado, ligação, fila, «Exportar pacote», «Sincronizar agora» e «Fila…» estão ocultos: pertencem à sincronização por pacotes (bundle) da Fase 2, enquanto o nó StratiGraph troca **salas e operações**, não pacotes. As secções seguintes, até «Enviar um sitio para uma sala StratiGraph», descrevem esse mecanismo: voltará, ou será retirado, quando for decidida a sincronização entre nós.
+
 O painel StratiGraph Sync esta dividido em varias seccoes, de cima para baixo.
 
 ### Indicador de Estado
@@ -300,6 +302,21 @@ As unidades que o trazer deixa de fora de propósito (as continuidades CON gerad
 ![Comparação a três vias](images/32_stratigraph_sync/10_three_way_compare.png)
 
 > **Fig. 11**: A comparação depois de uma sincronização: um campo alterado aqui a enviar, um alterado na sala a trazer, um conflito no mesmo campo
+
+
+### O que mudou na sala
+
+O botão **O que mudou na sala** (janela da sala, depois de entrar) mostra as alterações que chegaram à sala **depois do teu último «Enviar o sítio» ou «Trazer da sala»**, escritas como se lê uma ficha:
+
+- em cima, quantas **alterações**, em quantas **unidades**, de quantas **pessoas**, e quem escreveu (tu, ou o ORCID de um colega) com a hora da última alteração;
+- **um cartão por unidade** (US 2 · área 1): para cada campo o nome da ficha UE, o **valor anterior riscado → o valor novo a negrito**, quem e quando; as relações como vozes da ficha («＋ US 6 cobre US 8»); as fotos acrescentadas; as unidades novas;
+- para cada alteração um estado colorido: **Por descarregar** (aqui ainda está o valor anterior), **Já na tua base de dados**, **Alterado também por ti** (aqui há um terceiro valor, mostrado por baixo: «na tua agora: …»).
+
+A janela só lê: não escreve nada, nem aqui nem no nó. Para trazer as alterações para a tua base de dados: **Comparar com a sala** e depois **Trazer da sala**. As alterações técnicas do grafo (lugares, atos, plantas, ligações) são contadas no fim, sem serem listadas. Se o nó já não guarda as operações desde então, a janela diz-o: vale então a comparação completa.
+
+![O que mudou na sala](images/32_stratigraph_sync/11_room_changes.png)
+
+> **Fig. 12**: A janela «O que mudou na sala»: três unidades, um conflito na cor, uma relação acrescentada
 
 ### Geometrias: sítio, sondagens, áreas e cortes
 
