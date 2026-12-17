@@ -18,4 +18,4 @@ jobs:
     steps:
       - run: gh repo sync ${{ github.repository }} --branch Stratigraph_00001
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
