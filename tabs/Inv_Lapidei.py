@@ -37,6 +37,8 @@ from ..modules.db.pyarchinit_utility import Utility
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_exp_Findssheet_pdf import generate_reperti_pdf
 from ..modules.utility.pyarchinit_exp_Invlapsheet_pdf import generate_reperti_pdf
+from ..modules.utility.pdf_lang_builder import pdf_builder, pdf_message
+from ..modules.utility.pdf_blank_sheet import add_blank_sheet_button
 from ..gui.sortpanelmain import SortPanelMain
 from ..gui.pyarchinitConfigDialog import pyArchInitDialog_Config
 from ..modules.utility.remote_image_loader import load_icon, get_image_path, initialize as init_remote_loader
@@ -543,6 +545,52 @@ class pyarchinit_Inventario_Lapidei(QDialog, MAIN_DIALOG_CLASS):
             "Βιβλιογραφία",
             "Συντάκτης"
         ]
+    elif L=='pl':
+        CONVERSION_DICT = {
+            ID_TABLE: ID_TABLE,
+            "Stanowisko": "sito",
+            "Nr karty": "scheda_numero",
+            "Lokalizacja": "collocazione",
+            "Obiekt": "oggetto",
+            "Typologia": "tipologia",
+            "Materiał": "materiale",
+            "D (łoże dolne)": "d_letto_posa",
+            "D (łoże górne)": "d_letto_attesa",
+            "Wałek": "toro",
+            "Grubość": "spessore",
+            "Szerokość": "larghezza",
+            "Długość": "lunghezza",
+            "h": 'h',
+            "Opis": 'descrizione',
+            "Obróbka i stan zachowania": 'lavorazione_e_stato_di_conservazione',
+            "Analogie": 'confronti',
+            "Chronologia": 'cronologia',
+            "Bibliografia": 'bibliografia',
+            "Autor karty": 'compilatore'
+        }
+
+        SORT_ITEMS = [
+            ID_TABLE,
+            "Stanowisko",
+            "Nr karty",
+            "Lokalizacja",
+            "Obiekt",
+            "Typologia",
+            "Materiał",
+            "D (łoże dolne)",
+            "D (łoże górne)",
+            "Wałek",
+            "Grubość",
+            "Szerokość",
+            "Długość",
+            "h",
+            "Opis",
+            "Obróbka i stan zachowania",
+            "Analogie",
+            "Chronologia",
+            "Bibliografia",
+            "Autor karty"
+        ]
     else:
         CONVERSION_DICT = {
             ID_TABLE: ID_TABLE,
@@ -646,6 +694,7 @@ class pyarchinit_Inventario_Lapidei(QDialog, MAIN_DIALOG_CLASS):
         "PT_BR": ['pt_BR','PT_BR'],
         "SL": ['sl_SL','sl','SL', 'SL_SL'],
         "EL": ['el_GR', 'el', 'EL', 'EL_GR'],
+        "PL": ['pl_PL', 'pl', 'PL', 'PL_PL'],
     }
 
     SEARCH_DICT_TEMP = ""
@@ -664,6 +713,12 @@ class pyarchinit_Inventario_Lapidei(QDialog, MAIN_DIALOG_CLASS):
         # Apply theme
         ThemeManager.apply_theme(self)
         self.theme_toggle_btn = ThemeManager.add_theme_toggle_to_form(self)
+        # «Scheda vuota» (15 Dec 2026): the sheet with no values, to print
+        # and fill in by hand, next to the sheet's PDF button
+        try:
+            add_blank_sheet_button(self, self.pushButton_exp_pdf_sheet, self.export_blank_sheet, self.L)
+        except Exception as e:  # noqa: BLE001 — the form works without it
+            print('blank sheet button: %s' % e)
 
         self.currentLayerId = None
         try:
@@ -1200,19 +1255,28 @@ class pyarchinit_Inventario_Lapidei(QDialog, MAIN_DIALOG_CLASS):
             ])
         return data_list
 
+    def export_blank_sheet(self):
+        """«Scheda vuota»: the stone-find sheet (two pages) in the form's language with every
+        field empty and the page filled, to print and fill in by hand
+        (pdf_blank_sheet). Returns the paths, None on error."""
+        from ..modules.utility.pdf_blank_export import run_blank_export
+        return run_blank_export(self, self.L, lambda: [generate_reperti_pdf().build_Invlap_sheets_blank(self.L)])
+
     def on_pushButton_exp_pdf_sheet_pressed(self):
-        if self.L=='it':
-            Invlap_pdf_sheet = generate_reperti_pdf()
+        """Stone finds sheets in the user's language (English when the
+        module has no builder for it)."""
+        try:
             data_list = self.generate_list_pdf()
-            Invlap_pdf_sheet.build_Invlap_sheets(data_list)
-        elif self.L=='de':
+            if not data_list:
+                QMessageBox.warning(self, 'PDF', pdf_message('empty', self.L), QMessageBox.StandardButton.Ok)
+                return
             Invlap_pdf_sheet = generate_reperti_pdf()
-            data_list = self.generate_list_pdf()
-            Invlap_pdf_sheet.build_Invlap_sheets_de(data_list)
-        else:
-            Invlap_pdf_sheet = generate_reperti_pdf()
-            data_list = self.generate_list_pdf()
-            Invlap_pdf_sheet.build_Invlap_sheets_en(data_list)
+            pdf_builder(Invlap_pdf_sheet, 'build_Invlap_sheets', self.L)(data_list)
+            QMessageBox.information(self, 'PDF', pdf_message('done', self.L), QMessageBox.StandardButton.Ok)
+        except Exception as e:
+            QMessageBox.warning(self, 'PDF', '{}: {}'.format(pdf_message('failed', self.L), e),
+                                QMessageBox.StandardButton.Ok)
+
     def data_error_check(self):
         test = 0
         EC = Error_check()

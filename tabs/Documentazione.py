@@ -35,6 +35,8 @@ from ..modules.db.pyarchinit_utility import Utility
 from ..modules.gis.pyarchinit_pyqgis import Pyarchinit_pyqgis
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_exp_Documentazionesheet_pdf import generate_documentazione_pdf
+from ..modules.utility.pdf_lang_builder import pdf_builder, pdf_message
+from ..modules.utility.pdf_blank_sheet import add_blank_sheet_button
 from ..gui.sortpanelmain import SortPanelMain
 from ..tabs.Documentazione_preview import pyarchinit_doc_preview
 from ..gui.pyarchinitConfigDialog import pyArchInitDialog_Config
@@ -321,6 +323,30 @@ class pyarchinit_Documentazione(QDialog, MAIN_DIALOG_CLASS):
             "Σχεδιαστής",
             "Σημειώσεις",
         ]
+    elif L=='pl':
+        CONVERSION_DICT = {
+            ID_TABLE: ID_TABLE,
+            "Stanowisko": "sito",
+            "Nazwa dokumentu": "nome_doc",
+            "Data": "data",
+            "Typ dokumentacji": "tipo_documentazione",
+            "Źródło": "sorgente",
+            "Skala": "scala",
+            "Rysownik": "disegnatore",
+            "Uwagi": "note",
+        }
+
+        SORT_ITEMS = [
+            ID_TABLE,
+            "Stanowisko",
+            "Nazwa dokumentu",
+            "Data",
+            "Typ dokumentacji",
+            "Źródło",
+            "Skala",
+            "Rysownik",
+            "Uwagi",
+        ]
     else:
         CONVERSION_DICT = {
             ID_TABLE: ID_TABLE,
@@ -372,6 +398,7 @@ class pyarchinit_Documentazione(QDialog, MAIN_DIALOG_CLASS):
         "PT_BR": ['pt_BR','PT_BR'],
         "SL": ['sl_SL','sl','SL', 'SL_SL'],
         "EL": ['el_GR', 'el', 'EL', 'EL_GR'],
+        "PL": ['pl_PL', 'pl', 'PL', 'PL_PL'],
     }
 
     HOME = os.environ['PYARCHINIT_HOME']
@@ -389,6 +416,12 @@ class pyarchinit_Documentazione(QDialog, MAIN_DIALOG_CLASS):
         # Apply theme
         ThemeManager.apply_theme(self)
         self.theme_toggle_btn = ThemeManager.add_theme_toggle_to_form(self)
+        # «Scheda vuota» (15 Dec 2026): the sheet with no values, to print
+        # and fill in by hand, next to the sheet's PDF button
+        try:
+            add_blank_sheet_button(self, self.pushButton_exp_scheda_doc, self.export_blank_sheet, self.L)
+        except Exception as e:  # noqa: BLE001 — the form works without it
+            print('blank sheet button: %s' % e)
 
         self.currentLayerId = None
         try:
@@ -768,33 +801,41 @@ class pyarchinit_Documentazione(QDialog, MAIN_DIALOG_CLASS):
         sing_layer = [self.DATA_LIST[self.REC_CORR]]
         self.pyQGIS.charge_vector_layers_doc(sing_layer)
 
+    def export_blank_sheet(self):
+        """«Scheda vuota»: the documentation sheet in the form's language with every
+        field empty and the page filled, to print and fill in by hand
+        (pdf_blank_sheet). Returns the paths, None on error."""
+        from ..modules.utility.pdf_blank_export import run_blank_export
+        return run_blank_export(self, self.L, lambda: [
+            generate_documentazione_pdf().build_Documentazione_sheets_blank(self.L)])
+
     def on_pushButton_exp_scheda_doc_pressed(self):
-        if self.L=='it':
-            single_Documentazione_pdf_sheet = generate_documentazione_pdf()
+        """Documentation sheets in the user's language (English when the
+        module has no builder for it)."""
+        try:
             data_list = self.generate_list_pdf()
-            single_Documentazione_pdf_sheet.build_Documentazione_sheets(data_list)
-        elif self.L=='de':
+            if not data_list:
+                QMessageBox.warning(self, 'PDF', pdf_message('empty', self.L), QMessageBox.StandardButton.Ok)
+                return
             single_Documentazione_pdf_sheet = generate_documentazione_pdf()
-            data_list = self.generate_list_pdf()
-            single_Documentazione_pdf_sheet.build_Documentazione_sheets_de(data_list)
-        else:
-            single_Documentazione_pdf_sheet = generate_documentazione_pdf()
-            data_list = self.generate_list_pdf()
-            single_Documentazione_pdf_sheet.build_Documentazione_sheets_en(data_list)
+            pdf_builder(single_Documentazione_pdf_sheet, 'build_Documentazione_sheets', self.L)(data_list)
+            QMessageBox.information(self, 'PDF', pdf_message('done', self.L), QMessageBox.StandardButton.Ok)
+        except Exception as e:
+            QMessageBox.warning(self, 'PDF', '{}: {}'.format(pdf_message('failed', self.L), e),
+                                QMessageBox.StandardButton.Ok)
 
     def on_pushButton_exp_elenco_doc_pressed(self):
-        if self.L=='it':
-            Documentazione_index_pdf = generate_documentazione_pdf()
+        try:
             data_list = self.generate_list_pdf()
-            Documentazione_index_pdf.build_index_Documentazione(data_list, data_list[0][0])
-        elif self.L=='de':
+            if not data_list:
+                QMessageBox.warning(self, 'PDF', pdf_message('empty', self.L), QMessageBox.StandardButton.Ok)
+                return
             Documentazione_index_pdf = generate_documentazione_pdf()
-            data_list = self.generate_list_pdf()
-            Documentazione_index_pdf.build_index_Documentazione_de(data_list, data_list[0][0])
-        else:
-            Documentazione_index_pdf = generate_documentazione_pdf()
-            data_list = self.generate_list_pdf()
-            Documentazione_index_pdf.build_index_Documentazione_en(data_list, data_list[0][0])
+            pdf_builder(Documentazione_index_pdf, 'build_index_Documentazione', self.L)(data_list, data_list[0][0])
+            QMessageBox.information(self, 'PDF', pdf_message('done', self.L), QMessageBox.StandardButton.Ok)
+        except Exception as e:
+            QMessageBox.warning(self, 'PDF', '{}: {}'.format(pdf_message('failed', self.L), e),
+                                QMessageBox.StandardButton.Ok)
 
     def on_pushButtonPreview_pressed(self):
 

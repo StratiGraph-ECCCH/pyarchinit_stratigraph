@@ -231,7 +231,7 @@ Des de la versio **5.14.0-alpha** el boto **Envia el jaciment a una sala...** po
 ### Procediment pas a pas
 
 1. Al panell **StratiGraph Sync**, premeu **Envia el jaciment a una sala...**
-2. **Node**: l'adreca del node, per exemple `https://node.example.org/em`. Es recorda entre sessions.
+2. **Node**: l'adreca del node, per exemple `https://node.example.org/em`. Es recorda entre sessions. **Prova el node** comprova l'adreça abans d'iniciar sessió: indica la versió i el tipus del node (de camp o institucional), si parla la mateixa llengua que aquest pyArchInit (format em.json i model de dades; si no, cal actualitzar qui va endarrerit), si s'hi pot iniciar sessió i quins serveis ofereix (Catàleg, imatges…).
 3. **Jaciment**: trieu el jaciment. **Id de la sala** i **Títol de la sala** s'omplen amb el nom del jaciment i es poden canviar; l'id de la sala es una sola paraula, sense espais.
 4. Premeu **Inicia sessió...**: la pagina d'acces del node s'obre al navegador. Accediu amb el vostre compte i torneu a QGIS: la linia **Identitat** mostra el nom i si podeu crear sales. Si el node té un client Keycloak dedicat a pyArchInit, el seu nom va al paràmetre de QGIS `pyArchInit/stratigraph/client_id`; si no, s'utilitza el client que indica el node.
 5. Opcional: **Només pla** mostra el que s'enviaria sense escriure res al node.
@@ -287,6 +287,19 @@ Les fotos, els videos, els models 3D i els documents vinculats a les fitxes UE v
 
 > **Fig. 10**: Una foto afegida a la UE 3 despres d'enviar el jaciment: la comparacio la troba i Envia els canvis puja el fitxer i el seu vincle
 
+### Procedència dels mitjans: autor, llicència, data
+
+Cada fitxer arriba a la sala amb la seva fitxa de procedència (perfil `em-bucket-dtc/1`): qui l'ha fet, amb quina llicència, quan. No s'omple mitjà per mitjà: s'estableix una vegada per jaciment, i l'arrossegar i deixar anar continua com sempre.
+
+1. A la **fitxa Jaciment** (o a la finestra de la sala) prem **Procedència dels mitjans…** i indica el **fotògraf predeterminat** (amb l'ORCID, si n'hi ha) i la **llicència** del jaciment, per exemple `CC-BY-4.0`. **Aplica ara als mitjans sense valors** els escriu de seguida als mitjans que no en tenen.
+2. En enviar, cada mitjà sense valors propis pren els del jaciment. L'**autor** i la **data** escrits per la càmera (EXIF) tenen prioritat; una foto sense data pren la de la fitxa UE, i la fitxa ho declara. Els valors usats s'escriuen al mitjà, així una llicència canviada després no canvia la dels fitxers ja dipositats.
+3. Les excepcions (fotos d'un col·lega, imatges d'arxiu) es corregeixen des del **Media Manager**: selecciona les miniatures, clic dret, **Procedència dels mitjans…**. Només s'escriuen els camps omplerts. Per a una imatge baixada indica l'URL o el DOI: es declara com a «baixada».
+4. Les plantes d'excavació s'envien com a dibuixos de camp, amb la llicència del jaciment i la data de la planta (o de la fitxa UE).
+
+Si el jaciment no té llicència, **Envia el jaciment** ho diu abans de començar: sense llicència el node rebutja la fitxa, i aquests fitxers arriben sense procedència. **Porta de la sala** rellegeix del node l'autor, la llicència i la data dels mitjans nous i els escriu a la base de dades. En un node amb s3dgraphy 1.6.0.dev195 o posterior l'autor sense ORCID es registra pel nom; en un node més antic queda com a nom a la nota del lot.
+
+**Corregeix la procedència al node** (finestra de la sala, després d'iniciar sessió): el que el node ja ha rebut no canvia si tornes a enviar el mateix fitxer. Si canvies a la base de dades la llicència o l'autor d'un mitjà ja dipositat, o hi afegeixes un ORCID, aquest botó compara la base de dades amb el node, mostra mitjà per mitjà què canviaria i, si ho confirmes, envia un acte d'atribució signat per tu amb la data d'avui. Només es corregeixen els camps emplenats: un camp buit no retira res al node. En un node anterior a dev195 un autor sense ORCID no es pot corregir, i la finestra ho diu.
+
 ### Sincronització amb memòria
 
 Després del primer **Porta de la sala** (o del primer **Envia el jaciment**) pyArchInit recorda la sala tal com era en aquell moment: la *base* comuna, desada a la carpeta `stratigraph_rooms` del home de pyArchInit, una per base de dades, jaciment i sala. A partir d'aleshores:
@@ -309,7 +322,7 @@ Les unitats que el portar deixa fora a propòsit (les continuïtats CON generade
 
 El botó **Què ha canviat a la sala** (finestra de la sala, després d'iniciar sessió) mostra els canvis arribats a la sala **després del teu darrer «Envia el jaciment» o «Porta de la sala»**, escrits com es llegeix una fitxa:
 
-- a dalt, quants **canvis**, en quantes **unitats**, de quantes **persones**, i qui ha escrit (tu, o l'ORCID d'un company) amb l'hora del darrer canvi;
+- a dalt, quants **canvis**, en quantes **unitats**, de quantes **persones**, i qui ha escrit (tu, o el nom d'un company si el node el coneix, si no el seu ORCID) amb l'hora del darrer canvi;
 - **una targeta per unitat** (US 2 · àrea 1): per a cada camp el nom de la fitxa UE, el **valor anterior ratllat → el valor nou en negreta**, qui i quan; les relacions com a veus de la fitxa («＋ US 6 cobreix US 8»); les fotos afegides; les unitats noves;
 - per a cada canvi un estat de color: **Per baixar** (aquí encara hi ha el valor anterior), **Ja a la teva base de dades**, **Canviat també per tu** (aquí hi ha un tercer valor, mostrat a sota: «a la teva ara: …»).
 
@@ -318,6 +331,30 @@ La finestra només llegeix: no escriu res, ni aquí ni al node. Per portar els c
 ![Què ha canviat a la sala](images/32_stratigraph_sync/11_room_changes.png)
 
 > **Fig. 12**: La finestra «Què ha canviat a la sala»: tres unitats, un conflicte en el color, una relació afegida
+
+### Resultat de l'enviament, fitxa per fitxa
+
+Després de **Envia el jaciment** o **Envia els canvis** el registre diu quantes operacions ha acceptat la sala. Si alguna cosa no ha anat com s'esperava, s'obre a part la taula **Resultat de l'enviament, fitxa per fitxa**: cada fila dona la fitxa (US 12), què (un camp, una relació, una fitxa nova), el resultat i per què. Per exemple: *a la sala hi ha un valor més recent*, *la fitxa ja no és a la sala*, *llengua no vàlida*, *el teu perfil no pot escriure això a la sala*. També hi apareixen els camps on **el teu valor ha substituït el d'un col·lega**, amb qui, quan i el valor que ja no hi és. Les operacions que la sala ja tenia només es compten. **Copia la taula** la posa al porta-retalls, per enganxar-la en un full o un missatge.
+
+El que la sala no ha acceptat continua sent una modificació local: torna a sortir al proper **Compara amb la sala**.
+
+### Sense xarxa o amb l'accés caducat
+
+La feina és sempre a la base de dades; la sala només n'és la destinació. Si el node no respon (sense xarxa, node apagat), la finestra ho diu, manté l'accés i marca la sala **en espera**: es continua fitxant. Si el node ja no accepta l'accés, la finestra tanca la sessió i demana tornar a iniciar-la. En tots dos casos no es perd res i no cal refer res: quan torna la xarxa, **Compara amb la sala** troba els canvis per enviar.
+
+El tauler StratiGraph llista sota el seu botó les sales en espera i, quan torna la connexió, ho escriu al registre d'activitat. La marca desapareix amb el primer intercanvi correcte amb la sala.
+
+### Cercar al Catàleg del node
+
+El **Catàleg** és la llista dels estudis publicats en un node StratiGraph. A la finestra de la sala, **Cerca al Catàleg…** obre una finestra que ja cerca el nom del jaciment; es poden canviar el text (títols, autors i llocs), la llicència, el tipus (jaciment o paisatge) i la vista (llista o **per bessó digital**: una campanya al costat de l'altra sobre el mateix monument). Per a cada estudi la taula mostra codi, títol, lloc, dates, autors amb ORCID, llicència i **qui el veu**.
+
+- **Llegeix al navegador** obre l'estudi com a relat, a la pàgina del Catàleg.
+- **Descarrega em.json…** desa l'estudi, el fitxer que obren EMStudio, EM Tools i pyArchInit.
+- **Importa a pyArchInit…** el descarrega i obre la importació em.json de pyArchInit amb aquest fitxer i el nom del jaciment ja proposat: **Anteprima** (previsualització) i després **Applica** (aplica). Fotos i models 3D queden al node.
+
+**Bessons digitals** consulta el registre del Catàleg: ja hi ha un bessó digital del que estàs excavant? El registre suggereix, mai obliga, i diu quins registres ha consultat. Després d'iniciar la sessió, la finestra de la sala ho pregunta sola i, si el Catàleg coneix un bessó semblant al jaciment, ho escriu al registre.
+
+Qui veu què ho decideix el Catàleg. Sense accés només es veuen els estudis públics; després d'**Inicia sessió** a la finestra de la sala també les fitxes dels estudis restringits, però el contingut d'un estudi no públic només s'obre a qui té un rol a la seva sala. La finestra diu en quin dels dos casos ets.
 
 ### Geometries: jaciment, sondejos, àrees i retalls
 

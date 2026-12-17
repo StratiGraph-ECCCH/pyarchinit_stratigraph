@@ -5,6 +5,400 @@
 
 ---
 
+## [refactor] - 2026-12-15 — s3dgraphy dev197: il timbro delle operazioni inviate lo mette la libreria — 5.27.5-alpha
+
+#### Changed / Modificato
+- s3dgraphy 1.6.0.dev197 (requirements.txt). Contiene la nostra PR s3Dgraphy#48 (issue #47): `room_base.advance(…, author=)` dà alle modifiche e alle rimozioni inviate senza timbro, per la sola base, l'orologio del campo o della relazione + 1 ms; `apply_op` rifiuta una `remove_edge` senza timbro invece di dirla applicata. Emanuel ha portato la stessa regola in EMStudio v1.6.0-dev.197.
+- `room_state.advance` passa `author=` alla libreria: tolta la copia locale `_clocked_for_base` (dalla 5.27.1).
+- La dev197 porta anche il datamodel 1.6.72 (campioni, reperti singoli e sacchetti, MICRO-DM1): pyArchInit non scrive ancora questi nodi, e al ritorno salta il `SampleNode` come la libreria (`_NON_STRAT_TYPES`): senza, un campione arrivato dalla stanza sarebbe diventato una riga «US» (lo ha segnalato `test_library_drift`).
+
+#### Verified / Verificato
+- Dev-stack, due PC (stanza `roombase-dev197-194335`): invio del sito, B vuoto riceve, B modifica e invia, A riceve; poi B toglie una relazione e la invia. Alla fine né A né B hanno qualcosa da inviare, come con la dev196.
+
+## [fix] - 2026-12-15 — I periodi tengono il loro UUID passando dalla stanza (s3Dgraphy#49) — 5.27.4-alpha
+
+#### Fixed / Corretto
+- E.D. ha deciso (s3Dgraphy#49): l'id di un'epoca sarà il `node_uuid` della sua riga di periodizzazione, `epoch_<periodo>_<fase>` solo per una riga che non ne ha. pyArchInit, al ritorno da una stanza, ricavava periodo e fase dagli attributi o dall'id `epoch_<p>_<f>`: con un id UUID non li avrebbe trovati e avrebbe preso le epoche per epoche di EMStudio, rinumerando i periodi dal più antico. Ora li legge anche dai dati dell'epoca (`em_native_import.epoch_key`, usata anche da `_pyarchinit_epoch` e dalla datazione delle US).
+- La riga del periodo creata al pull prende l'id dell'epoca come `node_uuid`; una riga già presente senza `node_uuid` lo impara; un `node_uuid` già presente non si sovrascrive; un id che un'altra riga (di un altro sito) ha già non si scrive due volte (l'indice è unico). Gli id di ripiego (`epoch_…`, `epoch::…`) non diventano `node_uuid`.
+
+#### Verified / Verificato
+- «Stanza di domani»: l'export del sito d'esempio con ogni epoca rinominata col `node_uuid` della sua riga, portato in un database vuoto: i 10 periodi tornano con periodo, fase e `node_uuid` giusti e le US datate. Senza la correzione tornavano con gli UUID scambiati fra loro. Le stanze di oggi (`epoch_<p>_<f>`) si leggono come prima.
+- Test: `tests/sync/test_epoch_identity.py` (3).
+
+## [feat] - 2026-12-15 — Fase 3: «Prova il nodo» e matrice per fasi con gli UUID — 5.27.3-alpha
+
+#### Added / Aggiunto
+- **Prova il nodo** nella finestra della stanza (chiude il Task 3.4): senza accedere, chiede al nodo `/v1/node` e `/v1/auth-config` e scrive nel registro versione e tipo del nodo (di cantiere / istituzionale), tempo di risposta, se parla la stessa lingua di questo pyArchInit (formato em.json, datamodel, connector API: se no, dice cosa è diverso e che va aggiornato chi è indietro), se si può accedere e con quale client, i servizi offerti e se sono attivi. Un nodo che non risponde è «non in linea» come negli altri scambi, senza segnare stanze in attesa. `node_client.probe` / `local_speaks`; testi in 11 lingue; tutorial 32 in 11 lingue.
+- Matrice per fasi (`_phased.json`, export della scheda US): tabella `units` con US, nome ed `entity_uuid` di ogni `node_id` (i livelli nominano le unità solo per `node_id`). Struttura esistente invariata.
+
+#### Verified / Verificato
+- Nodo CNR (`strativerse-test`, dev150, istituzionale) e dev-stack (dev149, di cantiere): em.json 3 / datamodel 1.6.70 / connector API 1.1.0 uguali a quelli di pyArchInit, accesso disponibile; finestra fotografata in italiano e inglese. Nodo spento → «non in linea».
+- Test: `tests/sync/test_node_probe.py` (6, nodo finto), uno nuovo in `tests/sync/test_uuid_preservation.py`.
+
+## [fix] - 2026-12-15 — Gli UUID viaggiano con le schede: sincronizzazione, migrazione, export — 5.27.2-alpha
+
+#### Fixed / Corretto
+- **Sincronizzazione fra database** (`modules/db/database_sync.py`): le schede del cantiere (personale, presenze, attrezzature, budget, computo metrico) non erano nell'elenco delle tabelle e non passavano mai; `tomba_table`, che nei file SQLite distribuiti non dichiara una chiave primaria, veniva saltata («could not get columns or pk»). Ora una tabella senza chiave dichiarata usa la sua colonna `id_…`.
+- **Migrazione fra database** (`modules/db/db_migrator.py`): il `node_uuid` (l'id di un record in un em.json e in una stanza) non è nel mapper e restava indietro: US, materiali e periodi arrivavano senza, e un database migrato non riconosceva più le sue US nella stanza (le avrebbe viste come nuove). Ora è copiato per chiave primaria dopo le colonne del mapper, anche quando la destinazione ha già righe e le rinumera; una destinazione senza la colonna la riceve.
+- **Export della scheda US** (JSON, GraphML, CIDOC-CRM JSON-LD e Turtle, `modules/s3dgraphy/s3dgraphy_integration.py`, `cidoc_crm_mapper.py`): portano l'`entity_uuid`; in CIDOC l'unità è `urn:uuid:<entity_uuid>` con un identificatore E42 di tipo «UUID», e gli archi puntano alle unità. Il JSON-LD non si scriveva affatto (una nota trattata come lista); il Turtle aveva IRI con spazi e testi non protetti: ora IRI complete e stringhe con escape.
+
+#### Verified / Verificato
+- Database d'esempio, SQLite→SQLite, quattro modalità di sincronizzazione: 11.308 UUID su 11.308 arrivati identici (prima ne mancavano 600–800). Migrazione completa: ogni `entity_uuid` e `node_uuid` della sorgente nella destinazione.
+- Andata e ritorno nella stanza (A→stanza→B, dev-stack, 15 dic): US 50/50, sito 1/1 e foto 150/150 con gli stessi UUID; i periodi no (vedi STRATIGRAPH_INTEGRATION.md §3.6).
+- Export della scheda US sul sito d'esempio: `entity_uuid` 51/51 in JSON, GraphML, JSON-LD e Turtle; JSON-LD (1125 triple) e Turtle (497) letti da rdflib.
+- Test: `tests/sync/test_uuid_preservation.py` (6) e tre nuovi in `tests/migrations/test_db_migrator.py`.
+
+## [refactor] - 2026-12-15 — La base della stanza dalla libreria: s3dgraphy dev196 e `room_base` — 5.27.1-alpha
+
+#### Changed / Modificato
+- **s3dgraphy 1.6.0.dev196** (pin in `requirements.txt`, installata in `ext_libs`; dev195 tenuta in `~/pyarchinit_dev/ext_libs_backup/`). Rispetto alla dev195 cambia solo l'aggiunta di `s3dgraphy.room_base` (ExtendedMatrix/s3Dgraphy#46, unita oggi): il codice di `room_state.py` reso generico nella libreria.
+- `modules/stratigraph/room_state.py` ora usa la libreria per dove sta la base (`BaseStore`), la lettura della stanza dalla base e dal cursore (`room_now`, `ops_after`, `apply_feed`; documento intero se il nodo rifiuta il cursore o arriva un grafo nuovo), il passo avanti della base dopo un invio (`advance`) e il documento vivo; `room_sync.fetch_document` / `live_document` sono quelli della libreria. Restano in pyArchInit la chiave (database senza password, sito, nodo, stanza), la base scartata quando il sito non ha più righe, il registro dei valori sovrascritti dal pull e le stanze in attesa. La cartella della base è la stessa di prima: le basi già salvate si ritrovano.
+
+#### Fixed / Corretto
+- **Una modifica inviata entra nella base anche se il campo nella stanza ha un orologio.** La libreria applica alla base le operazioni inviate come le applica la stanza (`apply_op`); pyArchInit le invia senza orologio (lo mette il nodo), e su un campo che nella stanza ne ha già uno sarebbero state scartate come vecchie: la modifica appena inviata sarebbe ricomparsa come «da inviare». Ora, per la base soltanto, prendono l'orologio del campo + 1 ms; l'operazione vera, con l'orologio del nodo, e le modifiche successive dei colleghi arrivano poi dal registro della stanza nell'ordine giusto.
+- **Una relazione tolta e inviata esce dalla base.** Senza orologio la libreria segna la rimozione con un segno vuoto che il documento vivo non legge come rimozione; ora prende l'orologio della relazione + 1 ms.
+
+#### Verified / Verificato
+- Andata e ritorno su due «computer» sul dev-stack locale (server dev149, client dev196; `~/pyarchinit_dev/cnr_test/cnr_roundtrip.py`): A invia il sito, B vuoto lo scarica (50 US, 150 foto, 56 piante), B modifica colore, descrizioni e un rapporto e invia — i campi avevano già un orologio nella stanza (il nodo risponde «newer») — A riceve tutto; confronto finale 0 da inviare da tutte e due le parti, stesso esito delle prove con dev195. Poi B toglie un rapporto e lo invia: preso dalla stanza, al confronto dopo 0 rimozioni da inviare (`removal_probe.py`).
+- `tests/sync/test_room_state.py`: i test della base adeguati alla libreria (rimozione = segno, lettura del documento vivo), più due nuovi: modifica inviata su un campo con orologio (e modifica successiva di un collega che vince) e cartella delle basi uguale a quella delle versioni precedenti.
+
+## [feat] - 2026-12-15 — Fase 3: la query sul Catalogo del nodo — 5.27.0-alpha
+
+#### Added / Aggiunto
+- **Catalogo del nodo** (`modules/stratigraph/catalog_client.py`, stdlib, senza Qt): l'indirizzo lo dice il nodo (`GET /v1/node` → `offers`, voce `stratigraph-catalog`), altrimenti `/catalog` accanto al nodo. Ricerca degli studi pubblicati (testo su titoli, autori e luoghi; licenza; sito o paesaggio; elenco o raggruppati per gemello digitale), registro dei gemelli digitali (`/catalog/twins`: «c'è già un gemello per quello che scavo?», con i registri interrogati e quanti studi non ne hanno), scheda riassunta per una persona (codice, titolo, luogo e dove sta, date, autori con ORCID, licenza e se è quella predefinita, chi lo vede ed eventuale embargo, stanza, versione), em.json scaricato intero.
+- **«Cerca nel Catalogo…»** nella finestra della stanza (`gui/stratigraph_catalog_dialog.py`, testi in 11 lingue in `gui/stratigraph_catalog_i18n.py`): tabella degli studi o dei gemelli, «Leggi nel browser», «Scarica em.json…», «Importa in pyArchInit…» (scarica in `$PYARCHINIT_HOME/stratigraph_catalog/` e apre l'importazione em.json già esistente sul file, con il nome del sito proposto: Anteprima, poi Applica), «Apri il Catalogo nel browser». Si apre con il nome del sito già cercato.
+- Dopo l'accesso, la finestra della stanza chiede al Catalogo se conosce già un gemello digitale simile al sito e, se sì, lo dice nel registro: un suggerimento, non un obbligo; zitta se il Catalogo non risponde.
+
+#### Changed / Modificato
+- Visibilità: decide il Catalogo, pyArchInit chiede soltanto. Senza accesso solo gli studi pubblici (embargo passato); con l'accesso della finestra della stanza anche le schede degli studi riservati; il contenuto di uno studio non pubblico solo con un ruolo nella sua stanza. Un 401 o 403 è spiegato con le stesse categorie di errore del nodo (accesso / ruolo / senza rete).
+- `STRATIGRAPH_INTEGRATION.md`: §3.8 «Wrapper per accesso KG» 40% → 90%, task 3.3 75% → 85%, s3Dgraphy#46 unita (base e cursore passano alla libreria con la prossima dev su PyPI).
+
+#### Verified / Verificato
+- Catalogo del dev-stack (stratigraph-catalog 1.6.0.dev3): due studi di prova (uno riservato, uno pubblico) → anonimo vede 1, con accesso 2; em.json pubblico scaricato (702 KB); riservato: 401 senza accesso, 403 «nessuna stanza» con accesso; registro dei gemelli: catalogo «ok», nuvola collaborativa «non ancora attiva». Il nodo CNR dichiara il suo Catalogo allo stesso modo (oggi vuoto, come quello del dev-stack: nessun client pubblica ancora).
+- `tests/sync/test_catalog_query.py` (12 test, nodo e Catalogo finti): indirizzo dal nodo e di riserva, visibilità, filtri vuoti non mandati, gemelli, scaricamento, 401/403/senza rete, scheda, testi in 11 lingue, finestra che elenca studi e gemelli.
+
+## [feat] - 2026-12-15 — Fase 3: errori dell'invio scheda per scheda e lavoro senza rete — 5.26.3-alpha
+
+#### Added / Aggiunto
+- **Esito dell'invio, scheda per scheda** (`modules/stratigraph/room_outcome.py`, `gui/stratigraph_outcome_dialog.py`): la risposta del nodo a «Invia il sito» e «Invia le modifiche» diventa una riga per scheda: scheda, cosa (campo, rapporto, scheda nuova), esito, perché. I rifiuti hanno un motivo leggibile (valore più recente nella stanza, scheda tolta, campo sconosciuto, lingua non valida, permesso, modello dati); «già nella stanza» è solo contato. I conflitti che il nodo restituisce (il tuo valore ha sostituito quello di un collega, o la stanza ha tenuto il suo) mostrano chi, quando e il valore che non c'è più; un proprio valore precedente non è un conflitto. Prime righe nel registro, tutte in una tabella a parte con «Copia la tabella». Prima si vedevano solo i conteggi.
+- **Senza rete o con l'accesso scaduto** (task 3.7 «fallback offline»): `node_client.error_kind` distingue *senza rete*, *accesso rifiutato*, *rifiuto*; `NodeSession` tiene la sessione se il rinnovo del token non raggiunge il nodo e la chiude se il nodo lo rifiuta. La finestra della stanza lo dice in chiaro (il lavoro resta nel database, si continua a schedare) e segna la stanza «in attesa» (`room_state.mark_pending`, `pending.json` accanto alla base, database senza password); il segno sparisce al primo scambio riuscito. Il pannello StratiGraph elenca le stanze in attesa e, quando la rete torna, dice cosa fare. Niente coda: il confronto successivo ritrova il lavoro da base e database.
+
+#### Changed / Modificato
+- **La base avanza per ciò che la stanza ha preso**: prima un solo rifiuto lasciava ferma tutta la base. Un rifiuto di campo senza id è attribuito alla scheda che il motivo nomina, o al campo che nomina se una sola modifica lo ha; se non si sa di quale scheda, nessuna modifica di campo entra nella base (restano modifiche locali, nulla viene mandato due volte).
+- L'invio delle modifiche usa `room_outcome.post_ops` al posto di `s3dgraphy…send_ops`, che scarta i `conflicts` della risposta.
+- `STRATIGRAPH_INTEGRATION.md` riallineato: task 3.1 e 3.2 chiusi, §3.5 errori al 100%, §3.7 fallback fatto, pin s3dgraphy dev195, #27 chiusa, albero dei moduli reale, riepilogo globale (era rotto, ~57% → ~81%).
+
+#### Verified / Verificato
+- Dev-stack locale (stratigraph-server dev149 / s3dgraphy dev195): stanza nuova, poi un invio con un campo su una scheda inesistente («node 'zz' is not here»), una lingua non valida (il motivo nomina solo `data.lang`, attribuito alla scheda giusta), un nodo già presente (unito), un campo sovrascritto da sé stessi (non mostrato). Righe e operazioni accettate come attese.
+- `tests/sync/test_room_outcome_offline.py` (16 test): righe, base che avanza su un nodo finto, tipi di errore, rinnovo senza rete, segni di attesa (senza password), finestra che tiene o chiude la sessione, testi in 11 lingue.
+- Tutorial 32 in 11 lingue: «Esito dell'invio, scheda per scheda» e «Senza rete o con l'accesso scaduto».
+
+## [fix] - 2026-12-15 — Rust funziona davvero, su Windows, Linux e macOS — 5.26.2-alpha
+
+#### Fixed / Corretto
+- **Nessuno caricava i binari inclusi**: `_rust_binaries/` c'era, ma `_rust_bridge` provava solo `import pyarchinit_core` (cioè un'installazione pip); `rust_helpers`, che sapeva cercarli, non lo importava nessuno. Ora un solo caricatore, `modules/_rust_bridge.load_core()`: prima il binario della piattaforma su cui gira QGIS (`platform_tag()`: macos-x86_64/arm64, linux-x86_64/aarch64, windows-x86_64), poi un eventuale modulo pip; un modulo senza tutte le funzioni usate (`REQUIRED`) è scartato. Lo usano il plugin all'avvio (il log dice quale file o perché no), la scheda Impostazioni > Rust Acceleration e `scripts/rust_installer.check_rust_available`.
+- **Mac Intel / QGIS sotto Rosetta**: mancava il binario x86_64 (c'era solo arm64), quindi su questi Mac Rust non partiva mai. Aggiunto.
+- **Linux**: il binario chiedeva glibc 2.34 (niente Ubuntu 20.04, Debian 11, RHEL 8). Ora manylinux2014 (glibc 2.17), e c'è anche Linux ARM (aarch64). Il modulo accetta Python ≥ 3.8 (abi3-py38) invece di ≥ 3.9.
+- **Riduzione transitiva del matrix**: in Rust era l'algoritmo di Warshall, O(V³), chiamato *prima* di Graphviz `tred`: 3 s per 2000 US, ore per 10000 (e V² byte di memoria). Riscritta (ordine topologico + insiemi di bit, O(V·E/64)): esatta su 300 grafi casuali, 10000 nodi in 16 ms. Un grafo con cicli è rifiutato e l'esportazione torna a `tred` come prima.
+- **L'interruttore «Enable Rust acceleration»** ha effetto subito (prima valeva solo per lo stato mostrato).
+
+#### Changed / Cambiato
+- **L'ordine stratigrafico resta in Python**: misurato, Rust era più lento (30000 US: cicli 0,10 s contro 0,04 s, livelli 0,09 contro 0,05 — il tempo va nel convertire le stringhe) e nei cicli poteva togliere un arco diverso da Python. Tolti i due percorsi Rust da `Order_layer_graph`, e la chiamata a `compute_style_categories` nel caricamento delle viste US, che calcolava categorie poi buttate.
+- **Scheda Rust Acceleration**: tolto «Install / Update» (scaricava con pip le ruote di febbraio, con la riduzione lenta); testo e dettagli tecnici corretti; lo stato dice quale file è in uso o il motivo per cui manca.
+- **Compilazione** (`.github/workflows/build-rust.yml`): manylinux2014, Linux aarch64, e una prova (`_rust_core/smoke_test.py`: carica il binario e chiama ogni funzione) dopo la compilazione su ogni piattaforma che la può eseguire.
+- Guida 01 (Configurazione), 11 lingue: sezione «Rust Acceleration».
+
+#### Known / Da sapere
+- Il layout Harris (`harris_matrix_layout`) e la geostatistica Rust (kriging, variogramma, maximin, validazione incrociata) esistono nel modulo ma nessuna parte del plugin li chiama.
+- Su questo Mac il linker di Xcode 27 produce librerie che dyld rifiuta («mis-aligned LINKEDIT string pool»): i binari si compilano su GitHub.
+- Misura ripetibile: `~/pyarchinit_dev/rust_bench/bench.py` (dalla cartella del plugin, con il Python di QGIS).
+
+#### Verified / Verificato
+Binari della CI (`build-rust.yml`, run 49525323231): prova di carico e chiamata superata su Linux x86_64 e aarch64, Windows, macOS arm64 in CI; a mano macOS x86_64 nel QGIS di questo Mac (Rosetta), macOS arm64 (Python 3.11), Linux x86_64 su Ubuntu 20.04 con Python 3.8 (il binario di marzo lì non partiva). glibc massima 2.17. Misura su questo Mac (QGIS x86_64), risultati identici in ogni caso:
+
+| Percorso | Prima | Rust | Guadagno |
+|---|---|---|---|
+| Riduzione transitiva matrix, 500 US | `tred` 0,017 s | 0,003 s | 6× |
+| idem, 2000 US | 0,126 s | 0,012 s | 11× |
+| idem, 10000 US | 2,95 s | 0,066 s | 45× |
+| Heatmap UT, IDW 200 punti / 10000 celle | 0,136 s | 0,004 s | 32× |
+| idem, 2000 punti / 40000 celle | 0,75 s | 0,135 s | 5,5× |
+| Ordine stratigrafico, 30000 US | 0,04 s (Python) | 0,10 s | resta Python |
+
+Test nuovi: `test_rust_bridge.py` 42.
+
+## [fix] - 2026-12-15 — Ricerca immagini in 11 lingue, per codice, con le UT — 5.26.1-alpha
+
+#### Fixed / Corretto
+- **Tipo di entità per codice**: la ricerca usava il testo della voce («Materiali», «Pottery»…) come chiave, quindi una traduzione l'avrebbe rotta. Ora ogni voce porta il codice salvato in `media_to_entity_table` (US, CERAMICA, REPERTO, TOMBA, STRUTTURA, UT; `combo_codes.tag_combo`); le schede che aprono la ricerca la impostano con `select_entity_type(codice)` (prima la ricerca immagini della scheda UT ricadeva in silenzio su «Tutti»).
+- **UT**: voce aggiunta al menu; «Vai al record» passava un valore vuoto e ora apre la UT giusta; nei dettagli «UT n» invece di «- / n».
+- **Vai al record** di Reperti e Ceramica apriva il record col numero di US invece del numero d'inventario / `id_number` (ora letto dalla query); in «Tutti» spiega che serve scegliere un tipo invece di «Tipo entità non riconosciuto: None».
+- Il campo «Nr. Inventario» era visibile anche con «Tutti»: ora solo per i Reperti, in ogni lingua.
+- Il pulsante del tema copriva il pulsante Chiudi.
+
+#### Added / Aggiunto
+- **Finestra in 11 lingue** (prima solo italiano, nessun `.ts` la traduceva): etichette, pulsanti, messaggi, menu del tasto destro, nomi delle schede, conteggi con i plurali veri; sigla dell'unità da `UNIT_TYPE_ABBREV`. Testi in `gui/image_search_i18n.py`.
+- Guida 23 (Ricerca immagini) riscritta con le etichette della finestra in 11 lingue.
+
+#### Verified / Verificato
+Finestra guardata come immagine in it, el, ar, pl, fr; ricerca per ogni codice su una copia del DB d'esempio (30 UT trovate, scheda UT aperta sul record giusto). Test nuovi: `test_image_search_i18n.py` 64.
+
+## [feat] - 2026-12-15 — Schede vuote da compilare a mano, termini corretti — 5.26.0-alpha
+
+#### Added / Aggiunto
+- **Pulsante «Scheda vuota»** (11 lingue) accanto all'esportazione PDF in US/USM, Individui, Periodizzazione, Struttura (scheda AR), Tomba, UT, Archeozoologia (azione nella barra), Reperti (scheda + scheda A5), Campioni, Documentazione, Lapidei, TMA. La scheda esce nella lingua della finestra, senza valori né segnaposti («None», «[]», «-», date, immagini); ogni campo ha almeno 0,8 cm per scrivere a mano e i campi di testo libero si allungano fino al margine inferiore di ogni pagina; nessuna riga tagliata fra pagine. US: due file (stratigrafica e muraria). Nome del file = quello normale + `_vuota`/`_blank`/`_leer`… (`pdf_blank_sheet.blank_file_name`), così non sovrascrive mai una scheda compilata.
+- `modules/utility/pdf_blank_sheet.py` (pulsante, `grow_rows`, `fill_rows`, `FillFrame`, `write_blank_pdf`) e `pdf_blank_export.py` (scheda costruita dal builder normale con un record vuoto, poi riempita pagina per pagina).
+- Guida 12 (Report e stampe) con la sezione sulle schede vuote in 11 lingue.
+
+#### Fixed / Corretto
+- **Numero di pagina nella lingua della scheda** (prima quella di QGIS): `pdf_page_label.lang_canvas`; greco «Σελ. 1 από 2» in Cambria (prima «1 / 2»), arabo «1 / 2».
+- **Rapporti in spagnolo e catalano**: «Se le apoya» (era «Le se apoya»), «Es recolza en» / «Se li recolza» (erano «S’recolza en» / «Li es recolza»). I termini vecchi restano riconosciuti ovunque (`RELATIONSHIP_ALIASES`, gruppi, inversi, ricerca, controllo rapporti, matrix, stanze StratiGraph senza differenze); i dati salvati non vengono riscritti.
+- **Greco**: sigla ΣΜ anche nelle finestre, nei layer GIS e nel thesaurus (ΣΕ resta accettato come alias); «Area» = Περιοχή nei PDF (Τομέας resta Settore).
+- **Rumeno** (`pyarchinit_plugin_ro_RO.ts`): 635 traduzioni corrette (es. Saggio «Înţelept» → «Sondaj», Datazione «Întâlniri» → «Datare», Calce «Lămâie verde» → «Var», Quota «Distribuie» → «Cotă»), ș ț con virgola; segnaposti `{database}`/`{host}`/`{diffs}` tradotti per errore (KeyError) ripristinati; nomi di mapper e sigle tornati come nel codice. `.qm` ricompilato.
+- **Scheda Reperti**: linea mancante fra descrizione e datazione; tedesco «Ausgrabungsstättesstätte»; scheda A5 con etichette tedesche (prima inglese).
+- **Ceramica**: tutte le lingue in Cambria (ł, ș, greco erano quadratini).
+- **Struttura AR**: il numero di pagina toccava l'ultima casella di una pagina piena.
+- **Strumento d'importazione** (Configurazione): usava il testo visibile delle voci come nome della tabella/mapper, e in 10 lingue quel testo era tradotto («CERAMICA», «ΟΛΑ», «TODOS») → importazione rotta. Ora ogni voce porta il suo codice (`modules/utility/combo_codes.py`, letto dal file .ui, quindi vale anche per voci future) e i cataloghi `.ts` delle 11 lingue rimettono i nomi originali; `check_table` sceglie la tabella dal mapper (prima per posizione, sfasata dopo TMA/TMA_MATERIALI: TMA mostrava i campi della ceramica). `sslmode` veniva salvato tradotto in config.cfg (libpq riceveva «permetti»): salvato per codice, i valori vecchi normalizzati anche in connessione; «Sperimentale» salvato come Si/No e Ναι/Sim/Tak/Da riconosciuti.
+- **Impostazioni matrix**: forme, stili, frecce e colori Graphviz erano tradotti («kasten», «tricou») e dot li rifiutava: ripristinati i valori originali.
+- **Greco**: USM = ΤΣΜ (era «ΤΚΕ» in layer, viste, ordinamenti e ricerca; ΤΚΕ resta accettato); 65 testi dell'interfaccia con «SU/US/WSU» latini ora in greco con ΣΜ/ΤΣΜ (la finestra Sito salva ΣΜ/ΤΣΜ; SU/WSU restano riconosciuti); «1 s»… «9 s» dell'età erano diventati «1 SU»; guide greche e pagina dei codici con ΣΜ/ΤΣΜ (177 sostituzioni).
+
+#### Known / Da sapere
+- La scheda PDF Ceramica è quella della ricognizione subacquea (ID immersione, profondità, recuperato, lavato…), copiata nel 2022: non corrisponde ai campi della finestra Pottery (impasto, classe, forma, decorazioni, Munsell, US, cassa, sacchetto). Per questo la sua esportazione resta disattivata e la finestra Pottery non ha il pulsante «Scheda vuota» (decisione del 15 dicembre).
+- Ricerca immagini (`tabs/Image_search.py`) usa il testo della voce «tipo di entità» come chiave: oggi funziona perché non è tradotta in nessun `.ts`, una traduzione futura la romperebbe.
+
+#### Verified / Verificato
+Schede vuote guardate come immagine in tutte le schede e in più lingue (it, de, fr, pt, ro, pl, el, ar), ogni pagina piena fino al margine (controllo geometrico e sui pixel nei test); esportazioni normali confrontate prima/dopo in 11 lingue: identiche salvo le correzioni volute. Test nuovi: `test_pdf_blank_sheets_A.py` 223, `test_pdf_blank_sheets_B.py` 180, `test_i18n_terms_fix.py` 36, `test_import_mapper_and_greek.py` 106; suite 3682 passati.
+
+## [feat] - 2026-12-15 — PDF in francese, spagnolo, catalano, rumeno, portoghese e greco — 5.25.4-alpha
+
+#### Added / Aggiunto
+- **Etichette proprie in fr, es, ca, ro, pt, el** in tutte le schede ed elenchi PDF: prima uscivano in inglese (o erano copie inglesi con nome di file tradotto). Tabelle di etichette per lingua che guidano un'unica impaginazione, come per polacco e arabo; font Cambria (Helvetica non ha ș ț né il greco); nomi di file ASCII nella lingua (`Fisa_US`, `Deltio_SM`, `Ficha_UE`…).
+  - **US/USM**: scheda, allegato rapporti, elenco US, elenchi foto (sigla dell'unità da `UNIT_TYPE_ABBREV`: prima es/ca stampavano «UEM» per un record «US»); rapporti con i nomi di `RELATIONSHIPS` (prima fr/es avevano nomi diversi dall'interfaccia e il catalano usava quelli inglesi). Individui, Periodizzazione.
+  - **Reperti** (scheda, elenco, casse, foto, inventario, scheda A5), **Campioni**, **Documentazione**, **Lapidei**, **Tombe** (ro/pt/el ricevevano la scheda inglese: `tabs/Tomba.py` ora sceglie il builder della lingua).
+  - **Struttura** (scheda, elenco, scheda AR), **Fauna** (`tabs/Fauna.py` ora usa `pdf_builder`), **Ceramica**, **UT** (scheda, elenco, report di analisi; `ut_labels` completo in 11 lingue), **TMA** (scheda ICCD, elenco, etichette).
+- **Scheda TMA** con etichette proprie anche in inglese, tedesco e polacco (prima italiana).
+- **Ceramica**: elenchi foto e indice in tutte le 11 lingue (prima solo inglese); l'indice non si poteva generare (14 larghezze per 3 colonne).
+
+#### Fixed / Corretto
+- **Ceramica in italiano** usciva in inglese (`Pottery.pdf`): ora `Scheda_Ceramica.pdf` con etichette italiane.
+- **Valori con «<» o «&»** sparivano o rompevano il PDF in Fauna, Ceramica, Struttura, TMA e nel report di analisi UT; «None» non viene più stampato.
+- **Report di analisi UT** in inglese e tedesco con parole italiane («Comune», «punti», «Potenziale», «Rischio», «Nota»); piè di pagina italiano «Modulo di analisi UT».
+- **Scheda muraria**: le etichette verticali di due parole sovrapponevano una lettera («LITHICS ELEMENTS»); ora vanno a capo fra le parole in tutte le lingue.
+
+#### Known / Da sapere
+- Il numero di pagina segue la lingua di QGIS (`pdf_page_label`), non quella della scheda.
+- Termini da far rivedere a un archeologo madrelingua: sigla greca ΣΜ nei PDF ma ΣΕ in alcuni campi delle schede Campioni/Reperti; «Area» greca Τομέας/Περιοχή; spagnolo «Le se apoya» e catalano «S'recolza en» in `RELATIONSHIPS` (valori salvati nei database, non toccati); le traduzioni rumene dei file `.ts` hanno errori automatici («Înţelept» per Saggio), non seguiti nei PDF.
+- La scheda Ceramica italiana resta in Helvetica; l'esportazione della scheda Ceramica dalla finestra è ancora commentata.
+
+#### Verified / Verificato
+Per ogni esportazione testo prima/dopo in it/en/de/pl/ar: identico, salvo le correzioni volute qui sopra. Pagine guardate come immagine in tutte e sei le lingue (US ro/el, scheda muraria el, elenchi pt/el, Reperti el/ro, Campioni ro/ca, Tombe fr, UT el, TMA ro/en/pl/de, Struttura pt, Fauna ca, Ceramica el/ar, report UT es/de). Test: `groupA` 121, `groupB`/`tomba`, nuovo `test_pdf_languages_groupC.py` 83; suite 3160 passati.
+
+## [feat] - 2026-12-15 — Arabo vero in tutti i PDF, correzioni UT e TMA — 5.25.3-alpha
+
+#### Added / Aggiunto
+- **Nuove dipendenze** in `requirements.txt`: `arabic-reshaper>=3.0.0` (forme delle lettere e legature) e `python-bidi>=0.4.2` (ordine da destra a sinistra), installate dal plugin in `ext_libs` come le altre.
+- **`modules/utility/pdf_arabic.py`**: font DejaVu Sans (quello di matplotlib, con arabo, latino ąłș e greco; altrimenti dal sistema), `arabic_ready()`, `ar_markup` (solo il testo fuori dai tag), `ar_text` (valori del DB, a capo prima di girare le righe così un testo lungo si legge dall'alto in basso), `ar_style`, `ar_string`. Usa l'algoritmo Python di python-bidi, che specchia parentesi e «<»/«>» (quello compilato scriveva «)أ(» e cambiava «< 5» in «> 5»); tiene le harakat. Trova da solo `ext_libs` anche fuori da QGIS. `pdf_arabic_paragraph.py`: paragrafo che va a capo sulla larghezza vera della cella, righe specchiate per gli elenchi.
+- **Etichette arabe** in tutte le schede ed elenchi: US/USM (rapporti con i nomi di `RELATIONSHIPS['ar']`, allegato rapporti), elenco US, elenchi foto, Individui, Periodizzazione, Reperti (scheda, elenchi, casse, etichette casse, scheda A5), Campioni, Documentazione, Lapidei, Tombe (scheda ed elenchi), Struttura (scheda, elenco, scheda AR), Fauna, Ceramica, UT (scheda, elenco, report di analisi), TMA (scheda, elenco, etichette nei 4 stili). Gli elenchi sono specchiati (prima colonna a destra); le schede tengono la griglia con il testo allineato a destra. Nomi file arabi in ASCII (`Bitaqa_…`, `Qaimat_…`).
+
+#### Fixed / Corretto
+- Prima l'arabo usciva in inglese, oppure (Fauna, Ceramica, TMA) con lettere staccate, a rovescio o a quadratini.
+- **Elenco UT**: i valori erano tagliati a 10–25 caratteri (progetto, definizione, interpretazione, comune, coordinate, periodi); ora interi, vanno a capo nella cella. Intestazioni «Pot./Rischio» e totale nella lingua (prima «Risk» e «Total … TU» ovunque tranne l'italiano).
+- **Scheda UT**: la data dell'intestazione andava a capo («15/12/202 6»); numero di pagina sempre «Page x of y» (il `lang=None` di SimpleDocTemplate vinceva sulla lingua della scheda), ora «Pag. 1 di 4», «Seite 1 von 4»… come gli altri PDF; valori con «<» (es. «<muri>») sparivano.
+- **Elenco TMA**: una cella più alta di una pagina fermava l'esportazione (`LayoutError`); ora la cella continua nelle righe sotto (`_split_tall_rows`), l'intestazione si ripete su ogni pagina e va a capo invece di finire nella colonna accanto («Fascia cronologica»).
+
+#### Known / Noto
+- Senza le due librerie o senza un font arabo i PDF arabi tornano alle etichette inglesi, come prima.
+
+#### Verified / Verificato
+- Tutti i PDF arabi guardati come immagine (record latino e record arabo di ~400 caratteri con «<» e «&»): lettere unite, da destra a sinistra, niente quadratini, testo nelle caselle; DejaVu nei font (`pdffonts`). Testo dei PDF it/en/de/pl/fr identico prima/dopo; con le librerie assenti l'arabo è identico a prima. Scheda ed elenco UT (it/en/de/pl) ed elenco TMA (it/en/ar, cella di ~7000 caratteri) guardati come immagine. Test: `test_pdf_arabic.py` 21, `groupA` 105, `groupB` 111, `test_tomba_pdf_languages.py` 25, nuovo `test_pdf_ut_tma_layout.py` 9; suite 3040 passati.
+
+---
+
+## [feat] - 2026-12-15 — Etichette polacche in tutti i PDF e correzioni d'impaginazione — 5.25.2-alpha
+
+#### Added / Aggiunto
+- **Etichette polacche** nelle schede e negli elenchi che in polacco usavano ancora l'inglese: scheda US (stratigrafica e muraria, ~100 voci, rapporti in polacco, JS/JSM, allegato rapporti), elenco US, elenchi foto con e senza miniature, Individui (scheda, elenco), Periodizzazione (scheda, elenco), Campioni (scheda, elenco, elenco casse, etichette casse), Documentazione (scheda, elenco), Inventario lapidei (scheda, bibliografia «Autor/Rok/Tytuł/Str./Ryc.»), Reperti (scheda, che prima era inglese, elenco reperti, elenco casse, elenchi foto), report di analisi UT (`ut_labels.py` PL e testi fissi).
+- Un solo impaginato per inglese e polacco, con le etichette da tabelle per lingua (`_SU_SHEET_PL`, `CAMP_LABELS`, `DOC_LABELS`, `INVLAP_LABELS`, `FINDS_LABELS`, …): i PDF inglesi restano identici nel testo (verificato con pdftotext prima/dopo). Nomi file polacchi in ASCII (`Karta_JS_…`, `Wykaz_JS_…`, `Karta_probki.pdf`, `Wykaz_zabytkow.pdf`…).
+
+#### Fixed / Corretto
+- Elenco foto senza miniature: una unità `JSM` usciva come «JS». Reperti: una miniatura indicizzata ma mancante sul disco mandava in errore la scheda.
+- **Testi con «<» o «&»** (es. «strato <limo> & sabbia») in schede ed elenchi US, foto, Individui, Periodizzazione, Campioni, Documentazione e Reperti, in tutte le lingue: sparivano o, con un «<» non chiuso, bloccavano la stampa («paraparser: unclosed tags»). Ora i valori del DB sono protetti (`_esc`), il grassetto del numero di cassa resta.
+- **Esportazione US parziale**: una scheda con dati problematici apriva una finestra, fermava l'esportazione a metà e la scheda diceva comunque «Esportazione completata». Ora si salta solo il record difettoso, gli altri escono, e `tabs/US_USM.py` dice in 11 lingue quale parte non è riuscita e quali US mancano (`_pdf_export_report`).
+- **Scheda reperti**: righe ad altezza fissa, il testo lungo usciva dalle caselle e si sovrapponeva; con descrizioni molto lunghe l'esportazione falliva (`LayoutError`). Ora le righe crescono col contenuto e le celle più alte di una pagina continuano nelle righe sotto. Una scheda normale in inglese torna su una pagina (prima due). Tedesco: la bibliografia apriva `<b>` senza chiuderlo e la scheda andava in errore; inglese: riferimenti bibliografici su righe separate.
+- **Elenchi casse** (Reperti e Campioni): la prima colonna da 15–20 pt spezzava «N.» e il numero lettera per lettera; ora 45–60 pt. In polacco l'elenco casse dei campioni scrive «Obszar/JS» invece di «Area/SU».
+- **Documentazione in inglese e tedesco**: usava la scheda e l'elenco con le etichette italiane; ora etichette proprie (`DOC_LABELS['de']`, «Draughtsman»); nome file tedesco «Dodumentation_formular.pdf» → «Dokumentation_formular.pdf», elenco «liste_dokumentation.pdf».
+- **Elenco periodizzazione in inglese e tedesco**: la cronologia iniziale/finale compariva solo quando era vuota (condizione invertita); etichetta inglese «Start chronology» con tag rotto.
+
+#### Known / Noto
+- L'arabo resta con etichette inglesi: servirebbero un font arabo e le librerie `arabic_reshaper`/`python-bidi` (non presenti in QGIS) per la scrittura da destra a sinistra.
+
+#### Verified / Verificato
+- Ogni PDF polacco: nessuna etichetta inglese rimasta, «Zażółć gęślą jaźń ĄĆĘŁŃÓŚŹŻ» presente, Cambria incorporato; schede guardate come immagine (etichette dentro le caselle). Correzioni guardate come immagine (scheda reperti normale e con 1800 parole/90 elementi in it/de/en/pl, elenchi casse, Documentazione); testo dei PDF inglesi e italiani di record normali identico prima/dopo (salvo le correzioni sopra). Test: `test_pdf_languages_groupA.py` 100, `groupB` 106; suite 2996 passati.
+
+---
+
+## [fix] - 2026-12-14 — PDF ed elenchi in tutte le lingue — 5.25.1-alpha
+
+#### Fixed / Corretto
+- **Numero di pagina** nella lingua di QGIS in tutte le schede ed elenchi (`modules/utility/pdf_page_label.py`): «Pag. 1 di 2», «Page 1 of 2», «Str. 1 z 2»…; greco e arabo «1 / 2». Prima era «Pag. 1 di 2» ovunque.
+- **Elenchi delle tombe** (elenco tombe, riferimenti stratigrafici) esportati in tutte le 11 lingue con un'unica impaginazione a etichette (`INDEX_LABELS`); prima solo in italiano.
+- **US**: scheda vuota (solo logo) per unità diverse dalle due sigle della lingua; colonne vuote (rapporti, campioni, inclusi…) mandavano in errore la stampa; elenchi US e foto in italiano per fr/es/ca/ar/pl e assenti per ro/pt/el; una miniatura mancante bloccava l'elenco foto.
+- **Individui**: in inglese e tedesco errore (`generate_US_pdf`), nelle altre lingue nessun PDF.
+- **Struttura**: elenco solo it/en/pl; scheda AR con etichette fr/es/ca/pl nuove e testi prima sempre italiani; valori con «<» spariti.
+- **Periodizzazione, Campioni, Documentazione**: messaggi in 11 lingue, nessun errore con elenco vuoto.
+- **Inventario lapidei**: la scheda andava in errore in tutte le lingue senza logo personalizzato; bibliografia con tag non chiusi.
+- **Reperti**: elenco casse, etichette casse ed elenchi foto saltati in silenzio per fr/es/ar/ca/pl; scheda A5 anche in inglese e polacco; record con n. reperto 0.
+- **UT**: scheda ed elenco in italiano per fr/es/ar/ca/ro/pt/el; report di analisi con quadratini al posto di ą/ș/greco.
+- **TMA**: scheda, elenco ed etichette nella lingua scelta (it/en/de/pl, inglese per le altre); la finestra apriva `None` dopo l'esportazione.
+- **Esporta PDF** (finestra generale): elenco reperti in errore (25 colonne su 30), tutte le lingue tranne it/de in inglese, elenco tombe che ignorava la lingua.
+- **Lettere polacche** come ■ in Struttura, Periodizzazione, Individui, elenco foto US, A5, TMA, analisi UT: ora Cambria.
+
+#### Known / Noto
+- In polacco US, Individui, Periodizzazione, Campioni, Documentazione e Lapidei hanno etichette inglesi (questi moduli non hanno nemmeno il catalano). L'arabo resta con etichette inglesi (Cambria non ha caratteri arabi). La scheda TMA resta il tracciato ICCD italiano.
+
+#### Verified / Verificato
+- 110 casi scheda × esportazione × lingua lanciati dai veri pulsanti delle schede (gruppo US/Struttura/Individui/Periodizzazione) e 387 casi sugli altri moduli: tutti producono il PDF; `pdftotext` trova «Zażółć gęślą jaźń ĄĆĘŁŃÓŚŹŻ» nei PDF polacchi.
+- Nuovi test: `tests/utility/test_pdf_languages_groupA.py` (61), `test_pdf_languages_groupB.py` (78), `test_tomba_pdf_languages.py` (+12).
+
+---
+
+## [feat] - 2026-12-14 — Polacco, undicesima lingua — 5.25.0-alpha
+
+#### Added / Aggiunto
+- **Polacco (`pl` / `pl_PL` / «Polski»)** in tutto il plugin, accanto alle altre dieci lingue: `i18n/pyarchinit_plugin_pl_PL.ts/.qm` (3373 messaggi), tutte le schede (`tabs/`), le finestre (`gui/`: StratiGraph, stanza, «Cosa è cambiato», provenienza, controllo rapporti, utenti, QField, info), i moduli (relazioni stratigrafiche `RELATIONSHIPS['pl']`, sigle **JS / JSM**, nomi dei livelli GIS, narrativa, matrix), i permessi, i dati d'esempio e gli script di traduzione.
+- **Esportazioni PDF in polacco**: `build_US_sheets_pl`, `build_Finds_sheets_pl`, `build_Tomba_sheets_pl`, `build_Fauna_sheets_pl`, `build_Struttura_sheets_pl` / `build_index_Struttura_pl`, `build_POTTERY_sheets_pl`, `build_UT_sheets_pl`, TMA, analisi UT. Struttura, Fauna, Ceramica, UT e analisi UT hanno etichette polacche; US, Reperti e Tomba usano l'impaginazione inglese, come il catalano. Font Cambria dove Helvetica/Vera non hanno ą ć ę ł ń ó ś ź ż.
+- **Guida in polacco**: 38 capitoli in `docs/tutorials/pl/` (`35_zarzadzanie_wykopaliskami.md`), `pl/index.rst`, `build_docs.py`, `conf.py`; il visualizzatore dei tutorial ha «Polski».
+- Tesauro del cantiere: righe `pl_PL` (SQLite 14.1–14.7, PostgreSQL 14.1–14.3), aggiunte anche ai DB già popolati.
+- Finché s3dgraphy non conosce il polacco, pyArchInit gli insegna le parole delle relazioni e JS/JSM (`modules/s3dgraphy/sync.graft_polish`).
+
+#### Changed / Modificato
+- Visualizzatore dei tutorial: una lingua senza schermate proprie (el, pt, ro, pl) usa quelle inglesi.
+- Tutorial 30 (11 lingue): il polacco ora è lingua dell'interfaccia; tutorial 37: `pl` fra le lingue del report.
+- `room_id_for` trasforma ł/Ł in l/L («Łódź» non perde più la L).
+- Scheda US in polacco: linguette e pulsanti tradotti.
+- Rapporti e sigle polacche riconosciuti ovunque, non solo nelle tendine: una riga portata da una stanza in una scheda JS/JSM riceve «Przykrywa», «Przecięty przez»… e non «Copre» (`_LANG_OF_CODE` JS/JSM → pl); il matrix Graphviz legge i rapporti di ogni lingua (`extended_matrix_renderer._to_italian`); i convertitori yEd (`dot.py`, `dottoxml.py`) conoscono JS/JSM; il colore delle US nel matrix di riserva vale per ogni lingua.
+- Scheda US, per tutte le lingue oltre a it/en/de: il controllo dei rapporti reciproci non salta più in silenzio i rapporti in spagnolo, francese, catalano, romeno, portoghese, greco, arabo e polacco; l'esportazione Excel divide posteriori/anteriori/contemporanei con le parole della lingua della scheda (prima solo inglesi, e «Fill» invece di «Fills»). Controllo definizione→rapporti anche in polacco (warstwa / wypełnisko / wkop).
+
+#### Fixed / Corretto
+- **PDF della scheda Tomba** in tutte le lingue tranne l'italiano: andava in errore (`'single_Tomba_pdf_sheet' object has no attribute 'orientamento_asse'`), perché le versioni tedesca e inglese (usata anche da fr/es/ar/ca/pl) leggevano dodici campi passati alla scheda Individui. Ora una sola impaginazione, quella italiana, con le etichette in it/en/de/fr/es/ca/pl (arabo con le etichette inglesi: Cambria non ha i caratteri arabi); scheda vuota e «&» nel testo non la rompono. `tests/utility/test_tomba_pdf_languages.py`.
+- Tutorial 32 (it, de): «Sketchy → Pannelli» → «Visualizza → Pannelli» / «Ansicht → Bedienfelder».
+
+#### Known / Noto
+- Già prima: romeno, portoghese e greco non hanno l'esportazione PDF dalle schede. Nessuna riga polacca nel tesauro delle schede (come ro/pt/el).
+
+#### Verified / Verificato
+- `tests/sync/test_polish_relations.py`: righe polacche → archi giusti, JS/JSM = US/USM, ritorno dalla stanza in polacco, reciproci, matrix Graphviz, yEd. Suite: 2769 passati.
+- QGIS reale con `userLocale=pl_PL`: schede Sito, US, Reperti, Struttura, Tomba, Fauna, Ceramica, Periodizzazione, Tesauro aperte in polacco; tutorial: 38 capitoli, 36 immagini trovate nel capitolo 02. PDF di prova con testo polacco senza caratteri mancanti (Struttura, Fauna, US, Ceramica, Reperti, UT, analisi UT, TMA).
+
+---
+
+## [feat] - 2026-12-14 — s3dgraphy dev195: autore per nome e «Correggi provenienza sul nodo» — 5.24.0-alpha
+
+#### Added / Aggiunto
+- **Correggi provenienza sul nodo** (finestra della stanza): confronta autore, ORCID e licenza dei media del sito con la storia già depositata nel nodo, mostra cosa cambierebbe e, se confermi, manda un atto `attribution` (`POST /v1/corpus/append`, per checksum) firmato da chi è collegato. Mai ritiri: un campo vuoto vuol dire «non compilato». `media_provenance.corrections` / `send_corrections` / `attribution`.
+
+#### Changed / Modificato
+- s3dgraphy 1.6.0.dev194 → **1.6.0.dev195** (stratigraph-server dev149). Su un nodo dev195 un autore senza ORCID è una dichiarazione con il suo nome: la nota «autore: …» nell'acquisizione resta solo per i nodi più vecchi (`node_keeps_names`, letto da `/health`).
+
+#### Fixed / Corretto
+- Il lettore della storia tratta `orcid: "noorcid"` come «nessun ORCID».
+- La data di uno scatto letta dal nodo viene dall'acquisizione, non dalla firma della licenza: dopo una correzione diventava il giorno della correzione.
+
+#### Verified / Verificato
+- dev-stack locale server dev149 / s3dgraphy dev195: invio con autore senza ORCID → nodo `Anna Fotografa` senza ORCID; correzione di licenza + ORCID (foto 1) e autore per nome (foto 2) → 2 atti firmati, avviso «author without ORCID: kept by name»; seconda verifica 0 correzioni; Porta dalla stanza in un DB vuoto riceve i valori corretti. Il nodo CNR è ancora dev148/dev194: lì vale il comportamento precedente.
+
+---
+
+## [fix] - 2026-12-14 — Report nella lingua scelta anche con Claude 5 — 5.23.4-alpha
+
+#### Fixed / Corretto
+- Generatore di Report con claude-sonnet-5-5 in inglese: metà del testo (la sezione della metodologia) usciva in italiano, perché le istruzioni delle sezioni sono in italiano e l'indicazione della lingua stava in mezzo. Ora ogni chiamata del report finisce con «LANGUAGE: write your whole answer in …». Rifatto: 158 s, tutto in inglese.
+- Tempi del report completo in inglese, stesse schede: gpt-oss_120b su PCSS 81 s, claude-sonnet-5-5 158–192 s, gpt-6.1-sol 388 s.
+
+---
+
+## [fix] - 2026-12-14 — AI di pyArchInit provata con tutti i modelli PCSS — 5.23.3-alpha
+
+#### Verified / Verificato
+- Stesse domande a tutti i 15 modelli da chat di PCSS, dentro QGIS vero: chat in inglese e polacco, Text2SQL sul database di esempio (36 US), AI Query (RAG) sulla US 8 in inglese e polacco, descrizione di una foto e OCR di una pianta. Dopo le correzioni Text2SQL è giusto con 14 modelli su 15; il RAG risponde con 14 su 15 (GLM-5.3 va oltre i 170 s). Rapporto in inglese per PCSS in `~/pyarchinit_dev/pcss_key/pcss_model_test.html`.
+- Generatore di Report della scheda US con gpt-oss_120b in 8 lingue (inglese, italiano, tedesco, polacco, catalano, romeno, greco, arabo): 80–120 s ciascuno, testo nella lingua scelta.
+- Stesso banco con OpenAI (gpt-6.1-sol, gpt-5.6-luna) e Anthropic (claude-sonnet-5-5, claude-haiku-5-5) per confrontare i tempi: dopo le correzioni tutto risponde; i modelli veloci di PCSS (gemma-4, MiMo, Qwen4, gpt-oss) sono alla pari o più veloci.
+
+#### Fixed / Corretto
+- **Lingua delle risposte**: le istruzioni italiane di pyArchInit («rispondi in italiano») facevano rispondere in italiano anche a chi scriveva in inglese o polacco. Ora `detect_language` riconosce la lingua della domanda (11 lingue) e `same_language_rule(domanda)` la dice al modello; senza domanda scritta, la lingua di QGIS. Vale per AI Query (RAG) e Text2SQL.
+- **AI Query (RAG)**: parole chiave e ricerca nei dati guardavano il prompt con le istruzioni, non la domanda (sempre la lista compatta: «nessuna informazione»); la scheda della US nominata entra nel contesto; la chiave OpenAI si chiede solo con OpenAI (con PCSS la finestra «Apikey gpt» bloccava tutto); i modelli che ragionano e rispondono vuoto vengono richiamati senza ragionamento.
+- **Text2SQL**: lo schema dice dove stanno le unità (us_table.unita_tipo) e che le tabelle `py*` sono disegni GIS (`tipo_us_s` di pyunitastratigrafiche è ciò che è disegnato, non il tipo di US); la query si trova anche quando il modello apre con «---» (Bielik).
+- **Finestre delle immagini**: elencano i modelli che PCSS dichiara capaci di leggere immagini (`/v1/model/info` «vision»: 8 invece di 3), più OCR e gemma dal nome.
+- **Generatore di Report**: (1) leggeva le schede di tutti i siti del database, non solo quello della scheda US; (2) l'intervallo «Da/A» confrontava le US come testo (la 103 fra 1 e 12); (3) titoli delle sezioni sempre in italiano, ora nella lingua del report (e riconosciuti nel modello Word); (4) le domande d'analisi delle lingue senza traduzione erano in italiano; (5) catalano, romeno e polacco fra le lingue; (6) la chiave OpenAI si chiede solo con OpenAI.
+- **OpenAI GPT-5 e successivi (gpt-6.1-sol, gpt-5.6-luna)**: AI Query mandava `temperature=0.1` → errore 400 («only the default (1)»); Text2SQL tornava vuoto dopo 150 s perché il ragionamento consumava il limite di token. Ora niente temperatura per GPT-5+/serie o, 8000 token di margine per il ragionamento, e una risposta vuota per token finiti lo dice. Anche le vecchie chiamate dirette di Text2SQL (gpt-5.4).
+- **Claude famiglia 5 e Fable**: «`temperature` is deprecated for this model» (Text2SQL e spiegazioni con claude-sonnet-5-5, segnalato da Enzo): niente temperatura per questi modelli, e un nuovo tentativo senza se un modello la rifiuta. AI Query con Claude 5 si rompeva su «'list' object has no attribute 'lower'»: LangChain restituisce la risposta come lista di blocchi; ora `lc_text` ne prende il testo (anche nello streaming e nel report).
+- **Anteprima del report** vuota con il tema scuro (testo bianco su bianco): testo scuro sulla pagina bianca; streaming dei token anche con Qt6.
+- Tutorial 30 in 10 lingue: PCSS, lingua delle risposte, report.
+- Test: `tests/utility/test_llm_pcss.py`, nuovo `tests/utility/test_rag_query_context.py`.
+
+#### Next / Prossimo
+- **Polacco come lingua dell'interfaccia** (pl_PL: LOCALE_MAPPING, i18n, tutorial): oggi l'AI risponde in polacco ma pyArchInit non è tradotto.
+
+---
+
+## [fix] - 2026-12-14 — PCSS provato con la chiave vera — 5.23.2-alpha
+
+#### Verified / Verificato
+- Chiave del servizio «LLM as a service» di PCSS arrivata (Marcin Krystek, 14 dic): `/v1/models` risponde, Bielik-11B-v3.0-Instruct, Mistral-Small-3.2:24b e gpt-oss_120b rispondono in 1–3 s; gli embedding per la ricerca nei documenti usano Qwen3-Embedding-0.6B (1024 dimensioni). Text2SQL sul database di esempio con gpt-oss_120b: SQL giusto ed eseguibile, domande in 10 lingue.
+
+#### Fixed / Corretto
+- **Elenco dei modelli**: PCSS dice in `/v1/model/info` a cosa serve ogni modello; ora contano solo i modelli da chat serviti per la chiave. Fuori OCR (Nanonets-OCR-s), generazione di immagini (Z-Image-Turbo), «decisions», trascrizione, reranker e i nomi elencati ma non serviti (pl1131-02). Senza `/model/info` resta il filtro sui nomi, con «ocr» e «image» in più.
+- **Nomi di ripiego**: `bielik:11b` e `llama3:70b` non esistono sul servizio; il ripiego senza rete o chiave è ora Bielik-11B-v3.0-Instruct e Mistral-Small-3.2:24b, e con l'elenco vero non viene più aggiunto.
+- **Reranker**: bge-reranker-v2-m3 non è più contato fra i modelli di embedding.
+- **Modelli che «ragionano»** (Qwen3.8-27B): spendevano tutti i token nel ragionamento e la risposta arrivava vuota, senza errore. Ora pyArchInit riprova una volta con il ragionamento spento (`chat_template_kwargs.enable_thinking=false`, non mandato sempre perché il tokenizer di Mistral lo rifiuta); se resta vuota, lo dice.
+- Test in `tests/utility/test_llm_pcss.py` (+3).
+
+#### Nota
+- Nelle pubblicazioni e nei deliverable che usano il servizio va scritto: «This work was created using the infrastructure / services provided by Poznańskie Centrum Superkomputerowo-Sieciowe in Poznań, Poland» (Marcin, 14 dic). PCSS registra solo servizio, modello e token per la fatturazione, non i dati.
+
+---
+
+## [fix] - 2026-12-14 — «Applica ora» rispetta l'EXIF — 5.23.1-alpha
+
+#### Fixed / Corretto
+- `media_provenance.apply_site_defaults` («Applica ora ai media senza valori» nella finestra della provenienza del sito) scriveva il fotografo del sito anche nei media che avevano l'autore nell'EXIF: poi, all'invio, il valore proprio vinceva e l'autore della fotocamera andava perso. Ora autore e data dell'EXIF (`Artist`, `DateTimeOriginal`) vengono prima; il fotografo del sito solo dove la fotocamera non ha scritto niente. Come dice il tutorial 32.
+- Trovato registrando il video dimostrativo (QGIS vero, nodo locale): la foto con EXIF «Anna Rossi» arrivava sull'altro computer con il fotografo del sito. Dopo la correzione arriva Anna Rossi con la sua data. Test `test_applying_the_site_keeps_what_the_camera_wrote`.
+
+---
+
+## [feat] - 2026-12-14 — Provenienza dei media nel deposito StratiGraph — 5.23.0-alpha
+
+#### Added / Aggiunto
+- **Ogni file arriva nella stanza con la sua scheda di provenienza** (`POST /v1/rooms/{room}/objects`, profilo `em-bucket-dtc/1`, decisione E.D. 27 nov; esempio di E.D. del 14 dic): autore, licenza, data di acquisizione, tipo (`photo` per le immagini, `field_drawing` per le piante di scavo, `download` con URL/DOI, `local_import` per il resto). Il deposito avviene PRIMA dell'import della stanza di s3dgraphy, che poi trova i byte già lì e non usa più la vecchia `PUT …/asset` (deprecata, tolta in 1.8). Vale per «Invia il sito» e «Invia le modifiche». Nuovo `modules/stratigraph/media_provenance.py`.
+- **Valori predefiniti per sito, non media per media**: fotografo (con ORCID) e licenza del sito; l'EXIF (`Artist`, `DateTimeOriginal`) ha la precedenza; una foto senza data prende quella della scheda US, dichiarandolo nella nota. L'autore NON è lo schedatore (E.D.). I valori usati vengono scritti nel media vuoto, così una licenza cambiata dopo non cambia quella dei file già depositati.
+- **Lotti per tipo, giorno e autore**: il nodo fa UNA acquisizione di un lotto (misurato: 193 file sotto un nome = un atto, una data, una nota).
+- **Scaricamento**: per i media nuovi pyArchInit rilegge dal nodo (`GET …/objects/{sha}/dtc`) licenza, autore e data — solo i nodi di quel file, non del suo lotto — e li scrive nelle colonne vuote.
+- **Interfaccia**: pulsante «Provenienza dei media…» nella scheda Sito e nella finestra della stanza (fotografo, ORCID, licenza, «Applica ora ai media senza valori»); nel Media Manager tasto destro sulle miniature per correggere più media insieme (si scrivono solo i campi compilati; avviso se un nome corrisponde a più file). La finestra della stanza avvisa prima dell'invio se il sito non ha licenza e riporta quanti file sono partiti con la scheda. Testi in 10 lingue.
+
+#### Database
+- `media_table`: `autore`, `autore_orcid`, `licenza`, `data_acquisizione`, `fonte_url` (TEXT); `site_table`: `fotografo`, `fotografo_orcid`, `licenza` (TEXT). Aggiunte su: database SQLite esistenti (`sqlite_db_updater`, rilevate da `needs_update`), PostgreSQL esistenti (`postgres_db_updater.run_essential_migrations`), template vuoti `pyarchinit.sqlite` / `pyarchinit_db.sqlite` / `pyarchinit_db_test.sqlite`, SQL di creazione PostgreSQL (`pyarchinit_schema_updated.sql`, `pyarchinit_schema_clean.sql`), entità e strutture (`MEDIA`, `SITE`, `structures`, `structures_metadata`). Colonne vuote: i database esistenti funzionano senza toccare niente.
+
+#### Verified / Verificato
+- Nodo locale stratigraph-server dev148: due foto nuove (una con EXIF autore/data, una senza) → depositate con la scheda; B da database vuoto riceve autore, licenza e data; secondo invio = tutto «già noto». Andata e ritorno completa a due PC con la provenienza invariata nei risultati. `tests/sync/test_media_provenance.py` (25 test).
+
+#### Note per il nodo
+- Un autore senza ORCID viene scartato dal nodo (l'enunciato d'autore ha come valore l'ORCID): pyArchInit lo conserva come nome nella nota del lotto. Da segnalare a E.D.
+
+---
+
+## [chore] - 2026-12-14 — s3dgraphy dev194, nomi dei colleghi dal nodo — 5.22.0-alpha
+
+#### Changed / Cambiato
+- **s3dgraphy 1.6.0.dev149 → 1.6.0.dev194**, la versione di stratigraph-server dev148 (pin in `requirements.txt`, `ext_libs` reinstallata; dev149 conservata in `~/pyarchinit_dev/ext_libs_backup/`). Fra le novità a monte: pattern e unità funzionali (MICRO-PT2…PT55), catena HDT-O (valutazione, dichiarazione, comunità), nomi delle unità ripuliti come nomi di file (PX10/PX11), indirizzi solo sulle risorse e non più sugli RM (RS1, em.json schema 3), colore letto umido o asciutto. Il wheel porta anche il pacchetto `em`, sostituito insieme.
+- `graph_ingestor._NON_STRAT_TYPES`: aggiunti `HeritageValuationNode`, `HeritageDeclarationEventNode`, `CommunityNode` (nuovi in libreria: atti sul valore e attori, non unità). Senza, sarebbero finiti in `us_table`: l'ha visto `tests/sync/test_library_drift.py`.
+
+#### Added / Aggiunto
+- **«Cosa è cambiato nella stanza» dice il nome dei colleghi** quando il nodo lo conosce: `node_client.people_names` legge `GET /v1/rooms/{id}/changes?since=…&detail=1` (stratigraph-server dev148+, campo `people` {orcid: nome}); un nodo più vecchio o che non risponde lascia l'ORCID come prima. Tutorial 32 in 10 lingue.
+
+#### Verifica
+- Suite 2686 passati. Andata e ritorno a due PC sul nodo locale **stratigraph-server dev148 / s3dgraphy dev194** (stanza `scavo-dev194-1214-0810`): A manda, B vuoto scarica 50 US, 150 foto, 56 piante; B modifica e manda 5 operazioni; A le vede nella finestra e le scarica; alla fine niente da mandare. Identico alla prova del 30 nov su dev102/dev149. `people_names` provato dal vero sullo stesso nodo.
+- EMStudio desktop aggiornato a v1.6.0-dev.194 per le prove.
+
 ## [feat] - 2026-12-05 — PCSS «LLM as a service» fra i fornitori AI — 5.21.0-alpha
 
 #### Added / Aggiunto

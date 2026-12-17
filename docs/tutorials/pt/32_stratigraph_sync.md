@@ -230,7 +230,7 @@ A partir da versao **5.14.0-alpha** o botao **Enviar o sítio para uma sala...**
 ### Procedimento passo a passo
 
 1. No painel **StratiGraph Sync**, carregar em **Enviar o sítio para uma sala...**
-2. **Nó**: o endereco do no, por exemplo `https://no.example.org/em`. Fica memorizado entre sessoes.
+2. **Nó**: o endereco do no, por exemplo `https://no.example.org/em`. Fica memorizado entre sessoes. **Testar o nó** verifica o endereço antes de iniciar sessão: indica a versão e o tipo do nó (de campo ou institucional), se fala a mesma língua que este pyArchInit (formato em.json e modelo de dados; se não, é preciso atualizar quem está atrasado), se é possível iniciar sessão e que serviços oferece (Catálogo, imagens…).
 3. **Sítio**: escolher o sitio. **Id da sala** e **Título da sala** sao preenchidos com o nome do sitio e podem ser alterados; o id da sala e uma so palavra, sem espacos.
 4. Carregar em **Iniciar sessão...**: a pagina de acesso do no abre-se no navegador. Entrar com a sua conta e voltar ao QGIS: a linha **Identidade** mostra o nome e se pode criar salas. Se o nó tiver um cliente Keycloak dedicado ao pyArchInit, o seu nome vai na definição do QGIS `pyArchInit/stratigraph/client_id`; caso contrário usa-se o cliente que o nó indica.
 5. Opcional: **Apenas plano** mostra o que seria enviado sem escrever nada no no.
@@ -286,6 +286,19 @@ As fotografias, os videos, os modelos 3D e os documentos ligados as fichas UE vi
 
 > **Fig. 10**: Uma fotografia acrescentada a UE 3 depois do envio do sitio: a comparacao encontra-a e Enviar as alterações carrega o ficheiro e a sua ligacao
 
+### Proveniência dos media: autor, licença, data
+
+Cada ficheiro chega à sala com a sua ficha de proveniência (perfil `em-bucket-dtc/1`): quem o fez, com que licença, quando. Nada se preenche media a media: define-se uma vez por sítio, e o arrastar e largar continua como sempre.
+
+1. Na **ficha Sítio** (ou na janela da sala) carrega em **Proveniência dos media…** e indica o **fotógrafo predefinido** (com o ORCID, se existir) e a **licença** do sítio, por exemplo `CC-BY-4.0`. **Aplicar agora aos media sem valores** escreve-os logo nos media que não os têm.
+2. No envio, cada media sem valores próprios recebe os do sítio. O **autor** e a **data** escritos pela câmara (EXIF) têm prioridade; uma fotografia sem data recebe a da ficha UE, e a ficha declara-o. Os valores usados são escritos no media, para que uma licença alterada depois não mude a dos ficheiros já depositados.
+3. As exceções (fotografias de um colega, imagens de arquivo) corrigem-se no **Media Manager**: seleciona as miniaturas, botão direito, **Proveniência dos media…**. Só os campos preenchidos são escritos. Para uma imagem descarregada indica o URL ou o DOI: é declarada como «descarga».
+4. As plantas de escavação seguem como desenhos de campo, com a licença do sítio e a data da planta (ou da ficha UE).
+
+Se o sítio não tiver licença, **Enviar o sítio** avisa antes de começar: sem licença o nó recusa a ficha, e esses ficheiros chegam sem proveniência. **Trazer da sala** relê do nó o autor, a licença e a data dos media novos e escreve-os na base de dados. Num nó com s3dgraphy 1.6.0.dev195 ou posterior, o autor sem ORCID é registado pelo nome; num nó mais antigo fica como nome na nota do lote.
+
+**Corrigir a proveniência no nó** (janela da sala, depois de entrar): o que o nó já recebeu não muda se voltares a enviar o mesmo ficheiro. Se mudares na base de dados a licença ou o autor de um media já depositado, ou acrescentares um ORCID, este botão compara a base de dados com o nó, mostra media a media o que mudaria e, se confirmares, envia um ato de atribuição assinado por ti com a data de hoje. Só se corrigem os campos preenchidos: um campo vazio não retira nada no nó. Num nó anterior a dev195 um autor sem ORCID não pode ser corrigido, e a janela di-lo.
+
 ### Sincronização com memória
 
 Depois do primeiro **Trazer da sala** (ou do primeiro **Enviar o sítio**) o pyArchInit lembra-se da sala tal como era nesse momento: a *base* comum, guardada na pasta `stratigraph_rooms` da home do pyArchInit, uma por base de dados, sítio e sala. A partir daí:
@@ -308,7 +321,7 @@ As unidades que o trazer deixa de fora de propósito (as continuidades CON gerad
 
 O botão **O que mudou na sala** (janela da sala, depois de entrar) mostra as alterações que chegaram à sala **depois do teu último «Enviar o sítio» ou «Trazer da sala»**, escritas como se lê uma ficha:
 
-- em cima, quantas **alterações**, em quantas **unidades**, de quantas **pessoas**, e quem escreveu (tu, ou o ORCID de um colega) com a hora da última alteração;
+- em cima, quantas **alterações**, em quantas **unidades**, de quantas **pessoas**, e quem escreveu (tu, ou o nome de um colega se o nó o conhecer, caso contrário o seu ORCID) com a hora da última alteração;
 - **um cartão por unidade** (US 2 · área 1): para cada campo o nome da ficha UE, o **valor anterior riscado → o valor novo a negrito**, quem e quando; as relações como vozes da ficha («＋ US 6 cobre US 8»); as fotos acrescentadas; as unidades novas;
 - para cada alteração um estado colorido: **Por descarregar** (aqui ainda está o valor anterior), **Já na tua base de dados**, **Alterado também por ti** (aqui há um terceiro valor, mostrado por baixo: «na tua agora: …»).
 
@@ -317,6 +330,30 @@ A janela só lê: não escreve nada, nem aqui nem no nó. Para trazer as altera�
 ![O que mudou na sala](images/32_stratigraph_sync/11_room_changes.png)
 
 > **Fig. 12**: A janela «O que mudou na sala»: três unidades, um conflito na cor, uma relação acrescentada
+
+### Resultado do envio, ficha a ficha
+
+Depois de **Enviar o sítio** ou **Enviar as alterações**, o registo diz quantas operações a sala aceitou. Se algo não correu como esperado, abre-se à parte a tabela **Resultado do envio, ficha a ficha**: cada linha dá a ficha (US 12), o quê (um campo, uma relação, uma ficha nova), o resultado e porquê. Por exemplo: *a sala tem um valor mais recente*, *a ficha já não está na sala*, *língua não válida*, *o teu perfil não pode escrever isto na sala*. Também aparecem os campos em que **o teu valor substituiu o de um colega**, com quem, quando e o valor que já não está. As operações que a sala já tinha são apenas contadas. **Copiar a tabela** põe-na na área de transferência, para colar numa folha de cálculo ou numa mensagem.
+
+O que a sala não aceitou continua a ser uma alteração local: volta a aparecer no próximo **Comparar com a sala**.
+
+### Sem rede ou com o acesso expirado
+
+O trabalho está sempre na base de dados; a sala é apenas o seu destino. Se o nó não responde (sem rede, nó desligado), a janela di-lo, mantém o acesso e marca a sala **em espera**: continua-se a registar. Se o nó já não aceita o acesso, a janela termina a sessão e pede para iniciar sessão de novo. Em ambos os casos não se perde nada e não há nada a refazer: quando a rede volta, **Comparar com a sala** encontra as alterações por enviar.
+
+O painel StratiGraph lista sob o seu botão as salas em espera e, quando a ligação volta, escreve-o no registo de atividade. A marca desaparece na primeira troca bem-sucedida com a sala.
+
+### Pesquisar no Catálogo do nó
+
+O **Catálogo** é a lista dos estudos publicados num nó StratiGraph. Na janela da sala, **Pesquisar no Catálogo…** abre uma janela que já procura o nome do sítio; podem mudar-se o texto (títulos, autores e lugares), a licença, o tipo (sítio ou paisagem) e a vista (lista ou **por gémeo digital**: uma campanha ao lado da outra sobre o mesmo monumento). Para cada estudo a tabela mostra código, título, lugar, datas, autores com ORCID, licença e **quem o vê**.
+
+- **Ler no navegador** abre o estudo como narrativa, na página do Catálogo.
+- **Descarregar em.json…** guarda o estudo, o ficheiro que o EMStudio, o EM Tools e o pyArchInit abrem.
+- **Importar para o pyArchInit…** descarrega-o e abre a importação em.json do pyArchInit com esse ficheiro e o nome do sítio já proposto: **Anteprima** (pré-visualização) e depois **Applica** (aplicar). Fotos e modelos 3D ficam no nó.
+
+**Gémeos digitais** consulta o registo do Catálogo: já existe um gémeo digital do que estás a escavar? O registo sugere, nunca obriga, e diz que registos consultou. Depois de iniciar sessão, a janela da sala pergunta sozinha e, se o Catálogo conhece um gémeo parecido com o sítio, escreve-o no registo.
+
+Quem vê o quê é o Catálogo que decide. Sem sessão só se veem os estudos públicos; depois de **Iniciar sessão** na janela da sala veem-se também as fichas dos estudos restritos, mas o conteúdo de um estudo não público só abre a quem tem um papel na sua sala. A janela diz em qual dos dois casos estás.
 
 ### Geometrias: sítio, sondagens, áreas e cortes
 

@@ -101,7 +101,7 @@ from ..modules.utility.media_kinds import (ACCEPTED_EXTENSIONS, DOCUMENT_EXTENSI
 from ..modules.utility.media_preview import (add_model, make_previews, open_with_system,
                                              read_mesh, render_model_png)
 from ..modules.utility.report_generator import ReportGenerator
-from ..modules.utility.llm_providers import LLMConfig, LLMProvider, LLMProviderManager
+from ..modules.utility.llm_providers import LLMConfig, LLMProvider, LLMProviderManager, same_language_rule, openai_reasoning_model, OPENAI_REASONING_HEADROOM
 from ..modules.utility.llm_selector_widget import LLMSelectorWidget
 from ..modules.utility.VideoPlayer import VideoPlayerWindow
 from ..modules.utility.pyarchinit_home import pyarchinit_home, pyarchinit_home_bin
@@ -115,6 +115,7 @@ from ..modules.gis.pyarchinit_pyqgis import Pyarchinit_pyqgis, Order_layer_v2, O
 from ..modules.utility.delegateComboBox import ComboBoxDelegate
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_exp_USsheet_pdf import generate_US_pdf
+from ..modules.utility.pdf_blank_sheet import add_blank_sheet_button
 from ..modules.db.concurrency_manager import ConcurrencyManager, RecordLockIndicator
 from ..modules.db.permission_handler import PermissionHandler
 from ..modules.utility.pyarchinit_print_utility import Print_utility
@@ -196,6 +197,83 @@ def _save_other_locations_logic(widget, current_attivita):
     return json.dumps(selected, ensure_ascii=False)
 
 
+# ---------------------------------------------------------------------------
+# SU PDF export: an honest message per part (15 Dec 2026). Before, a sheet
+# that raised part-way left the records after it out of the PDF and the form
+# still said «export finished». Self-contained (no imports) so the tests can
+# source-extract it like the yE-F helpers above.
+# ---------------------------------------------------------------------------
+#: per language: names of the 4 parts (sheets, list, photo list, photo list
+#: without thumbnails), message when a part failed, when records were left out.
+_PDF_EXPORT_PROBLEMS = {
+    'it': (("Schede US", "Elenco US", "Elenco foto", "Elenco foto senza thumbnail"),
+           "Esportazione NON riuscita: {part}.\n{error}",
+           "Esportazione incompleta: {part}. {n} record su {total} non esportati:\n{records}"),
+    'en': (("SU forms", "SU list", "Photo list", "Photo list without thumbnails"),
+           "Export FAILED: {part}.\n{error}",
+           "Export incomplete: {part}. {n} of {total} records were not exported:\n{records}"),
+    'de': (("SE-Formulare", "SE-Liste", "Fotoliste", "Fotoliste ohne Miniaturansichten"),
+           "Export FEHLGESCHLAGEN: {part}.\n{error}",
+           "Export unvollständig: {part}. {n} von {total} Datensätzen wurden nicht exportiert:\n{records}"),
+    'fr': (("Fiches US", "Liste US", "Liste des photos", "Liste des photos sans vignettes"),
+           "ÉCHEC de l'exportation : {part}.\n{error}",
+           "Exportation incomplète : {part}. {n} enregistrement(s) sur {total} non exporté(s) :\n{records}"),
+    'es': (("Fichas UE", "Lista UE", "Lista de fotos", "Lista de fotos sin miniaturas"),
+           "La exportación ha FALLADO: {part}.\n{error}",
+           "Exportación incompleta: {part}. {n} de {total} registros no se han exportado:\n{records}"),
+    'ca': (("Fitxes UE", "Llista UE", "Llista de fotos", "Llista de fotos sense miniatures"),
+           "L'exportació ha FALLAT: {part}.\n{error}",
+           "Exportació incompleta: {part}. {n} de {total} registres no s'han exportat:\n{records}"),
+    'ro': (("Fișe US", "Listă US", "Listă fotografii", "Listă fotografii fără miniaturi"),
+           "Exportul a EȘUAT: {part}.\n{error}",
+           "Export incomplet: {part}. {n} din {total} înregistrări nu au fost exportate:\n{records}"),
+    'pt': (("Fichas UE", "Lista UE", "Lista de fotografias", "Lista de fotografias sem miniaturas"),
+           "A exportação FALHOU: {part}.\n{error}",
+           "Exportação incompleta: {part}. {n} de {total} registos não foram exportados:\n{records}"),
+    'el': (("Δελτία ΣΜ", "Κατάλογος ΣΜ", "Κατάλογος φωτογραφιών", "Κατάλογος φωτογραφιών χωρίς μικρογραφίες"),
+           "Η εξαγωγή ΑΠΕΤΥΧΕ: {part}.\n{error}",
+           "Η εξαγωγή δεν ολοκληρώθηκε πλήρως: {part}. {n} από {total} εγγραφές δεν εξήχθησαν:\n{records}"),
+    'ar': (("بطاقات الوحدات الطبقية", "قائمة الوحدات الطبقية", "قائمة الصور", "قائمة الصور بدون صور مصغرة"),
+           "فشل التصدير: {part}.\n{error}",
+           "التصدير غير مكتمل: {part}. لم يتم تصدير {n} من أصل {total} سجلات:\n{records}"),
+    'pl': (("Karty JS", "Wykaz JS", "Wykaz zdjęć", "Wykaz zdjęć bez miniatur"),
+           "Eksport NIE powiódł się: {part}.\n{error}",
+           "Eksport niekompletny: {part}. Nie wyeksportowano {n} z {total} rekordów:\n{records}"),
+}
+
+
+def _pdf_export_report(lang, part, done, error=None, skipped=(), total=0, shown=10):
+    """``(ok, text)`` for one part (0-3) of the SU PDF export.
+
+    *done* (the existing «export finished» text) only when nothing went
+    wrong; the failure text when *error* was raised or every record was
+    left out; the «incomplete» text, with the records left out (dicts
+    unit/us/area/error from ``generate_US_pdf.skipped_records``), when some were.
+    """
+    names, failed, partial = _PDF_EXPORT_PROBLEMS.get(str(lang or 'en')[:2].lower(),
+                                                      _PDF_EXPORT_PROBLEMS['en'])
+    name = names[part]
+    skipped = list(skipped or ())
+
+    def line(rec):
+        unit = ' '.join(str(rec.get(k) or '') for k in ('unit', 'us')).strip()
+        if rec.get('area'):
+            unit += ' (%s)' % rec['area']
+        return ('%s: %s' % (unit, rec.get('error', '')) if unit else str(rec.get('error', ''))).strip()
+
+    if error is not None:
+        return False, failed.format(part=name, error='%s: %s' % (type(error).__name__, error))
+    if skipped:
+        lines = [line(r) for r in skipped[:shown]]
+        if len(skipped) > shown:
+            lines.append('… (+%d)' % (len(skipped) - shown))
+        if total and len(skipped) >= total:
+            return False, failed.format(part=name, error='\n'.join(lines))
+        return False, partial.format(part=name, n=len(skipped), total=total or len(skipped),
+                                     records='\n'.join(lines))
+    return True, done
+
+
 MAIN_DIALOG_CLASS, _ = loadUiType(
     os.path.join(os.path.dirname(__file__), os.pardir, 'gui', 'ui', 'US_USM.ui'))
 
@@ -252,6 +330,158 @@ class CollapsibleSection(QWidget):
         self.content_layout.addLayout(layout)
 
 
+def lc_text(content):
+    """The text of a LangChain message content. Claude 5 models answer with a
+    list of blocks ({"type": "text", "text": …}, thinking, …), not a string:
+    AI Query broke on «'list' object has no attribute 'lower'» (14 Dec 2026)."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        out = []
+        for b in content:
+            if isinstance(b, str):
+                out.append(b)
+            elif isinstance(b, dict) and b.get("type", "text") == "text":
+                out.append(str(b.get("text", "")))
+        return "".join(out)
+    return str(content)
+
+
+#: Report languages offered by the report generator → language name for the model.
+REPORT_LANGUAGE_NAMES = {
+    'Italiano': 'Italian', 'English (UK)': 'British English', 'English (US)': 'American English',
+    'Español': 'Spanish', 'Français': 'French', 'Deutsch': 'German', 'العربية': 'Arabic',
+    'Ελληνικά': 'Greek', 'Русский': 'Russian', 'Português': 'Portuguese', 'Català': 'Catalan',
+    'Română': 'Romanian', 'Polski': 'Polish',
+}
+
+
+def report_language_name(label):
+    return REPORT_LANGUAGE_NAMES.get(str(label or ''), 'Italian')
+
+
+#: Section titles of the AI report, by language (14 Dec 2026: they stayed
+#: Italian in every report). The Italian title is the key pyArchInit uses.
+REPORT_SECTION_TITLES = {
+    'English': {
+        'INTRODUZIONE': 'INTRODUCTION',
+        'METODOLOGIA DI SCAVO': 'EXCAVATION METHODOLOGY',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'STRATIGRAPHIC ANALYSIS AND INTERPRETATION',
+        'CATALOGO DEI MATERIALI': 'CATALOGUE OF FINDS',
+        'DESCRIZIONE DEI MATERIALI': 'DESCRIPTION OF THE FINDS',
+        'CONCLUSIONI': 'CONCLUSIONS',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'METHODOLOGY AND RESULTS OF THE INVESTIGATION',
+    },
+    'Spanish': {
+        'INTRODUZIONE': 'INTRODUCCIÓN',
+        'METODOLOGIA DI SCAVO': 'METODOLOGÍA DE EXCAVACIÓN',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'ANÁLISIS ESTRATIGRÁFICO E INTERPRETACIÓN',
+        'CATALOGO DEI MATERIALI': 'CATÁLOGO DE MATERIALES',
+        'DESCRIZIONE DEI MATERIALI': 'DESCRIPCIÓN DE LOS MATERIALES',
+        'CONCLUSIONI': 'CONCLUSIONES',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'METODOLOGÍA Y RESULTADOS DE LA INVESTIGACIÓN',
+    },
+    'French': {
+        'INTRODUZIONE': 'INTRODUCTION',
+        'METODOLOGIA DI SCAVO': 'MÉTHODOLOGIE DE FOUILLE',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'ANALYSE STRATIGRAPHIQUE ET INTERPRÉTATION',
+        'CATALOGO DEI MATERIALI': 'CATALOGUE DU MOBILIER',
+        'DESCRIZIONE DEI MATERIALI': 'DESCRIPTION DU MOBILIER',
+        'CONCLUSIONI': 'CONCLUSIONS',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": "MÉTHODOLOGIE ET RÉSULTATS DE L'OPÉRATION",
+    },
+    'German': {
+        'INTRODUZIONE': 'EINLEITUNG',
+        'METODOLOGIA DI SCAVO': 'GRABUNGSMETHODIK',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'STRATIGRAPHISCHE ANALYSE UND INTERPRETATION',
+        'CATALOGO DEI MATERIALI': 'FUNDKATALOG',
+        'DESCRIZIONE DEI MATERIALI': 'BESCHREIBUNG DER FUNDE',
+        'CONCLUSIONI': 'SCHLUSSFOLGERUNGEN',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'METHODIK UND ERGEBNISSE DER UNTERSUCHUNG',
+    },
+    'Arabic': {
+        'INTRODUZIONE': 'مقدمة',
+        'METODOLOGIA DI SCAVO': 'منهجية التنقيب',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'التحليل الطبقي والتفسير',
+        'CATALOGO DEI MATERIALI': 'فهرس اللقى الأثرية',
+        'DESCRIZIONE DEI MATERIALI': 'وصف اللقى الأثرية',
+        'CONCLUSIONI': 'الاستنتاجات',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'المنهجية ونتائج التنقيب',
+    },
+    'Greek': {
+        'INTRODUZIONE': 'ΕΙΣΑΓΩΓΗ',
+        'METODOLOGIA DI SCAVO': 'ΜΕΘΟΔΟΛΟΓΙΑ ΑΝΑΣΚΑΦΗΣ',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'ΣΤΡΩΜΑΤΟΓΡΑΦΙΚΗ ΑΝΑΛΥΣΗ ΚΑΙ ΕΡΜΗΝΕΙΑ',
+        'CATALOGO DEI MATERIALI': 'ΚΑΤΑΛΟΓΟΣ ΕΥΡΗΜΑΤΩΝ',
+        'DESCRIZIONE DEI MATERIALI': 'ΠΕΡΙΓΡΑΦΗ ΕΥΡΗΜΑΤΩΝ',
+        'CONCLUSIONI': 'ΣΥΜΠΕΡΑΣΜΑΤΑ',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'ΜΕΘΟΔΟΛΟΓΙΑ ΚΑΙ ΑΠΟΤΕΛΕΣΜΑΤΑ ΤΗΣ ΕΡΕΥΝΑΣ',
+    },
+    'Russian': {
+        'INTRODUZIONE': 'ВВЕДЕНИЕ',
+        'METODOLOGIA DI SCAVO': 'МЕТОДИКА РАСКОПОК',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'СТРАТИГРАФИЧЕСКИЙ АНАЛИЗ И ИНТЕРПРЕТАЦИЯ',
+        'CATALOGO DEI MATERIALI': 'КАТАЛОГ НАХОДОК',
+        'DESCRIZIONE DEI MATERIALI': 'ОПИСАНИЕ НАХОДОК',
+        'CONCLUSIONI': 'ВЫВОДЫ',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'МЕТОДИКА И РЕЗУЛЬТАТЫ ИССЛЕДОВАНИЯ',
+    },
+    'Portuguese': {
+        'INTRODUZIONE': 'INTRODUÇÃO',
+        'METODOLOGIA DI SCAVO': 'METODOLOGIA DE ESCAVAÇÃO',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'ANÁLISE ESTRATIGRÁFICA E INTERPRETAÇÃO',
+        'CATALOGO DEI MATERIALI': 'CATÁLOGO DOS MATERIAIS',
+        'DESCRIZIONE DEI MATERIALI': 'DESCRIÇÃO DOS MATERIAIS',
+        'CONCLUSIONI': 'CONCLUSÕES',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'METODOLOGIA E RESULTADOS DA INVESTIGAÇÃO',
+    },
+    'Catalan': {
+        'INTRODUZIONE': 'INTRODUCCIÓ',
+        'METODOLOGIA DI SCAVO': "METODOLOGIA D'EXCAVACIÓ",
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'ANÀLISI ESTRATIGRÀFICA I INTERPRETACIÓ',
+        'CATALOGO DEI MATERIALI': 'CATÀLEG DELS MATERIALS',
+        'DESCRIZIONE DEI MATERIALI': 'DESCRIPCIÓ DELS MATERIALS',
+        'CONCLUSIONI': 'CONCLUSIONS',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'METODOLOGIA I RESULTATS DE LA INTERVENCIÓ',
+    },
+    'Romanian': {
+        'INTRODUZIONE': 'INTRODUCERE',
+        'METODOLOGIA DI SCAVO': 'METODOLOGIA SĂPĂTURII',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'ANALIZA STRATIGRAFICĂ ȘI INTERPRETARE',
+        'CATALOGO DEI MATERIALI': 'CATALOGUL MATERIALELOR',
+        'DESCRIZIONE DEI MATERIALI': 'DESCRIEREA MATERIALELOR',
+        'CONCLUSIONI': 'CONCLUZII',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'METODOLOGIA ȘI REZULTATELE CERCETĂRII',
+    },
+    'Polish': {
+        'INTRODUZIONE': 'WSTĘP',
+        'METODOLOGIA DI SCAVO': 'METODYKA WYKOPALISK',
+        'ANALISI STRATIGRAFICA E INTERPRETAZIONE': 'ANALIZA STRATYGRAFICZNA I INTERPRETACJA',
+        'CATALOGO DEI MATERIALI': 'KATALOG ZABYTKÓW',
+        'DESCRIZIONE DEI MATERIALI': 'OPIS ZABYTKÓW',
+        'CONCLUSIONI': 'WNIOSKI',
+        "DESCRIZIONE METODOLOGICA ED ESITO DELL'INDAGINE": 'METODYKA I WYNIKI BADAŃ',
+    },
+}
+
+
+def report_section_title(it_title, label):
+    """The heading of a report section in the report's language."""
+    name = report_language_name(label).split()[-1]  # "British English" -> "English"
+    return REPORT_SECTION_TITLES.get(name, {}).get(it_title, it_title)
+
+
+def report_section_aliases():
+    """Every translated heading -> its Italian key."""
+    out = {}
+    for titles in REPORT_SECTION_TITLES.values():
+        for it, tr in titles.items():
+            out.setdefault(tr, it)
+    return out
+
+
 class ReportGeneratorDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -278,7 +508,10 @@ class ReportGeneratorDialog(QDialog):
             'العربية',
             'Ελληνικά',  # Greek
             'Русский',  # Russian
-            'Português'  # Portuguese
+            'Português',  # Portuguese
+            'Català',  # Catalan
+            'Română',  # Romanian
+            'Polski',  # Polish
         ])
         language_layout.addWidget(language_label)
         language_layout.addWidget(self.language_combo)
@@ -636,9 +869,12 @@ class ReportDialog(QDialog):
         self.text_edit = QTextEdit()
         self.text_edit.setReadOnly(True)
         self.text_edit.setFont(QFont("Arial", 15))
+        # dark text on the white page: with a dark QGIS theme the text was
+        # white on white and the preview looked empty (14 Dec 2026)
         self.text_edit.setStyleSheet("""
             QTextEdit {
                 background-color: white;
+                color: #222222;
                 border: 1px solid #ccc;
                 border-radius: 4px;
             }
@@ -756,7 +992,8 @@ class ReportDialog(QDialog):
         try:
             # Get current cursor position at the end
             cursor = self.text_edit.textCursor()
-            cursor.movePosition(cursor.End)
+            _ops = getattr(type(cursor), "MoveOperation", None)  # Qt6 enums are scoped
+            cursor.movePosition(_ops.End if _ops is not None else cursor.End)
 
             # Insert the token
             cursor.insertText(token)
@@ -2258,7 +2495,7 @@ class GenerateReportThread(QThread):
                 section_titles = ["INTRODUZIONE", "METODOLOGIA DI SCAVO",
                                  "ANALISI STRATIGRAFICA E INTERPRETAZIONE",
                                  "CATALOGO DEI MATERIALI", "DESCRIZIONE DEI MATERIALI", "CONCLUSIONI"]
-                return line in section_titles
+                return line in section_titles or line in report_section_aliases()
 
             # Check if a line is a standalone section title (not part of a paragraph)
             def is_standalone_section_title(line, next_line):
@@ -3026,13 +3263,27 @@ class GenerateReportThread(QThread):
                                     f"Quelles informations chronologiques peuvent être dérivées des données {table_name}?",
                                     f"Quels modèles de distribution spatiale sont évidents dans les données {table_name}?"
                                 ]
-                            else:  # Default to Italian
+                            elif not self.output_language or self.output_language == 'Italiano':
                                 analysis_questions = [
                                     f"Quali sono i principali pattern o tendenze nei dati {table_name}?",
                                     f"Quali sono i risultati più significativi nei dati {table_name}?",
                                     f"Come si relazionano i dati {table_name} con il contesto archeologico?",
                                     f"Quali informazioni cronologiche si possono derivare dai dati {table_name}?",
                                     f"Quali pattern di distribuzione spaziale sono evidenti nei dati {table_name}?"
+                                ]
+                            else:
+                                # Other languages (German, Arabic, Greek, Portuguese, Russian,
+                                # Catalan, Romanian, Polish): the questions in English, the
+                                # answer asked in the report's language — they used to be the
+                                # Italian ones, and the report came out half Italian (14 Dec 2026).
+                                _ln = report_language_name(self.output_language)
+                                analysis_questions = [
+                                    f"{q} Answer in {_ln}." for q in (
+                                        f"What are the key patterns or trends in the {table_name} data?",
+                                        f"What are the most significant findings in the {table_name} data?",
+                                        f"How does the {table_name} data relate to the archaeological context?",
+                                        f"What chronological information can be derived from the {table_name} data?",
+                                        f"What spatial distribution patterns are evident in the {table_name} data?")
                                 ]
 
                             # Add image-related questions if images are available
@@ -3178,7 +3429,9 @@ Provide detailed answers for each question, clearly numbered."""
                                     table_analysis = f"\n\n### Analyse des données {table_name}:\n\n" + "\n\n".join(table_results)
                                 elif self.output_language == 'Deutsch':
                                     table_analysis = f"\n\n### Analyse der {table_name}-Daten:\n\n" + "\n\n".join(table_results)
-                                else:  # Default to Italian
+                                elif self.output_language and self.output_language != 'Italiano':
+                                    table_analysis = f"\n\n### {table_name}\n\n" + "\n\n".join(table_results)
+                                else:  # Italian
                                     table_analysis = f"\n\n### Analisi dei dati {table_name}:\n\n" + "\n\n".join(table_results)
                                 section_results.append(table_analysis)
 
@@ -3287,12 +3540,14 @@ Provide detailed answers for each question, clearly numbered."""
 
                         # Check if result already starts with the section name to avoid duplication
                         result_lines = cleaned_result.strip().split('\n')
-                        if result_lines and result_lines[0].strip().upper() == step['section'].upper():
+                        _title = report_section_title(step['section'], self.output_language)
+                        if result_lines and result_lines[0].strip().upper() in (
+                                step['section'].upper(), _title.upper()):
                             # Result already contains the section heading, use as is
                             section_text = cleaned_result
                         else:
-                            # Add section heading
-                            section_text = f"{step['section']}\n{'=' * len(step['section'])}\n{cleaned_result}"
+                            # Add section heading, in the report's language
+                            section_text = f"{_title}\n{'=' * len(_title)}\n{cleaned_result}"
 
                         formatted_section = self.format_for_widget(section_text)
 
@@ -3657,12 +3912,16 @@ Provide detailed answers for each question, clearly numbered."""
             'Deutsch': "Antworte auf Deutsch.",
             'العربية': "أجب باللغة العربية. Reply in Arabic language.",
             'Ελληνικά': "Απαντήστε στα ελληνικά.",
+            'Polski': "Odpowiadaj wyłącznie po polsku.",
             'Русский': "Ответьте на русском языке.",
             'Português': "Responda em português."
         }
 
         # Aggiungi l'istruzione della lingua alla prompt base
-        full_prompt = f"{language_instructions[selected_language]}"
+        name = report_language_name(selected_language)
+        full_prompt = language_instructions.get(
+            selected_language,
+            f"Reply ONLY in {name}. Write the whole text in {name}, translating the data if needed.")
         return full_prompt
 
     def format_materials_table(self):
@@ -4458,7 +4717,7 @@ class RAGQueryDialog(QDialog):
             'window_title': "Ερώτημα Βάσης Δεδομένων με AI (RAG)",
             'instructions': "Ρωτήστε την αρχαιολογική βάση δεδομένων σε φυσική γλώσσα. Μπορείτε να ζητήσετε αναλύσεις, στατιστικά, γραφήματα και πίνακες.",
             'query_group': "Ερώτημα",
-            'placeholder': "Παραδείγματα:\n- Εμφάνιση πίνακα με όλες τις ΣΕ της θέσης X ταξινομημένες κατά περίοδο\n- Δημιουργία ραβδογράμματος υλικών ανά τυπολογία\n- Υπολογισμός στατιστικών για κεραμικά ευρήματα ανά ζώνη ανασκαφής\n- Ανάλυση στρωματογραφικών σχέσεων της ζώνης Α",
+            'placeholder': "Παραδείγματα:\n- Εμφάνιση πίνακα με όλες τις ΣΜ της θέσης X ταξινομημένες κατά περίοδο\n- Δημιουργία ραβδογράμματος υλικών ανά τυπολογία\n- Υπολογισμός στατιστικών για κεραμικά ευρήματα ανά ζώνη ανασκαφής\n- Ανάλυση στρωματογραφικών σχέσεων της ζώνης Α",
             'execute': "Εκτέλεση Ερωτήματος",
             'clear': "Καθαρισμός",
             'model_label': "Μοντέλο:",
@@ -4473,8 +4732,8 @@ class RAGQueryDialog(QDialog):
             'tab_chart': "Γράφημα",
             'tab_media': "Μέσα",
             'tab_map': "Χάρτης",
-            'media_label': "Μέσα σχετικά με τις ΣΕ που βρέθηκαν:",
-            'no_media': "Δεν βρέθηκαν μέσα.\n\nΤα μέσα θα εμφανιστούν όταν το ερώτημα AI\nβρει ΣΕ που έχουν συσχετισμένες εικόνες στη βάση δεδομένων\n(πίνακας MEDIATOENTITY).",
+            'media_label': "Μέσα σχετικά με τις ΣΜ που βρέθηκαν:",
+            'no_media': "Δεν βρέθηκαν μέσα.\n\nΤα μέσα θα εμφανιστούν όταν το ερώτημα AI\nβρει ΣΜ που έχουν συσχετισμένες εικόνες στη βάση δεδομένων\n(πίνακας MEDIATOENTITY).",
             'show_on_map': "Εμφάνιση στον κύριο χάρτη",
             'show_on_map_tip': "Επισήμανση αποτελεσμάτων στον χάρτη QGIS",
             'dedicated_map': "Αποκλειστικό παράθυρο χάρτη",
@@ -4482,8 +4741,8 @@ class RAGQueryDialog(QDialog):
             'zoom_results': "Εστίαση στα Αποτελέσματα",
             'highlight': "Επισήμανση",
             'clear_highlight': "Αφαίρεση Επισήμανσης",
-            'map_info': "Τα αποτελέσματα του ερωτήματος θα εμφανιστούν στον κύριο χάρτη QGIS.\nΕπιλέξτε τις παραπάνω επιλογές για να ελέγξετε την απεικόνιση.\n\nΧρησιμοποιήστε 'Εστίαση στα Αποτελέσματα' για να κεντράρετε τον χάρτη στις εγγραφές.\nΧρησιμοποιήστε 'Επισήμανση' για να επισημάνετε τις ΣΕ στον χάρτη.",
-            'us_col_us': "ΣΕ", 'us_col_area': "Ζώνη", 'us_col_type': "Τύπος", 'us_col_period': "Περίοδος",
+            'map_info': "Τα αποτελέσματα του ερωτήματος θα εμφανιστούν στον κύριο χάρτη QGIS.\nΕπιλέξτε τις παραπάνω επιλογές για να ελέγξετε την απεικόνιση.\n\nΧρησιμοποιήστε 'Εστίαση στα Αποτελέσματα' για να κεντράρετε τον χάρτη στις εγγραφές.\nΧρησιμοποιήστε 'Επισήμανση' για να επισημάνετε τις ΣΜ στον χάρτη.",
+            'us_col_us': "ΣΜ", 'us_col_area': "Ζώνη", 'us_col_type': "Τύπος", 'us_col_period': "Περίοδος",
             'export_text': "Εξαγωγή Κειμένου",
             'export_csv': "Εξαγωγή Πίνακα (CSV)",
             'export_excel': "Εξαγωγή Excel",
@@ -4495,6 +4754,48 @@ class RAGQueryDialog(QDialog):
             'close': "Κλείσιμο",
             'auto_update_disabled': "Αυτο-ενημέρωση RAG απενεργοποιημένη",
             'checking_updates': "Έλεγχος ενημερώσεων βάσης δεδομένων...",
+        },
+        'pl': {
+            'window_title': "Zapytanie AI do bazy danych (RAG)",
+            'instructions': "Zadawaj pytania archeologicznej bazie danych w języku naturalnym. Możesz prosić o analizy, statystyki, wykresy i tabele.",
+            'query_group': "Zapytanie",
+            'placeholder': "Przykłady:\n- Pokaż tabelę wszystkich JS ze stanowiska X posortowanych według okresu\n- Utwórz wykres słupkowy zabytków według typologii\n- Oblicz statystyki ceramiki według obszaru wykopu\n- Przeanalizuj relacje stratygraficzne obszaru A",
+            'execute': "Wykonaj zapytanie",
+            'clear': "Wyczyść",
+            'model_label': "Model:",
+            'streaming': "Streaming",
+            'streaming_tip': "Włącz streaming, aby otrzymywać odpowiedzi w czasie rzeczywistym",
+            'auto_update': "Autoaktualizacja",
+            'auto_update_tip': "Automatycznie aktualizuj RAG, gdy zmieniają się dane",
+            'reload_db': "Przeładuj bazę",
+            'reload_db_tip': "Wymuś ponowne wczytanie wszystkich tabel i przebudowę vectorstore",
+            'tab_text': "Wyniki tekstowe",
+            'tab_table': "Tabela",
+            'tab_chart': "Wykres",
+            'tab_media': "Media",
+            'tab_map': "Mapa",
+            'media_label': "Media powiązane ze znalezionymi JS:",
+            'no_media': "Nie znaleziono mediów.\n\nMedia pojawią się, gdy zapytanie AI\nznajdzie JS z powiązanymi obrazami w bazie danych\n(tabela MEDIATOENTITY).",
+            'show_on_map': "Pokaż na mapie głównej",
+            'show_on_map_tip': "Wyróżnij wyniki na mapie QGIS",
+            'dedicated_map': "Osobne okno mapy",
+            'dedicated_map_tip': "Pokaż wyniki w osobnym oknie mapy",
+            'zoom_results': "Przybliż do wyników",
+            'highlight': "Wyróżnij",
+            'clear_highlight': "Usuń wyróżnienie",
+            'map_info': "Wyniki zapytania zostaną pokazane na mapie głównej QGIS.\nZaznacz powyższe opcje, aby sterować wizualizacją.\n\nUżyj 'Przybliż do wyników', aby wyśrodkować mapę na rekordach.\nUżyj 'Wyróżnij', aby zaznaczyć JS na mapie.",
+            'us_col_us': "JS", 'us_col_area': "Obszar", 'us_col_type': "Typ", 'us_col_period': "Okres",
+            'export_text': "Eksportuj tekst",
+            'export_csv': "Eksportuj tabelę (CSV)",
+            'export_excel': "Eksportuj Excel",
+            'export_chart': "Eksportuj wykres",
+            'export_pdf': "Raport PDF",
+            'export_pdf_tip': "Eksportuj pełny raport z tekstem, tabelami i wykresami",
+            'export_excel_complete': "Pełny Excel",
+            'export_excel_complete_tip': "Eksportuj wieloarkuszowy plik Excel ze wszystkimi danymi",
+            'close': "Zamknij",
+            'auto_update_disabled': "Autoaktualizacja RAG wyłączona",
+            'checking_updates': "Sprawdzanie aktualizacji bazy danych...",
         },
     }
 
@@ -4829,13 +5130,14 @@ class RAGQueryDialog(QDialog):
             QMessageBox.warning(self, "Attenzione", "Inserisci una query")
             return
 
-        # Check API key - try parent first, then read from file directly
+        cfg = self.llm_selector.get_config()
+        # The OpenAI key (asked for by the US form) only when OpenAI is chosen.
         api_key = None
-        if self.parent and hasattr(self.parent, 'apikey_gpt'):
+        if cfg.provider == LLMProvider.OPENAI and self.parent and hasattr(self.parent, 'apikey_gpt'):
             api_key = self.parent.apikey_gpt()
 
         # If no parent or parent doesn't have apikey_gpt, read from file directly
-        if not api_key:
+        if not api_key and cfg.provider == LLMProvider.OPENAI:
             try:
                 path_key = os.path.join(pyarchinit_home_bin(), "gpt_api_key.txt")
                 if os.path.exists(path_key):
@@ -4844,8 +5146,11 @@ class RAGQueryDialog(QDialog):
             except Exception as e:
                 pass
 
-        if not api_key:
-            QMessageBox.warning(self, "API Key Required", f"Please set your OpenAI API key in {os.path.join(pyarchinit_home_bin(), 'gpt_api_key.txt')}")
+        # The OpenAI key is needed only when OpenAI is the chosen provider:
+        # PCSS / Anthropic carry their own key, Ollama / LM Studio none.
+        if cfg.needs_api_key and not (cfg.api_key or (api_key if cfg.provider == LLMProvider.OPENAI else "")):
+            QMessageBox.warning(self, "API Key Required",
+                                f"Manca l'API key per {cfg.provider.value}: inseriscila nel selettore «Provider AI».")
             return
 
         # Add query to conversation history
@@ -4867,7 +5172,6 @@ class RAGQueryDialog(QDialog):
         # force_reload should only be True when explicitly requested (e.g., via a Refresh button)
         force_reload = False  # Cache will be used if data hasn't changed
 
-        cfg = self.llm_selector.get_config()
         self.query_thread = RAGQueryWorker(
             query=query,
             db_manager=self.db_manager,
@@ -6436,16 +6740,20 @@ class RAGQueryWorker(QThread):
                     )
                 except ImportError:
                     llm_kwargs["api_key"] = self.api_key or "not-needed"
-                    if self.model and not self.model.startswith("gpt-5.5"):
+                    if self.model and not openai_reasoning_model(self.model):
                         llm_kwargs["temperature"] = 0.1
                     llm = ChatOpenAI(**llm_kwargs)
             else:
                 llm_kwargs["api_key"] = cfg.api_key or self.api_key or "not-needed"
                 if cfg.uses_own_endpoint:
                     llm_kwargs["base_url"] = cfg.base_url
-                # Temperature: only set for non-gpt-5.5 (which only supports default)
-                if cfg.model and not cfg.model.startswith("gpt-5.5"):
+                # Temperature: not for GPT-5+ / o-series (default only), which
+                # also need room for their reasoning
+                if cfg.model and not (cfg.provider == LLMProvider.OPENAI
+                                      and openai_reasoning_model(cfg.model)):
                     llm_kwargs["temperature"] = 0.1
+                elif cfg.provider == LLMProvider.OPENAI:
+                    llm_kwargs["max_completion_tokens"] += OPENAI_REASONING_HEADROOM
                 llm = ChatOpenAI(**llm_kwargs)
 
             # Create tools for analysis
@@ -6521,6 +6829,26 @@ class RAGQueryWorker(QThread):
                         except Exception:
                             pass
                         return ""
+
+                    def _us_record_context(self, us_num):
+                        """The record of the unit the question names (it was only its
+                        pottery, finds and media): of the current site when the US
+                        form says which one, else of every site (14 Dec 2026)."""
+                        cur = ""
+                        try:
+                            combo = getattr(getattr(self.parent_thread, "parent", None),
+                                            "comboBox_sito", None)
+                            cur = str(combo.currentText()).strip() if combo is not None else ""
+                        except Exception:
+                            cur = ""
+                        rows = [r for r in (self.raw_data.get("us") or [])
+                                if isinstance(r, dict) and str(r.get("us", "")).strip() == str(us_num)
+                                and (not cur or str(r.get("sito", "")).strip() == cur)]
+                        if not rows:
+                            return ""
+                        fmt = getattr(self.parent_thread, "_format_us_record", None)
+                        texts = [fmt(r, "US - Unità Stratigrafiche") if fmt else str(r) for r in rows[:10]]
+                        return f"\n\nSCHEDA US {us_num} (dal database):\n" + "\n".join(texts)
 
                     def _materials_summary(self, query):
                         """Real inventory/pottery counts from raw_data for the current
@@ -6606,12 +6934,17 @@ class RAGQueryWorker(QThread):
 
                     def invoke(self, input_dict):
                         query = input_dict.get("input", "")
+                        # Keywords and the similarity search look at the user's
+                        # question only: the instructions wrapped around it say
+                        # «tutte le risposte» and «statistiche», which made every
+                        # question a «give me everything» one (14 Dec 2026).
+                        search_q = str(getattr(self.parent_thread, "query", "") or query)
 
                         # Search vectorstore for context with more results
                         context = ""
                         if self.vectorstore:
                             try:
-                                query_lower = query.lower()
+                                query_lower = search_q.lower()
 
                                 # Check if query requires ALL data (not just similar)
                                 needs_all_data = any(word in query_lower for word in [
@@ -6646,6 +6979,7 @@ class RAGQueryWorker(QThread):
                                     us_match_all = re.search(r'\bus\s*(\d+)\b', query_lower)
                                     if us_match_all and hasattr(self, 'raw_data') and self.raw_data:
                                         us_num = us_match_all.group(1)
+                                        context = context + self._us_record_context(us_num)
                                         from qgis.core import QgsMessageLog, Qgis
                                         QgsMessageLog.logMessage(f"[AI Query] needs_all_data: Searching for US {us_num}", "pyArchInit", Qgis.Info)
 
@@ -6706,7 +7040,7 @@ class RAGQueryWorker(QThread):
                                 else:
                                     # Use similarity search for specific queries
                                     k_docs = 30 if "cassett" in query_lower or "tma" in query_lower or "categoria" in query_lower else 15
-                                    docs = self.vectorstore.similarity_search(query, k=k_docs)
+                                    docs = self.vectorstore.similarity_search(search_q, k=k_docs)
                                     context = "\n".join([doc.page_content for doc in docs])
 
                                     # Se la query riguarda TMA/cassette, aggiungi anche ricerca specifica
@@ -6742,6 +7076,7 @@ class RAGQueryWorker(QThread):
                                     QgsMessageLog.logMessage(f"[AI Query DEBUG] raw_data keys: {list(self.raw_data.keys()) if hasattr(self, 'raw_data') and self.raw_data else 'EMPTY'}", "pyArchInit", Qgis.Info)
                                     if us_match and hasattr(self, 'raw_data') and self.raw_data:
                                         us_num = us_match.group(1)
+                                        context = context + self._us_record_context(us_num)
                                         QgsMessageLog.logMessage(f"[AI Query] Searching raw_data for US {us_num}", "pyArchInit", Qgis.Info)
                                         QgsMessageLog.logMessage(f"[AI Query DEBUG] pottery count in raw_data: {len(self.raw_data.get('pottery', []))}", "pyArchInit", Qgis.Info)
                                         QgsMessageLog.logMessage(f"[AI Query DEBUG] inventario_materiali count in raw_data: {len(self.raw_data.get('inventario_materiali', []))}", "pyArchInit", Qgis.Info)
@@ -6826,7 +7161,7 @@ class RAGQueryWorker(QThread):
 
 {self._site_context()}
 
-{self._materials_summary(query)}
+{self._materials_summary(search_q)}
 
 TABELLE DISPONIBILI CON DATI:
 {available_tables}
@@ -6871,6 +7206,7 @@ REGOLE DI RISPOSTA:
 7. Se non ci sono dati, dillo chiaramente senza giri di parole
 8. Usa SEMPRE i dati effettivi dal contesto, mai frasi generiche
 9. NON menzionare tabelle che non sono nell'elenco delle tabelle disponibili sopra
+10. {same_language_rule(search_q)} The user's question is: «{search_q}»
 
 Risposta:"""
                         else:
@@ -6881,7 +7217,7 @@ Risposta:"""
 
 {self._site_context()}
 
-{self._materials_summary(query)}
+{self._materials_summary(search_q)}
 
 La domanda riguarda: {query}
 
@@ -6890,7 +7226,9 @@ Se sopra ci sono "DATI REALI DAL DATABASE", USALI per rispondere. Altrimenti non
 Tabelle con dati disponibili:
 {available_tables}
 
-Posso aiutarti a capire come strutturare la query o cosa cercare. Come posso aiutarti meglio?"""
+Posso aiutarti a capire come strutturare la query o cosa cercare. Come posso aiutarti meglio?
+
+{same_language_rule(search_q)} The user's question is: «{search_q}»"""
 
                         # Use streaming if enabled
                         if self.enable_streaming and self.parent_thread:
@@ -6903,9 +7241,7 @@ Posso aiutarti a capire come strutturare la query o cosa cercare. Come posso aiu
                             full_response = ""
                             try:
                                 for chunk in self.llm.stream(full_prompt):
-                                    chunk_text = getattr(chunk, "content", "") or ""
-                                    if not isinstance(chunk_text, str):
-                                        chunk_text = str(chunk_text)
+                                    chunk_text = lc_text(getattr(chunk, "content", ""))
                                     if chunk_text:
                                         full_response += chunk_text
                                         if self.parent_thread:
@@ -6914,12 +7250,33 @@ Posso aiutarti a capire come strutturare la query o cosa cercare. Come posso aiu
                                 # Fall back to one non-streamed call if the
                                 # provider/model can't stream.
                                 response = self.llm.invoke(full_prompt)
-                                full_response = response.content if hasattr(response, 'content') else str(response)
+                                full_response = lc_text(response.content) if hasattr(response, 'content') else str(response)
+                            if not str(full_response or "").strip():
+                                full_response = self._answer_without_thinking(full_prompt)
+                                if full_response and self.parent_thread:
+                                    self.parent_thread.stream_token.emit(full_response)
                             return {"output": full_response}
                         else:
                             # Non-streaming direct LLM call
                             response = self.llm.invoke(full_prompt)
-                            return {"output": response.content if hasattr(response, 'content') else str(response)}
+                            out = lc_text(response.content) if hasattr(response, 'content') else str(response)
+                            if not str(out or "").strip():
+                                out = self._answer_without_thinking(full_prompt)
+                            return {"output": out}
+
+                    def _answer_without_thinking(self, full_prompt):
+                        """A «thinking» model (GLM-5.3, Qwen3.5, Qwen3.8 on PCSS) can
+                        spend every token reasoning and give back nothing through
+                        LangChain. Ask once more through LLMProviderManager.chat,
+                        which turns the reasoning off when that happens (14 Dec 2026)."""
+                        try:
+                            cfg = self.parent_thread._effective_config()
+                            if cfg.provider != LLMProvider.PCSS:
+                                return ""
+                            return LLMProviderManager.chat(
+                                cfg, [{"role": "user", "content": full_prompt}], max_tokens=4000)
+                        except Exception as e:      # noqa: BLE001 — say why, don't stay silent
+                            return f"(Nessuna risposta dal modello: {e})"
 
                 agent = SimpleGPT5Wrapper(llm, vectorstore, self, self.enable_streaming, raw_data=data)
             else:
@@ -6948,7 +7305,7 @@ Posso aiutarti a capire come strutturare la query o cosa cercare. Come posso aiu
             # Enhanced prompt with instructions for structured output
             enhanced_prompt = f"""
             {context}
-            Analizza questa richiesta e fornisci una risposta strutturata in italiano:
+            Analizza questa richiesta e fornisci una risposta strutturata:
 
             {self.query}
 
@@ -6956,7 +7313,7 @@ Posso aiutarti a capire come strutturare la query o cosa cercare. Come posso aiu
             1. Se richiesta una tabella, formatta i dati in modo tabellare
             2. Se richiesto un grafico, specifica tipo e dati necessari
             3. Se richieste statistiche, calcola e presenta i risultati
-            4. Usa SEMPRE l'italiano per tutte le risposte
+            4. {same_language_rule(self.query)} Keep the section labels below (TESTO, TABELLA, GRAFICO, STATISTICHE) exactly as written: pyArchInit reads them.
             5. Ricorda il contesto della conversazione precedente
 
             Formato risposta:
@@ -8806,7 +9163,8 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
             ID_TABLE: ID_TABLE,
             "Θέση": "sito",
             "Περιοχή": "area",
-            "ΣΕ": "us",
+            "ΣΜ": "us",
+            "ΣΕ": "us",  # earlier label, still accepted
             "Στρωματογραφικός ορισμός": "d_stratigrafica",
             "Ερμηνευτικός ορισμός": "d_interpretativa",
             "Περιγραφή": "descrizione",
@@ -8835,14 +9193,17 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
             "Συνοπτική δομική μονάδα": "un_ed_riass",
             "Επαναχρησιμοποίηση": "reimp",
             "Τοποθέτηση": "posa_opera",
-            "Ελάχιστο υψόμετρο ΤΚΕ": "quota_min_usm",
-            "Μέγιστο υψόμετρο ΤΚΕ": "quota_max_usm",
+            "Ελάχιστο υψόμετρο ΤΣΜ": "quota_min_usm",
+            "Ελάχιστο υψόμετρο ΤΚΕ": "quota_min_usm",  # earlier label, still accepted
+            "Μέγιστο υψόμετρο ΤΣΜ": "quota_max_usm",
+            "Μέγιστο υψόμετρο ΤΚΕ": "quota_max_usm",  # earlier label, still accepted
             "Συνεκτικότητα συνδετικού": "cons_legante",
             "Χρώμα συνδετικού": "col_legante",
             "Αδρανή συνδετικού": "aggreg_legante",
             "Συνεκτικότητα-Υφή": "con_text_mat",
             "Χρώμα υλικού": "col_materiale",
-            "Εγκλείσματα υλικών ΤΚΕ": "inclusi_materiali_usm",
+            "Εγκλείσματα υλικών ΤΣΜ": "inclusi_materiali_usm",
+            "Εγκλείσματα υλικών ΤΚΕ": "inclusi_materiali_usm",  # earlier label, still accepted
             "Αρ. γενικού καταλόγου": "n_catalogo_generale",
             "Αρ. εσωτερικού καταλόγου": "n_catalogo_interno",
             "Αρ. διεθνούς καταλόγου": "n_catalogo_internazionale",
@@ -8870,22 +9231,121 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
             "Επίπλευση": "flottazione",
             "Κοσκίνισμα": "setacciatura",
             "Αξιοπιστία": "affidabilita",
-            "Διευθυντής ΣΕ": "direttore_us",
-            "Υπεύθυνος ΣΕ": "responsabile_us",
+            "Διευθυντής ΣΜ": "direttore_us",
+            "Υπεύθυνος ΣΜ": "responsabile_us",
+            "Διευθυντής ΣΕ": "direttore_us",  # earlier label, still accepted
+            "Υπεύθυνος ΣΕ": "responsabile_us",  # earlier label, still accepted
             "Κωδικός φορέα": "cod_ente_schedatore",
             "Ημ. ανίχνευσης": "data_rilevazione",
             "Ημ. επεξεργασίας": "data_rielaborazione",
-            "Μήκος ΤΚΕ": "lunghezza_usm",
-            "Ύψος ΤΚΕ": "altezza_usm",
-            "Πάχος ΤΚΕ": "spessore_usm",
-            "Τεχνική τοιχοποιίας ΤΚΕ": "tecnica_muraria_usm",
-            "Μέτρο ΤΚΕ": "modulo_usm",
-            "Δείγματα κονιάματος ΤΚΕ": "campioni_malta_usm",
-            "Δείγματα πλίνθων ΤΚΕ": "campioni_mattone_usm",
-            "Δείγματα λίθων ΤΚΕ": "campioni_pietra_usm",
-            "Προέλευση υλικών ΤΚΕ": "provenienza_materiali_usm",
-            "Κριτήρια διάκρισης ΤΚΕ": "criteri_distinzione_usm",
-            "Πρωτογενής χρήση ΤΚΕ": "uso_primario_usm"
+            "Μήκος ΤΣΜ": "lunghezza_usm",
+            "Μήκος ΤΚΕ": "lunghezza_usm",  # earlier label, still accepted
+            "Ύψος ΤΣΜ": "altezza_usm",
+            "Ύψος ΤΚΕ": "altezza_usm",  # earlier label, still accepted
+            "Πάχος ΤΣΜ": "spessore_usm",
+            "Πάχος ΤΚΕ": "spessore_usm",  # earlier label, still accepted
+            "Τεχνική τοιχοποιίας ΤΣΜ": "tecnica_muraria_usm",
+            "Τεχνική τοιχοποιίας ΤΚΕ": "tecnica_muraria_usm",  # earlier label, still accepted
+            "Μέτρο ΤΣΜ": "modulo_usm",
+            "Μέτρο ΤΚΕ": "modulo_usm",  # earlier label, still accepted
+            "Δείγματα κονιάματος ΤΣΜ": "campioni_malta_usm",
+            "Δείγματα κονιάματος ΤΚΕ": "campioni_malta_usm",  # earlier label, still accepted
+            "Δείγματα πλίνθων ΤΣΜ": "campioni_mattone_usm",
+            "Δείγματα πλίνθων ΤΚΕ": "campioni_mattone_usm",  # earlier label, still accepted
+            "Δείγματα λίθων ΤΣΜ": "campioni_pietra_usm",
+            "Δείγματα λίθων ΤΚΕ": "campioni_pietra_usm",  # earlier label, still accepted
+            "Προέλευση υλικών ΤΣΜ": "provenienza_materiali_usm",
+            "Προέλευση υλικών ΤΚΕ": "provenienza_materiali_usm",  # earlier label, still accepted
+            "Κριτήρια διάκρισης ΤΣΜ": "criteri_distinzione_usm",
+            "Κριτήρια διάκρισης ΤΚΕ": "criteri_distinzione_usm",  # earlier label, still accepted
+            "Πρωτογενής χρήση ΤΣΜ": "uso_primario_usm",
+            "Πρωτογενής χρήση ΤΚΕ": "uso_primario_usm"  # earlier label, still accepted
+        }
+    elif L=='pl':
+        CONVERSION_DICT = {
+            ID_TABLE: ID_TABLE,
+            "Stanowisko": "sito",
+            "Obszar": "area",
+            "JS": "us",
+            "Definicja stratygraficzna": "d_stratigrafica",
+            "Definicja interpretacyjna": "d_interpretativa",
+            "Opis": "descrizione",
+            "Interpretacja": "interpretazione",
+            "Okres początkowy": "periodo_iniziale",
+            "Okres końcowy": "periodo_finale",
+            "Faza początkowa": "fase_iniziale",
+            "Faza końcowa": "fase_finale",
+            "Działalność": "attivita",
+            "Rok wykopalisk": "anno_scavo",
+            "Kod struktury": "struttura",
+            "Wyeksplorowana": "scavato",
+            "Kod okresu": "cont_per",
+            "Indeks sortowania": "order_layer",
+            "Typ jednostki": "unita_tipo",
+            "Sektor": "settore",
+            "Ar/Ściana": "quad_par",
+            "Pomieszczenie": "ambient",
+            "Sondaż": "saggio",
+            "Elementy datujące": "elem_datanti",
+            "Funkcja statyczna": "funz_statica",
+            "Obróbka": "lavorazione",
+            "Grubość spoin": "spess_giunti",
+            "Łoża zaprawy": "letti_posa",
+            "Wysokość modułu": "alt_mod",
+            "Zbiorcza jednostka budowlana": "un_ed_riass",
+            "Wtórne użycie": "reimp",
+            "Sposób ułożenia": "posa_opera",
+            "Rzędna min. JSM": "quota_min_usm",
+            "Rzędna maks. JSM": "quota_max_usm",
+            "Konsystencja spoiwa": "cons_legante",
+            "Kolor spoiwa": "col_legante",
+            "Kruszywo spoiwa": "aggreg_legante",
+            "Konsystencja-tekstura": "con_text_mat",
+            "Kolor materiału": "col_materiale",
+            "Wtręty materiałowe JSM": "inclusi_materiali_usm",
+            "Nr katalogu ogólnego": "n_catalogo_generale",
+            "Nr katalogu wewnętrznego": "n_catalogo_interno",
+            "Nr katalogu międzynarodowego": "n_catalogo_internazionale",
+            "Urząd konserwatorski": "soprintendenza",
+            "Rzędna względna": "quota_relativa",
+            "Rzędna bezwzględna": "quota_abs",
+            "Odn. TM": "ref_tm",
+            "Odn. RA": "ref_ra",
+            "Odn. N": "ref_n",
+            "Pozycja": "posizione",
+            "Kryteria wyróżnienia": "criteri_distinzione",
+            "Sposób powstania": "modo_formazione",
+            "Długość maks.": "lunghezza_max",
+            "Wysokość maks.": "altezza_max",
+            "Wysokość min.": "altezza_min",
+            "Głębokość maks.": "profondita_max",
+            "Głębokość min.": "profondita_min",
+            "Szerokość średnia": "larghezza_media",
+            "Rzędna maks. bezwzgl.": "quota_max_abs",
+            "Rzędna maks. wzgl.": "quota_max_rel",
+            "Rzędna min. bezwzgl.": "quota_min_abs",
+            "Rzędna min. wzgl.": "quota_min_rel",
+            "Uwagi": "osservazioni",
+            "Datowanie": "datazione",
+            "Flotacja": "flottazione",
+            "Przesiewanie": "setacciatura",
+            "Wiarygodność": "affidabilita",
+            "Kierownik JS": "direttore_us",
+            "Odpowiedzialny za JS": "responsabile_us",
+            "Kod instytucji": "cod_ente_schedatore",
+            "Data pomiaru": "data_rilevazione",
+            "Data opracowania": "data_rielaborazione",
+            "Długość JSM": "lunghezza_usm",
+            "Wysokość JSM": "altezza_usm",
+            "Grubość JSM": "spessore_usm",
+            "Technika murarska JSM": "tecnica_muraria_usm",
+            "Moduł JSM": "modulo_usm",
+            "Próbki zaprawy JSM": "campioni_malta_usm",
+            "Próbki cegły JSM": "campioni_mattone_usm",
+            "Próbki kamienia JSM": "campioni_pietra_usm",
+            "Pochodzenie materiałów JSM": "provenienza_materiali_usm",
+            "Kryteria wyróżnienia JSM": "criteri_distinzione_usm",
+            "Pierwotne użycie JSM": "uso_primario_usm"
         }
     else:  # default to English
         CONVERSION_DICT = {
@@ -9754,7 +10214,7 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
             ID_TABLE,
             "Θέση",
             "Περιοχή",
-            "ΣΕ",
+            "ΣΜ",
             "Στρωματογραφικός ορισμός",
             "Ερμηνευτικός ορισμός",
             "Περιγραφή",
@@ -9783,14 +10243,14 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
             "Συνοπτική δομική μονάδα",
             "Επαναχρησιμοποίηση",
             "Τοποθέτηση",
-            "Ελάχιστο υψόμετρο ΤΚΕ",
-            "Μέγιστο υψόμετρο ΤΚΕ",
+            "Ελάχιστο υψόμετρο ΤΣΜ",
+            "Μέγιστο υψόμετρο ΤΣΜ",
             "Συνεκτικότητα συνδετικού",
             "Χρώμα συνδετικού",
             "Αδρανή συνδετικού",
             "Συνεκτικότητα-Υφή",
             "Χρώμα υλικού",
-            "Εγκλείσματα υλικών ΤΚΕ",
+            "Εγκλείσματα υλικών ΤΣΜ",
             "Αρ. γενικού καταλόγου",
             "Αρ. εσωτερικού καταλόγου",
             "Αρ. διεθνούς καταλόγου",
@@ -9818,22 +10278,108 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
             "Επίπλευση",
             "Κοσκίνισμα",
             "Αξιοπιστία",
-            "Διευθυντής ΣΕ",
-            "Υπεύθυνος ΣΕ",
+            "Διευθυντής ΣΜ",
+            "Υπεύθυνος ΣΜ",
             "Κωδικός φορέα",
             "Ημ. ανίχνευσης",
             "Ημ. επεξεργασίας",
-            "Μήκος ΤΚΕ",
-            "Ύψος ΤΚΕ",
-            "Πάχος ΤΚΕ",
-            "Τεχνική τοιχοποιίας ΤΚΕ",
-            "Μέτρο ΤΚΕ",
-            "Δείγματα κονιάματος ΤΚΕ",
-            "Δείγματα πλίνθων ΤΚΕ",
-            "Δείγματα λίθων ΤΚΕ",
-            "Προέλευση υλικών ΤΚΕ",
-            "Κριτήρια διάκρισης ΤΚΕ",
-            "Πρωτογενής χρήση ΤΚΕ",
+            "Μήκος ΤΣΜ",
+            "Ύψος ΤΣΜ",
+            "Πάχος ΤΣΜ",
+            "Τεχνική τοιχοποιίας ΤΣΜ",
+            "Μέτρο ΤΣΜ",
+            "Δείγματα κονιάματος ΤΣΜ",
+            "Δείγματα πλίνθων ΤΣΜ",
+            "Δείγματα λίθων ΤΣΜ",
+            "Προέλευση υλικών ΤΣΜ",
+            "Κριτήρια διάκρισης ΤΣΜ",
+            "Πρωτογενής χρήση ΤΣΜ",
+    ]
+    elif L == 'pl':
+        SORT_ITEMS = [
+            ID_TABLE,
+            "Stanowisko",
+            "Obszar",
+            "JS",
+            "Definicja stratygraficzna",
+            "Definicja interpretacyjna",
+            "Opis",
+            "Interpretacja",
+            "Okres początkowy",
+            "Okres końcowy",
+            "Faza początkowa",
+            "Faza końcowa",
+            "Działalność",
+            "Rok wykopalisk",
+            "Kod struktury",
+            "Wyeksplorowana",
+            "Kod okresu",
+            "Indeks sortowania",
+            "Typ jednostki",
+            "Sektor",
+            "Ar/Ściana",
+            "Pomieszczenie",
+            "Sondaż",
+            "Elementy datujące",
+            "Funkcja statyczna",
+            "Obróbka",
+            "Grubość spoin",
+            "Łoża zaprawy",
+            "Wysokość modułu",
+            "Zbiorcza jednostka budowlana",
+            "Wtórne użycie",
+            "Sposób ułożenia",
+            "Rzędna min. JSM",
+            "Rzędna maks. JSM",
+            "Konsystencja spoiwa",
+            "Kolor spoiwa",
+            "Kruszywo spoiwa",
+            "Konsystencja-tekstura",
+            "Kolor materiału",
+            "Wtręty materiałowe JSM",
+            "Nr katalogu ogólnego",
+            "Nr katalogu wewnętrznego",
+            "Nr katalogu międzynarodowego",
+            "Urząd konserwatorski",
+            "Rzędna względna",
+            "Rzędna bezwzględna",
+            "Odn. TM",
+            "Odn. RA",
+            "Odn. N",
+            "Pozycja",
+            "Kryteria wyróżnienia",
+            "Sposób powstania",
+            "Długość maks.",
+            "Wysokość maks.",
+            "Wysokość min.",
+            "Głębokość maks.",
+            "Głębokość min.",
+            "Szerokość średnia",
+            "Rzędna maks. bezwzgl.",
+            "Rzędna maks. wzgl.",
+            "Rzędna min. bezwzgl.",
+            "Rzędna min. wzgl.",
+            "Uwagi",
+            "Datowanie",
+            "Flotacja",
+            "Przesiewanie",
+            "Wiarygodność",
+            "Kierownik JS",
+            "Odpowiedzialny za JS",
+            "Kod instytucji",
+            "Data pomiaru",
+            "Data opracowania",
+            "Długość JSM",
+            "Wysokość JSM",
+            "Grubość JSM",
+            "Technika murarska JSM",
+            "Moduł JSM",
+            "Próbki zaprawy JSM",
+            "Próbki cegły JSM",
+            "Próbki kamienia JSM",
+            "Pochodzenie materiałów JSM",
+            "Kryteria wyróżnienia JSM",
+            "Pierwotne użycie JSM",
     ]
     else:  # default to English
         SORT_ITEMS = [
@@ -10052,6 +10598,7 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
         "RO": ['ro_RO', 'ro', 'RO', 'RO_RO'],
         "PT": ['pt_PT', 'pt', 'PT', 'PT_PT'],
         "EL": ['el_GR', 'el', 'EL', 'EL_GR'],
+        "PL": ['pl_PL', 'pl', 'PL', 'PL_PL'],
     }
 
     REPORT_PATH = '{}{}{}'.format(HOME, os.sep, "pyarchinit_Report_folder")
@@ -10109,6 +10656,12 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
 
         # Add theme toggle button (positioned in top-right corner)
         self.theme_toggle_btn = ThemeManager.add_theme_toggle_to_form(self)
+        # «Scheda vuota» (15 Dec 2026): the sheet with no values, to print
+        # and fill in by hand, next to the sheet's PDF button
+        try:
+            add_blank_sheet_button(self, self.pushButton_print, self.export_blank_sheet, self.L)
+        except Exception as e:  # noqa: BLE001 — the form works without it
+            print('blank sheet button: %s' % e)
 
         self.setAcceptDrops(True)
 
@@ -10124,6 +10677,7 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
                     'fr': "Ordre : Ancien → Récent", 'ar': "الترتيب: من القديم إلى الحديث",
                     'ca': "Ordre: Antic → Recent", 'ro': "Ordine: Antic → Recent",
                     'pt': "Ordem: Antigo → Recente", 'el': "Σειρά: Παλαιό → Νεότερο",
+                    'pl': "Kolejność: Najstarsze → Najmłodsze",
                 }
                 order_tips = {
                     'it': "Se attivo, ordina da antico (livello 0) a recente (livello N).\n"
@@ -10146,6 +10700,8 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
                           "Se desativado, ordena do recente (nível 0) ao antigo (nível N).",
                     'el': "Αν είναι ενεργό, ταξινομεί από το παλαιότερο (επίπεδο 0) στο νεότερο (επίπεδο N).\n"
                           "Αν είναι ανενεργό, ταξινομεί από το νεότερο (επίπεδο 0) στο παλαιότερο (επίπεδο N).",
+                    'pl': "Gdy zaznaczone, porządkuje od najstarszych (poziom 0) do najmłodszych (poziom N).\n"
+                          "Gdy odznaczone, porządkuje od najmłodszych (poziom 0) do najstarszych (poziom N).",
                 }
                 self.checkBox_reverse_order.setText(order_labels.get(self.L, order_labels['en']))
                 self.checkBox_reverse_order.setChecked(True)  # Default: reverse order (ancient to recent)
@@ -11413,6 +11969,18 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
             # Filter records where the year field matches any of the specified years
             return [r for r in records if str(getattr(r, year_field, '')) in years]
         elif start and end:
+            # US numbers as numbers when they are: as text, "103" fell between
+            # "1" and "12" (14 Dec 2026).
+            def _num(v):
+                try:
+                    return float(str(v).strip())
+                except (TypeError, ValueError):
+                    return None
+            lo, hi = _num(start), _num(end)
+            if lo is not None and hi is not None:
+                return [r for r in records
+                        if _num(getattr(r, range_field, '')) is not None
+                        and lo <= _num(getattr(r, range_field, '')) <= hi]
             return [r for r in records if start <= str(getattr(r, range_field, '')) <= end]
         return records
 
@@ -11442,6 +12010,12 @@ class pyarchinit_US(QDialog, MAIN_DIALOG_CLASS):
             struttura_data = []
         if tma_data is None:
             tma_data = []
+
+        if table_name != 'site_table' and current_site:
+            # Only the site of the form: the report mixed every site of the
+            # database (14 Dec 2026). Tables without «sito» stay as they are.
+            records = [r for r in records
+                       if not hasattr(r, 'sito') or str(getattr(r, 'sito', '')) == current_site]
 
         if table_name == 'site_table':
             self.process_site_table(records, current_site, report_data)
@@ -11627,13 +12201,15 @@ DATABASE SCHEMA KNOWLEDGE:
             'Deutsch': "Erstellen Sie einen detaillierten archäologischen Bericht auf DEUTSCH",
             'العربية': "قم بإنشاء تقرير أثري مفصل باللغة العربية",
             'Ελληνικά': "Δημιουργήστε μια λεπτομερή αρχαιολογική αναφορά στα ΕΛΛΗΝΙΚΑ",
+            'Polski': "Wygeneruj szczegółowy raport archeologiczny w języku POLSKIM",
             'Русский': "Создайте подробный археологический отчет на РУССКОМ языке",
             'Português': "Gere um relatório arqueológico detalhado em PORTUGUÊS"
         }
 
         # Get the language instruction
         language = self.output_language if hasattr(self, 'output_language') else 'Italiano'
-        language_instruction = language_prompts.get(language, language_prompts['Italiano'])
+        language_instruction = language_prompts.get(
+            language, f"Generate a detailed archaeological report in {report_language_name(language).upper()}")
 
         return f"""
         {language_instruction} basata sui seguenti dati. 
@@ -11999,7 +12575,9 @@ DATABASE SCHEMA KNOWLEDGE:
                 if table_name == 'tma_table':
                     actual_table_name = 'tma_materiali_archeologici'
 
-                records, columns = ReportGenerator.read_data_from_db(db_url, actual_table_name)
+                records, columns = ReportGenerator.read_data_from_db(
+                    db_url, actual_table_name,
+                    sito=None if table_name == 'site_table' else current_site)
                 self.process_table_data(
                     table_name, records, current_site, year_filter,
                     us_start, us_end, report_data, us_data,
@@ -12064,7 +12642,8 @@ DATABASE SCHEMA KNOWLEDGE:
                 llm_config = dialog.get_llm_config()
                 # Backward-compat: ``api_key`` is still passed to the thread for
                 # paths that haven't yet been migrated (e.g. validation tools).
-                api_key = llm_config.api_key or self.apikey_gpt()
+                api_key = llm_config.api_key or (
+                    self.apikey_gpt() if llm_config.provider == LLMProvider.OPENAI else "")
                 tools = self.create_analysis_tools(report_data, site_data, us_data, materials_data, pottery_data)
                 enhanced_tools = self.create_validation_tools(site_data, us_data, materials_data, pottery_data)
 
@@ -12147,12 +12726,21 @@ DATABASE SCHEMA KNOWLEDGE:
                             if config and 'callbacks' in config:
                                 callbacks = config['callbacks']
 
+                            # The report's language, said in plain words at the end: the
+                            # instructions are Italian and Claude 5 wrote whole sections
+                            # in Italian for an English report (14 Dec 2026).
+                            _lang = getattr(self, "language_name", "")
+                            if _lang and _lang != "Italian":
+                                full_prompt += (f"\n\nLANGUAGE: write your whole answer in {_lang}, "
+                                                "although these instructions and the data are in Italian. "
+                                                "Translate quoted values when useful.")
+
                             # Since GPT-5 doesn't support streaming, generate response
                             response = self.llm.invoke(full_prompt)
 
                             # Format response
                             if hasattr(response, 'content'):
-                                output = response.content
+                                output = lc_text(response.content)
                             else:
                                 output = str(response)
 
@@ -12178,6 +12766,7 @@ DATABASE SCHEMA KNOWLEDGE:
 
                 # Use the direct wrapper instead of LangChain agent
                 agent = GPT5DirectWrapper(llm, tools + enhanced_tools, system_message.content if system_message else None)
+                agent.language_name = report_language_name(dialog.get_selected_language())
 
                 # Step 11: Create and show report dialog
                 self.report_dialog = ReportDialog(parent=self)
@@ -12365,6 +12954,10 @@ DATABASE SCHEMA KNOWLEDGE:
             "CATALOGO DEI MATERIALI": "descrizione_materiali",
             "CONCLUSIONI": "conclusioni"
         }
+        # the same sections when the report was written in another language
+        for _tr, _it in report_section_aliases().items():
+            if _it in section_headings and _tr not in section_headings:
+                section_headings[_tr] = section_headings[_it]
 
         # Process the report line by line
         lines = report_text.split('\n')
@@ -17560,6 +18153,22 @@ DATABASE SCHEMA KNOWLEDGE:
             if hasattr(self, 'pushButton_sync_all'):
                 self.pushButton_sync_all.setText("Alle DB synchronisieren")
                 self.pushButton_sync_all.setToolTip("Synchronisiert TM, RA und N für alle Datensätze der Site")
+        elif self.L == 'pl':
+            for i, text in enumerate((
+                    "Dane opisowe", "Periodyzacja", "Relacje stratygraficzne",
+                    "Relacje stratygraficzne EM", "Dane fizyczne", "Dane rejestracji",
+                    "Pomiary JS", "Dokumentacja", "Technika budowlana JSM",
+                    "Spoiwa JSM", "Inne cechy JSM", "Media", "Pomoc")):
+                self.tabWidget.setTabText(i, text)
+            if hasattr(self, 'pushButton_load_media'):
+                self.pushButton_load_media.setText("Wczytaj media")
+                self.pushButton_load_media.setToolTip("Wczytuje podgląd mediów tego rekordu")
+            if hasattr(self, 'pushButton_sync_record'):
+                self.pushButton_sync_record.setText("Synchronizuj rekord")
+                self.pushButton_sync_record.setToolTip("Synchronizuje pola TM, RA i N tego rekordu")
+            if hasattr(self, 'pushButton_sync_all'):
+                self.pushButton_sync_all.setText("Synchronizuj całą BD")
+                self.pushButton_sync_all.setToolTip("Synchronizuje TM, RA i N wszystkich rekordów stanowiska")
         else:  # English and other languages
             self.tabWidget.setTabText(0, "Descriptive Data")
             self.tabWidget.setTabText(1, "Periodization")
@@ -18135,7 +18744,7 @@ DATABASE SCHEMA KNOWLEDGE:
         dialog = pyarchinit_Image_Search(self.iface, self)
 
         # Set pre-filled filters
-        dialog.comboBox_entity_type.setCurrentText('US')
+        dialog.select_entity_type('US')
         if sito:
             index = dialog.comboBox_sito.findText(sito)
             if index >= 0:
@@ -19969,206 +20578,102 @@ DATABASE SCHEMA KNOWLEDGE:
         self.progressBar.setValue(int_value)
         # text = ' di '.join([str(tav), str(tot)])
         # self.countLabel.setText(text)
-    def on_pushButton_print_pressed(self):
-        if self.L=='it':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_US_sheets(data_list)
-                QMessageBox.warning(self, 'Ok',"Esportazione terminata Schede US",QMessageBox.StandardButton.Ok)
-            else:
-                pass
-            if self.checkBox_e_us.isChecked() :
-                US_index_pdf = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                try:
-                    if bool(data_list):
-                        US_index_pdf.build_index_US(data_list, data_list[0][0])
-                        QMessageBox.warning(self, 'Ok',"Esportazione terminata Elenco US",QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'ATTENZIONE',"L'elenco US non può essere esportato devi riempire prima le schede US",QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'ATTENZIONE',str(e),QMessageBox.StandardButton.Ok)
-            else:
-                pass
-            if self.checkBox_e_foto_t.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list_foto = self.generate_list_foto()
-                try:
-                        if bool(data_list_foto):
-                            US_index_pdf.build_index_Foto(data_list_foto, data_list_foto[0][0])
-                            QMessageBox.warning(self, 'Ok',"Esportazione terminata Elenco Foto",QMessageBox.StandardButton.Ok)
-                        else:
-                            QMessageBox.warning(self, 'ATTENZIONE',"L'elenco foto non può essere esportato perchè non hai immagini taggate.",QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'ATTENZIONE',str(e),QMessageBox.StandardButton.Ok)
-            if self.checkBox_e_foto.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list_foto = self.generate_list_foto()
-                try:
-                        if bool(data_list_foto):
-                            US_index_pdf.build_index_Foto_2(data_list_foto, data_list_foto[0][0])
-                            QMessageBox.warning(self, 'Ok',"Esportazione terminata Elenco Foto senza thumbanil",QMessageBox.StandardButton.Ok)
-                        else:
-                            QMessageBox.warning(self, 'ATTENZIONE',"L'elenco foto non può essere esportato perchè non hai immagini taggate.",QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'ATTENZIONE',str(e),QMessageBox.StandardButton.Ok)
-        elif self.L=='en':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_US_sheets_en(data_list)
-                QMessageBox.warning(self, 'Ok',"Export finished SU Forms",QMessageBox.StandardButton.Ok)
-            else:
-                pass
-            if self.checkBox_e_us.isChecked() :
-                US_index_pdf = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                try:
-                    if bool(data_list):
-                        US_index_pdf.build_index_US_en(data_list, data_list[0][0])
-                        QMessageBox.warning(self, 'Ok',"Export finished SU List",QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'WARNING',"The SU list cannot be exported you have to fill in the SU tabs before",QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'WARNING',str(e),QMessageBox.StandardButton.Ok)
-            else:
-                pass
-            if self.checkBox_e_foto_t.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list_foto = self.generate_list_foto()
-                #QMessageBox.information(self, 'Ok',str(data_list_foto[0][0]),QMessageBox.Ok)
-                try:
-                    if bool(data_list_foto):
-                        US_index_pdf.build_index_Foto_en(data_list_foto, data_list_foto[0][0])
-                        QMessageBox.information(self, 'Ok',"Export finished SU List",QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'WARNING', 'The photo list cannot be exported because you do not have tagged images.',QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'WARNING',str(e),QMessageBox.StandardButton.Ok)
+    #: messages of the PDF export: sheets, list, photo list, photo list
+    #: without thumbnails, empty list, no tagged photo, warning title.
+    _PDF_MESSAGES = {
+        'it': ("Esportazione terminata Schede US", "Esportazione terminata Elenco US",
+               "Esportazione terminata Elenco Foto", "Esportazione terminata Elenco Foto senza thumbnail",
+               "L'elenco US non può essere esportato: devi riempire prima le schede US",
+               "L'elenco foto non può essere esportato perché non hai immagini taggate.", "ATTENZIONE"),
+        'en': ("Export finished: SU forms", "Export finished: SU list", "Export finished: photo list",
+               "Export finished: photo list without thumbnails",
+               "The SU list cannot be exported: fill in the SU forms first",
+               "The photo list cannot be exported because there are no tagged images.", "WARNING"),
+        'de': ("Export beendet: SE-Formulare", "Export beendet: SE-Liste", "Export beendet: Fotoliste",
+               "Export beendet: Fotoliste ohne Miniaturansichten",
+               "Die SE-Liste kann nicht exportiert werden: füllen Sie zuerst die SE-Formulare aus",
+               "Die Fotoliste kann nicht exportiert werden, da keine markierten Bilder vorhanden sind.", "WARNUNG"),
+        'fr': ("Exportation terminée : fiches US", "Exportation terminée : liste US",
+               "Exportation terminée : liste des photos", "Exportation terminée : liste des photos sans vignettes",
+               "La liste US ne peut pas être exportée : remplissez d'abord les fiches US",
+               "La liste des photos ne peut pas être exportée : aucune image n'est étiquetée.", "ATTENTION"),
+        'es': ("Exportación terminada: fichas UE", "Exportación terminada: lista UE",
+               "Exportación terminada: lista de fotos", "Exportación terminada: lista de fotos sin miniaturas",
+               "La lista UE no se puede exportar: primero rellene las fichas UE",
+               "La lista de fotos no se puede exportar: no hay imágenes etiquetadas.", "ATENCIÓN"),
+        'ca': ("Exportació finalitzada: fitxes UE", "Exportació finalitzada: llista UE",
+               "Exportació finalitzada: llista de fotos", "Exportació finalitzada: llista de fotos sense miniatures",
+               "La llista UE no es pot exportar: primer heu d'omplir les fitxes UE",
+               "La llista de fotos no es pot exportar: no hi ha imatges etiquetades.", "ATENCIÓ"),
+        'ro': ("Export finalizat: fișe US", "Export finalizat: listă US", "Export finalizat: listă fotografii",
+               "Export finalizat: listă fotografii fără miniaturi",
+               "Lista US nu poate fi exportată: completați mai întâi fișele US",
+               "Lista de fotografii nu poate fi exportată: nu există imagini etichetate.", "ATENȚIE"),
+        'pt': ("Exportação concluída: fichas UE", "Exportação concluída: lista UE",
+               "Exportação concluída: lista de fotografias", "Exportação concluída: lista de fotografias sem miniaturas",
+               "A lista UE não pode ser exportada: preencha primeiro as fichas UE",
+               "A lista de fotografias não pode ser exportada: não há imagens etiquetadas.", "ATENÇÃO"),
+        'el': ("Η εξαγωγή ολοκληρώθηκε: δελτία ΣΜ", "Η εξαγωγή ολοκληρώθηκε: κατάλογος ΣΜ",
+               "Η εξαγωγή ολοκληρώθηκε: κατάλογος φωτογραφιών",
+               "Η εξαγωγή ολοκληρώθηκε: κατάλογος φωτογραφιών χωρίς μικρογραφίες",
+               "Ο κατάλογος ΣΜ δεν μπορεί να εξαχθεί: συμπληρώστε πρώτα τα δελτία ΣΜ",
+               "Ο κατάλογος φωτογραφιών δεν μπορεί να εξαχθεί: δεν υπάρχουν επισημασμένες εικόνες.", "ΠΡΟΣΟΧΗ"),
+        'ar': ("اكتمل تصدير بطاقات الوحدة الطبقية", "اكتمل تصدير قائمة الوحدات", "اكتمل تصدير قائمة الصور",
+               "اكتمل تصدير قائمة الصور بدون صور مصغرة", "لا يمكن تصدير القائمة، يجب ملء البطاقات أولا",
+               "لا يمكن تصدير قائمة الصور لعدم وجود صور موسومة.", "تحذير"),
+        'pl': ("Eksport zakończony: karty JS", "Eksport zakończony: wykaz JS", "Eksport zakończony: wykaz zdjęć",
+               "Eksport zakończony: wykaz zdjęć bez miniatur",
+               "Wykazu JS nie można wyeksportować: najpierw wypełnij karty JS",
+               "Wykazu zdjęć nie można wyeksportować: brak oznaczonych zdjęć.", "UWAGA"),
+    }
 
-            if self.checkBox_e_foto.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list_foto = self.generate_list_foto()
-                try:
-                        if bool(data_list_foto):
-                            US_index_pdf.build_index_Foto_2_en(data_list_foto, data_list_foto[0][0])
-                            QMessageBox.information(self, 'Ok', "Export finished Photo List without thumbanil",QMessageBox.StandardButton.Ok)
-                        else:
-                            QMessageBox.warning(self, 'WARNING', "The photo list cannot be exported because you do not have tagged images.",QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'WARNING',str(e),QMessageBox.StandardButton.Ok)
-        elif self.L=='de':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_US_sheets_de(data_list)
-                QMessageBox.warning(self, "Okay", "Export beendet",QMessageBox.StandardButton.Ok)
+    def export_blank_sheet(self):
+        """«Scheda vuota»: the stratigraphic and the masonry unit sheets (two files) in the form's language with every field
+        empty and the pages filled, to print and fill in by hand
+        (pdf_blank_export). Returns the paths, None on error."""
+        from ..modules.utility.pdf_blank_export import run_blank_export
+        return run_blank_export(self, self.L, lambda: generate_US_pdf().build_US_blank_sheets_lang(self.L))
+
+    def on_pushButton_print_pressed(self):
+        """SU sheets, SU list and the two photo lists in every UI language
+        (14 Dec 2026): before, ro/pt/el exported nothing, fr/es/ar/ca/pl
+        got the Italian list and no photo list. Languages without their own
+        layout get the English one (see generate_US_pdf.build_*_lang)."""
+        lang = str(self.L or 'en')[:2]
+        done_sheets, done_list, done_foto, done_foto2, empty, no_foto, warn = \
+            self._PDF_MESSAGES.get(lang, self._PDF_MESSAGES['en'])
+        pdf = generate_US_pdf()
+
+        def export(part, build, records, done, missing):
+            # «done» only when the whole part worked: a part that raised, or
+            # whose sheets left records out (pdf.skipped_records), says so
+            # and names the part and the records (15 Dec 2026).
+            try:
+                data_list = records()
+                if not data_list:
+                    QMessageBox.warning(self, warn, missing, QMessageBox.StandardButton.Ok)
+                    return
+                pdf.skipped_records = []
+                build(data_list)
+                ok, text = _pdf_export_report(lang, part, done, skipped=pdf.skipped_records,
+                                              total=len(data_list))
+            except Exception as e:  # noqa: BLE001 — shown to the user, never silent
+                ok, text = _pdf_export_report(lang, part, done, error=e)
+            if ok:
+                QMessageBox.information(self, 'Ok', text, QMessageBox.StandardButton.Ok)
             else:
-                pass
-            if self.checkBox_e_us.isChecked() :
-                US_index_pdf = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                try:
-                    if bool(data_list):
-                        US_index_pdf.build_index_US_de(data_list, data_list[0][0])
-                        QMessageBox.warning(self, "Okay", "Export beendet",QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'WARNUNG', 'Die SE-Liste kann nicht exportiert werden, Sie müssen zuerst die SE-Formulare ausfüllen',QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'WARNUNG',str(e),QMessageBox.StandardButton.Ok)
-            else:
-                pass
-            if self.checkBox_e_foto_t.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list_foto = self.generate_list_foto()
-                try:
-                        if bool(data_list_foto):
-                            US_index_pdf.build_index_Foto_de(data_list_foto, data_list_foto[0][0])
-                            QMessageBox.warning(self, "Okay", "Fertige Fotoliste exportieren",QMessageBox.StandardButton.Ok)
-                        else:
-                            QMessageBox.warning(self, 'WARNUNG', 'Die Fotoliste kann nicht exportiert werden, da Sie keine markierten Bilder haben.',QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'WARNUNG',str(e),QMessageBox.StandardButton.Ok)
-            if self.checkBox_e_foto.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list_foto = self.generate_list_foto()
-                try:
-                        if bool(data_list_foto):
-                            US_index_pdf.build_index_Foto_2_de(data_list_foto, data_list_foto[0][0])
-                            QMessageBox.warning(self, 'Ok', 'Fertige Fotoliste ohne Daumenballen exportieren',QMessageBox.StandardButton.Ok)
-                        else:
-                            QMessageBox.warning(self, 'WARNUNG', 'Die Fotoliste kann nicht exportiert werden, da Sie keine markierten Bilder haben.',QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'WARNUNG',str(e),QMessageBox.StandardButton.Ok)
-        elif self.L=='fr':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_US_sheets_fr(data_list)
-                QMessageBox.warning(self, 'Ok', "Exportation terminée Fiches US", QMessageBox.StandardButton.Ok)
-            if self.checkBox_e_us.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                try:
-                    if bool(data_list):
-                        US_index_pdf.build_index_US(data_list, data_list[0][0])
-                        QMessageBox.warning(self, 'Ok', "Exportation terminée Liste US", QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'ATTENTION', "La liste US ne peut pas être exportée, vous devez d'abord remplir les fiches US", QMessageBox.StandardButton.Ok)
-                except Exception as e:
-                    QMessageBox.warning(self, 'ATTENTION', str(e), QMessageBox.StandardButton.Ok)
-        elif self.L=='es':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_US_sheets_es(data_list)
-                QMessageBox.warning(self, 'Ok', "Exportación terminada Fichas UE", QMessageBox.StandardButton.Ok)
-            if self.checkBox_e_us.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                try:
-                    if bool(data_list):
-                        US_index_pdf.build_index_US(data_list, data_list[0][0])
-                        QMessageBox.warning(self, 'Ok', "Exportación terminada Lista UE", QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'ATENCIÓN', "La lista UE no se puede exportar, primero debe completar las fichas UE", QMessageBox.StandardButton.Ok)
-                except Exception as e:
-                    QMessageBox.warning(self, 'ATENCIÓN', str(e), QMessageBox.StandardButton.Ok)
-        elif self.L=='ar':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_US_sheets_ar(data_list)
-                QMessageBox.warning(self, 'حسنا', "اكتمل تصدير بطاقات الوحدة الطبقية", QMessageBox.StandardButton.Ok)
-            if self.checkBox_e_us.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                try:
-                    if bool(data_list):
-                        US_index_pdf.build_index_US(data_list, data_list[0][0])
-                        QMessageBox.warning(self, 'حسنا', "اكتمل تصدير قائمة الوحدات", QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'تحذير', "لا يمكن تصدير القائمة، يجب ملء البطاقات أولا", QMessageBox.StandardButton.Ok)
-                except Exception as e:
-                    QMessageBox.warning(self, 'تحذير', str(e), QMessageBox.StandardButton.Ok)
-        elif self.L=='ca':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_US_sheets_ca(data_list)
-                QMessageBox.warning(self, 'Ok', "Exportació finalitzada Fitxes UE", QMessageBox.StandardButton.Ok)
-            if self.checkBox_e_us.isChecked():
-                US_index_pdf = generate_US_pdf()
-                data_list = self.generate_list_pdf()
-                try:
-                    if bool(data_list):
-                        US_index_pdf.build_index_US(data_list, data_list[0][0])
-                        QMessageBox.warning(self, 'Ok', "Exportació finalitzada Llista UE", QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'ATENCIÓ', "La llista UE no es pot exportar, primer heu d'omplir les fitxes UE", QMessageBox.StandardButton.Ok)
-                except Exception as e:
-                    QMessageBox.warning(self, 'ATENCIÓ', str(e), QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, warn, text, QMessageBox.StandardButton.Ok)
+
+        if self.checkBox_s_us.isChecked():
+            export(0, lambda d: pdf.build_US_sheets_lang(d, lang), self.generate_list_pdf, done_sheets, empty)
+        if self.checkBox_e_us.isChecked():
+            export(1, lambda d: pdf.build_index_US_lang(d, d[0][0], lang), self.generate_list_pdf, done_list, empty)
+        if self.checkBox_e_foto_t.isChecked():
+            export(2, lambda d: pdf.build_index_Foto_lang(d, d[0][0], lang), self.generate_list_foto, done_foto, no_foto)
+        if self.checkBox_e_foto.isChecked():
+            export(3, lambda d: pdf.build_index_Foto_2_lang(d, d[0][0], lang), self.generate_list_foto, done_foto2,
+                   no_foto)
+
     def setPathpdf(self):
         s = QgsSettings()
         dbpath = QFileDialog.getOpenFileName(
@@ -20423,6 +20928,18 @@ DATABASE SCHEMA KNOWLEDGE:
                         FROM cte GROUP BY rowid order by rowid""")
 
                 else:
+                    # the relationship words of the form's language (every
+                    # language but Italian): Covers/Fills/Cuts/Abuts are
+                    # «post», their inverses «ante», Same as/Connected to
+                    # «contemp». Before, English words only (and 'Fill').
+                    # (earlier spellings too: Spanish «Le se apoya»…)
+                    from modules.utility.pyarchinit_i18n_stratigraphic import relationship_spellings
+
+                    def _rel_like(indices):
+                        return " OR ".join(
+                            "col LIKE '[''" + t.replace("'", "''") + "'',%'"
+                            for i in indices
+                            for t in relationship_spellings(self.L, i))
                     cur2.execute("""WITH cte AS
                         ( SELECT rowid ,
                        SUBSTR(rapporti,  1, INSTR(rapporti || ';', ';') -1) col,
@@ -20434,18 +20951,16 @@ DATABASE SCHEMA KNOWLEDGE:
                        SUBSTR(rest, 1, INSTR(rest || ';', ';')  -1),
                        SUBSTR(rest, INSTR(rest || ';', ';') + 1)   FROM cte   WHERE LENGTH(rest) > 0 )
                        SELECT
-                       GROUP_CONCAT(CASE 
-                           WHEN col LIKE '[''Covers'',%' OR col LIKE '[''Cuts'',%'
-                           OR col LIKE '[''Fill'',%' OR col LIKE '[''Abuts'',%'
+                       GROUP_CONCAT(CASE
+                           WHEN """ + _rel_like((2, 4, 6, 8)) + """
                            THEN SUBSTR(col, INSTR(col, ',') + 1)
                        END) post,
-                       GROUP_CONCAT(CASE 
-                           WHEN col LIKE '[''Covered by'',%' OR col LIKE '[''Filled by'',%'
-                           OR col LIKE '[''Cut by'',%' OR col LIKE '[''Supports'',%'
+                       GROUP_CONCAT(CASE
+                           WHEN """ + _rel_like((3, 5, 7, 9)) + """
                            THEN SUBSTR(col, INSTR(col, ',') + 1)
                        END) ante,
-                       GROUP_CONCAT(CASE 
-                           WHEN col LIKE '[''Connected to'',%' or col LIKE '[''Same as'',%'
+                       GROUP_CONCAT(CASE
+                           WHEN """ + _rel_like((0, 1)) + """
                            THEN SUBSTR(col, INSTR(col, ',') + 1)
                        END) contemp
                         FROM cte GROUP BY rowid order by rowid""")
@@ -22536,6 +23051,10 @@ DATABASE SCHEMA KNOWLEDGE:
             'Bindet an': 'Bindet an', 'Entspricht': 'Entspricht',
             '>>': '<<', '<<': '>>', '<': '>', '>': '<', '<->': '<->'
         }
+        # every language's reciprocals (es, fr, ca, ro, pt, el, ar, pl …):
+        # before, their relations were skipped without a word
+        from modules.utility.pyarchinit_i18n_stratigraphic import INVERSE_MAP as _ALL_INVERSES
+        conversion_dict = {**_ALL_INVERSES, **conversion_dict}
 
         # Get all records for the site
         search_dict = {'sito': "'" + str(sito_check) + "'"}
@@ -22635,9 +23154,13 @@ DATABASE SCHEMA KNOWLEDGE:
 
                             # Check if the reciprocal relationship exists
                             reciprocal_found = False
+                            # an earlier spelling (Spanish «Le se apoya»…) is
+                            # the same relation as its current word
+                            from modules.utility.pyarchinit_i18n_stratigraphic import (
+                                canonical_relationship as _canon_rel)
                             for check_rapp in rapporti_check:
                                 if (len(check_rapp) >= 4 and
-                                        check_rapp[0] == rapp_converted and
+                                        _canon_rel(check_rapp[0]) == _canon_rel(rapp_converted) and
                                         str(check_rapp[1]) == str(us) and
                                         str(check_rapp[2]) == str(rec.area)):
                                     reciprocal_found = True
@@ -23118,6 +23641,23 @@ DATABASE SCHEMA KNOWLEDGE:
                             # sito, area, int(us), def_stratigrafica, sing_rapp[0], int(sing_rapp[1]))
                 if report != "":
                     report_rapporti1 = report_rapporti1 + report + '\n'
+                # wersja polska: warstwa / wypełnisko / wkop
+                elif self.L == 'pl' and sing_rapp:
+                    from modules.utility.pyarchinit_i18n_stratigraphic import (
+                        is_connected_group, is_cuts_group, is_fills_group,
+                        is_abuts_group, is_supports_group)
+                    rel = sing_rapp[0]
+                    definicja = def_stratigrafica.lower()
+                    zle = ((('warstw' in definicja) and is_connected_group(rel))
+                           or (('wypełnisk' in definicja) and (
+                               is_cuts_group(rel) or is_connected_group(rel)
+                               or is_abuts_group(rel) or is_supports_group(rel)))
+                           or (('wkop' in definicja) and (
+                               is_fills_group(rel) or is_connected_group(rel)
+                               or is_abuts_group(rel) or is_supports_group(rel))))
+                    if zle:
+                        report_rapporti1 += 'Stanowisko: %s, Obszar: %s, JS: %s - %s: %s JS: %s\n' % (
+                            sito, area, us.strip("'"), def_stratigrafica, rel, sing_rapp[1])
 
         self.listWidget_rapp.addItem(report_rapporti1)
 
@@ -26243,7 +26783,8 @@ DATABASE SCHEMA KNOWLEDGE:
             QSizePolicy)
         from qgis.PyQt.QtCore import Qt
         from modules.utility.pyarchinit_i18n_stratigraphic import (
-            RELATIONSHIPS, INVERSE_MAP, get_inverse_relationship)
+            RELATIONSHIPS, INVERSE_MAP, get_inverse_relationship,
+            canonical_relationship)
 
         if not self.DATA_LIST:
             QMessageBox.warning(self,
@@ -26430,7 +26971,7 @@ DATABASE SCHEMA KNOWLEDGE:
                                                 for dr in rows:
                                                     if (dr[1] == str(rec.us) and
                                                         dr[2] == str(rec.area) and
-                                                        dr[0] == inv_rel):
+                                                        canonical_relationship(dr[0]) == canonical_relationship(inv_rel)):
                                                         dup = True
                                                         break
                                                 if not dup:
@@ -26500,7 +27041,8 @@ DATABASE SCHEMA KNOWLEDGE:
                                 for item in parsed_r:
                                     if isinstance(item, (list, tuple)) and len(item) >= 2:
                                         rel_type = str(item[0])
-                                        if rel_type == selected:
+                                        # an earlier spelling (Spanish «Le se apoya»…) too
+                                        if canonical_relationship(rel_type) == selected:
                                             target_us = str(item[1])
                                             target_area = str(item[2]) if len(item) > 2 else str(rec.area)
                                             target_sito = str(item[3]) if len(item) > 3 else str(rec.sito)
@@ -26563,7 +27105,7 @@ DATABASE SCHEMA KNOWLEDGE:
                         if not isinstance(rapporti_list, list):
                             continue
                         for rapp in rapporti_list:
-                            if isinstance(rapp, list) and len(rapp) >= 2 and str(rapp[0]) == selected:
+                            if isinstance(rapp, list) and len(rapp) >= 2 and canonical_relationship(str(rapp[0])) == selected:
                                 filtered.append(rec)
                                 break
                     except:
@@ -26586,7 +27128,7 @@ DATABASE SCHEMA KNOWLEDGE:
                             if not isinstance(rapporti_list, list):
                                 continue
                             for rapp in rapporti_list:
-                                if isinstance(rapp, list) and len(rapp) >= 2 and str(rapp[0]) == inverse_rel:
+                                if isinstance(rapp, list) and len(rapp) >= 2 and canonical_relationship(str(rapp[0])) == canonical_relationship(inverse_rel):
                                     filtered.append(rec)
                                     break
                         except:

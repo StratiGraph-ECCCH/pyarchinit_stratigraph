@@ -37,8 +37,41 @@ from typing import Any, Callable, Dict, Optional
 LOOPBACK_PATH = "/"
 
 
+#: What went wrong with a node, for the window to act on (15 Dec 2026, task
+#: «fallback offline»): ``offline`` — the node could not be reached (no
+#: network, node down, timeout): the session is kept, the work stays in the
+#: database and goes up at the next compare; ``signed_out`` — the node no
+#: longer accepts this identity (401, renewal refused): sign in again;
+#: ``refused`` — the node answered no to this request; ``error`` — anything else.
+OFFLINE, SIGNED_OUT, REFUSED, ERROR = "offline", "signed_out", "refused", "error"
+
+
 class NodeError(RuntimeError):
-    """A node answered no, or could not be reached — worded for a person."""
+    """A node answered no, or could not be reached — worded for a person.
+    ``kind``: one of OFFLINE, SIGNED_OUT, REFUSED, ERROR."""
+
+    def __init__(self, message: str, *, kind: str = ERROR):
+        super().__init__(message)
+        self.kind = kind
+
+
+def error_kind(exc: BaseException) -> str:
+    """OFFLINE, SIGNED_OUT, REFUSED or ERROR for any exception a talk with a
+    node can raise: ours, s3dgraphy's ``RoomError``, urllib's, a socket's."""
+    if isinstance(exc, NodeError):
+        return exc.kind
+    status = getattr(exc, "status", None) or getattr(exc, "code", None)
+    if isinstance(status, int):
+        return SIGNED_OUT if status == 401 else REFUSED
+    try:
+        from s3dgraphy.room_import.errors import RoomError
+    except ImportError:                                     # library absent
+        RoomError = ()                                      # noqa: N806
+    if RoomError and isinstance(exc, RoomError):
+        return OFFLINE if str(exc).startswith("could not reach") else REFUSED
+    if isinstance(exc, (urllib.error.URLError, OSError)):  # incl. timeouts, refused sockets
+        return OFFLINE
+    return ERROR
 
 
 def trust_ca_file(path: str) -> None:
@@ -67,9 +100,12 @@ def _json(request: urllib.request.Request, timeout: float = 30.0) -> Dict[str, A
             detail = json.loads(detail).get("detail") or detail
         except (ValueError, AttributeError):
             pass
-        raise NodeError(f"{request.full_url} → {exc.code}: {detail}") from None
+        raise NodeError(f"{request.full_url} → {exc.code}: {detail}",
+                        kind=SIGNED_OUT if exc.code == 401 else REFUSED) from None
     except urllib.error.URLError as exc:
-        raise NodeError(f"{request.full_url} unreachable: {exc.reason}") from None
+        raise NodeError(f"{request.full_url} unreachable: {exc.reason}", kind=OFFLINE) from None
+    except OSError as exc:                               # a timeout while reading
+        raise NodeError(f"{request.full_url} unreachable: {exc}", kind=OFFLINE) from None
 
 
 def node_base(url: str) -> str:
@@ -102,6 +138,58 @@ def client_of(config: Dict[str, Any], preferred: Optional[str] = None) -> str:
     if isinstance(named, dict) and named.get(PYARCHINIT_CLIENT):
         return str(named[PYARCHINIT_CLIENT])
     return str(config.get("native_client_id") or config.get("client_id") or "")
+
+
+def local_speaks() -> Dict[str, Any]:
+    """What this pyArchInit speaks: em.json, datamodel and connector API of
+    the s3dgraphy it carries (the same triple a node declares in ``speaks``)."""
+    try:
+        from s3dgraphy.contract.connector import current_versions
+        return current_versions().as_dict()
+    except Exception:                                    # an older s3dgraphy, or none
+        return {}
+
+
+def probe(node: str, *, client_id: Optional[str] = None, timeout: float = 10.0,
+          clock: Callable[[], float] = None) -> Dict[str, Any]:
+    """«Test the node» (Task 3.4), without signing in: is it there, what is
+    it, can one sign in, which client, what it offers, and whether it speaks
+    what this pyArchInit speaks. Raises :class:`NodeError` when the node does
+    not answer ``/v1/node`` (OFFLINE, REFUSED …: the caller says it as for any
+    other exchange). Sign-in problems are reported in the answer, not raised:
+    a node can be read before one can sign in to it."""
+    import time
+    clock = clock or time.monotonic
+    base = node_base(node)
+    started = clock()
+    info = _json(urllib.request.Request(base + "/v1/node",
+                                        headers={"Accept": "application/json"}), timeout)
+    out: Dict[str, Any] = {
+        "node": base,
+        "ms": int(round((clock() - started) * 1000)),
+        "service": info.get("service") or "?",
+        "version": info.get("version") or "?",
+        "name": info.get("name") or "",
+        "kind": info.get("kind") or "",
+        "auth": info.get("auth") or "",
+        "offers": [{"name": o.get("name"), "label": o.get("label") or o.get("name"),
+                    "state": o.get("state") or "?"} for o in info.get("offers") or []],
+    }
+    theirs, ours = info.get("speaks") or {}, local_speaks()
+    out["speaks"] = {key: {"node": theirs.get(key), "here": ours.get(key),
+                           "same": theirs.get(key) == ours.get(key)}
+                     for key in ("emjson", "datamodel", "connector_api")
+                     if theirs.get(key) or ours.get(key)}
+    try:
+        config = auth_config(base, timeout)
+        out["sign_in"] = True
+        out["client"] = client_of(config, client_id)
+        named = config.get("native_clients")
+        out["pyarchinit_client"] = bool(isinstance(named, dict) and named.get(PYARCHINIT_CLIENT))
+    except NodeError as exc:
+        out["sign_in"] = False
+        out["sign_in_why"] = str(exc)
+    return out
 
 
 def pkce_pair() -> tuple:
@@ -225,7 +313,10 @@ class NodeSession:
     refresh token it gives with it lives the session. ``access_token()`` is
     what every call asks for: the current token, or a renewed one when fewer
     than ``margin`` seconds are left. A refused renewal (session ended on the
-    node, refresh token revoked) is said as «sign in again», never retried.
+    node, refresh token revoked) is said as «sign in again», never retried,
+    and ends the session (``ended``). A renewal that cannot reach the node is
+    OFFLINE and keeps the session: the refresh token may still be good when
+    the network is back.
     """
 
     def __init__(self, node: str, tokens: Dict[str, Any], *, config: Optional[Dict[str, Any]] = None,
@@ -237,6 +328,7 @@ class NodeSession:
         self.client_id = client_id or client_of(self.config)
         self.margin = margin
         self.renewals = 0
+        self.ended = False
         self._take(tokens)
 
     def _take(self, tokens: Dict[str, Any]) -> None:
@@ -259,14 +351,20 @@ class NodeSession:
     def access_token(self) -> str:
         if self.expires_in() > self.margin:
             return self._access
-        if not self._refresh:
+        if self.ended or not self._refresh:
+            self.ended = True
             raise NodeError("the access token expired and the node gave no refresh token: "
-                            "sign in again")
+                            "sign in again", kind=SIGNED_OUT)
         try:
             tokens = refresh_tokens(self.config, refresh_token=self._refresh,
                                     client_id=self.client_id)
         except NodeError as exc:
-            raise NodeError(f"the session on the node ended ({exc}): sign in again") from None
+            if exc.kind == OFFLINE:
+                raise NodeError(f"the node cannot be reached to renew the access ({exc})",
+                                kind=OFFLINE) from None
+            self.ended = True
+            raise NodeError(f"the session on the node ended ({exc}): sign in again",
+                            kind=SIGNED_OUT) from None
         self._take(tokens)
         self.renewals += 1
         return self._access
@@ -276,6 +374,22 @@ def whoami(node: str, token: str) -> Dict[str, Any]:
     """Who this token says you are, on this node (and whether you may create rooms)."""
     return _json(urllib.request.Request(
         f"{node_base(node)}/v1/whoami", headers={"Authorization": f"Bearer {token}"}))
+
+
+def people_names(node: str, room: str, token: str, since: str) -> Dict[str, str]:
+    """``{orcid: name}`` of the people who wrote in ``room`` after ``since``,
+    as the node knows them (``/changes?detail=1``, stratigraph-server dev148+).
+    A node that does not give names, or does not answer, gives ``{}``: the
+    window then shows the ORCID, as before."""
+    query = urllib.parse.urlencode({"since": since or "", "detail": "1"})
+    try:
+        answer = _json(urllib.request.Request(
+            f"{node_base(node)}/v1/rooms/{urllib.parse.quote(room, safe='')}/changes?{query}",
+            headers={"Authorization": f"Bearer {token}"}))
+    except NodeError:
+        return {}
+    people = answer.get("people") if isinstance(answer, dict) else None
+    return {str(k): str(v) for k, v in (people or {}).items() if k and v}
 
 
 #: files that are a whole database: never uploaded, only referenced. The site's
@@ -338,6 +452,16 @@ def send_site(connection_url: str, site: str, *, node: str, room: str, token: st
     kept = database_rows(run["plan"]["rows"])
     if kept:
         RI.apply_choices(run, per_item=kept)
+    provenance_report = None
+    if media and not dry_run:
+        # each file WITH its story first (POST …/objects, em-bucket-dtc/1): the
+        # room import below then finds the bytes there and uploads nothing
+        try:
+            from .media_provenance import deposit_site
+            provenance_report = deposit_site(em_json, connection_url, site,
+                                             node=node, room=room, token=token)
+        except Exception as e:  # noqa: BLE001 — the stories never stop the site
+            provenance_report = {"error": f"{type(e).__name__}: {e}"}
     if dry_run:
         report = RI.plan_report(run)
         report["requests"] = nodeio.seen_requests()
@@ -348,7 +472,7 @@ def send_site(connection_url: str, site: str, *, node: str, room: str, token: st
     from .room_checks import ambiguous_numbers
     report["ambiguous_numbers"] = ambiguous_numbers(connection_url, site)
     report.update({"em_json": em_json, "nodes": n_nodes, "edges": n_edges,
-                   "export_warnings": list(warnings or []), "media": media_report, "plans": plans_report, "records": records_report,
+                   "export_warnings": list(warnings or []), "media": media_report, "plans": plans_report, "provenance": provenance_report, "records": records_report,
                    "kept_as_reference": sorted(
                        row.get("path") for row in run["plan"]["rows"] if row["id"] in kept)})
     seeded = report.get("seeded") or {}

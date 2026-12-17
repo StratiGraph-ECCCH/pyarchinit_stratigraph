@@ -61,7 +61,9 @@ class PyArchInitPlugin(object):
                    'SITE_SET': ''
                   }
     # Positive values for EXPERIMENTAL setting in all supported languages
-    EXPERIMENTAL_YES_VALUES = ('Si', 'Yes', 'Ja', 'Oui', 'Sí', 'نعم', 'Sì')
+    # (since 5.26.0 the dialog saves 'Si'/'No'; the others are what earlier
+    # versions saved — keep in step with modules/utility/combo_codes.py)
+    EXPERIMENTAL_YES_VALUES = ('Si', 'Yes', 'Ja', 'Oui', 'Sí', 'نعم', 'Sì', 'Ναι', 'Sim', 'Tak', 'Da')
 
     def is_experimental_enabled(self):
         """Check if experimental features are enabled, regardless of language setting."""
@@ -190,6 +192,7 @@ class PyArchInitPlugin(object):
             'ro': "Acces Refuzat",
             'pt': "Acesso Negado",
             'el': "Apagoreusi Prosvaseos",
+            'pl': "Odmowa dostępu",
         }
 
         _msgs = {
@@ -233,6 +236,9 @@ class PyArchInitPlugin(object):
                    "Mono oi christes me rolo 'admin' i 'responsabile' mporoun na prosvasoun "
                    "se afti ti leitourgia.\n\n"
                    "Epikoinoniste me ton diacheiristi systimatos gia na zitisete prosvasi."),
+            'pl': ("Nie masz uprawnień wymaganych do zarządzania wykopaliskami.\n\n"
+                   "Dostęp do tej funkcji mają tylko użytkownicy z rolą 'admin' lub 'responsabile'.\n\n"
+                   "Skontaktuj się z administratorem systemu, aby poprosić o dostęp."),
         }
 
         title = _titles.get(l, _titles['en'])
@@ -263,6 +269,7 @@ class PyArchInitPlugin(object):
         'ro': 'ro_RO',  # Romanian
         'pt': 'pt_PT',  # Portuguese
         'el': 'el_GR',  # Greek
+        'pl': 'pl_PL',  # Polish
     }
 
     def __init__(self, iface):
@@ -2714,16 +2721,18 @@ class PyArchInitPlugin(object):
                     "PyArchInit", Qgis.MessageLevel.Info)
                 return
 
-            from .scripts.rust_installer import check_rust_available
-            available, version = check_rust_available()
-            if available:
+            from .modules import _rust_bridge
+            module = _rust_bridge.load_core()
+            if module is not None:
                 QgsMessageLog.logMessage(
-                    f"Rust acceleration: active (v{version})",
+                    "Rust acceleration: active (v%s, %s)" % (
+                        getattr(module, '__version__', '?'),
+                        os.path.basename(str(_rust_bridge.loaded_from))),
                     "PyArchInit", Qgis.MessageLevel.Info)
             else:
                 QgsMessageLog.logMessage(
-                    "Rust acceleration: not installed "
-                    "(optional - install via Settings > Rust Acceleration)",
+                    "Rust acceleration: not available, Python code in use "
+                    "(%s)" % _rust_bridge.last_error,
                     "PyArchInit", Qgis.MessageLevel.Info)
         except Exception as e:
             QgsMessageLog.logMessage(

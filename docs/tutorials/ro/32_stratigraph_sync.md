@@ -231,7 +231,7 @@ Incepand cu versiunea **5.14.0-alpha**, butonul **Trimite situl într-o cameră.
 ### Procedura pas cu pas
 
 1. In panoul **StratiGraph Sync**, apasati **Trimite situl într-o cameră...**
-2. **Nod**: adresa nodului, de exemplu `https://nod.example.org/em`. Este retinuta intre sesiuni.
+2. **Nod**: adresa nodului, de exemplu `https://nod.example.org/em`. Este retinuta intre sesiuni. **Testează nodul** verifică adresa înainte de autentificare: arată versiunea și tipul nodului (de teren sau instituțional), dacă vorbește aceeași limbă ca acest pyArchInit (formatul em.json și modelul de date; dacă nu, trebuie actualizat cel rămas în urmă), dacă te poți autentifica și ce servicii oferă (Catalog, imagini…).
 3. **Sit**: alegeti situl. **Id-ul camerei** si **Titlul camerei** se completeaza din numele sitului si pot fi modificate; id-ul camerei este un singur cuvant, fara spatii.
 4. Apasati **Autentificare...**: pagina de autentificare a nodului se deschide in browser. Autentificati-va cu contul propriu si reveniti in QGIS: randul **Identitate** arata numele si daca puteti crea camere. Dacă nodul are un client Keycloak dedicat pyArchInit, numele lui se pune în setarea QGIS `pyArchInit/stratigraph/client_id`; altfel se folosește clientul indicat de nod.
 5. Optional: **Doar plan** arata ce s-ar trimite fara sa scrie nimic pe nod.
@@ -287,6 +287,19 @@ Fotografiile, videoclipurile, modelele 3D si documentele legate de fisele US cal
 
 > **Fig. 10**: O fotografie adaugata la US 3 dupa trimiterea sitului: comparatia o gaseste si Trimite modificările incarca fisierul si legatura
 
+### Proveniența fișierelor media: autor, licență, dată
+
+Fiecare fișier ajunge în cameră cu fișa sa de proveniență (profilul `em-bucket-dtc/1`): cine l-a făcut, sub ce licență, când. Nu se completează fișier cu fișier: se setează o dată pe sit, iar drag and drop rămâne ca întotdeauna.
+
+1. În **fișa Sit** (sau în fereastra camerei) apasă **Proveniența fișierelor media…** și indică **fotograful implicit** (cu ORCID, dacă există) și **licența** sitului, de exemplu `CC-BY-4.0`. **Aplică acum fișierelor fără valori** le scrie imediat în fișierele care nu au.
+2. La trimitere, fiecare fișier fără valori proprii le preia pe cele ale sitului. **Autorul** și **data** scrise de aparat (EXIF) au prioritate; o fotografie fără dată primește data fișei UE, iar fișa o declară. Valorile folosite se scriu în fișier, astfel încât o licență schimbată ulterior nu o schimbă pe cea a fișierelor deja depuse.
+3. Excepțiile (fotografiile unui coleg, imagini de arhivă) se corectează din **Media Manager**: selectează miniaturile, clic dreapta, **Proveniența fișierelor media…**. Se scriu doar câmpurile completate. Pentru o imagine descărcată indică URL-ul sau DOI-ul: este declarată ca „descărcare”.
+4. Planurile de săpătură pleacă drept desene de teren, cu licența sitului și data planului (sau a fișei UE).
+
+Dacă situl nu are licență, **Trimite situl** o spune înainte de pornire: fără licență nodul refuză fișa, iar acele fișiere ajung fără proveniență. **Adu din cameră** recitește de pe nod autorul, licența și data fișierelor noi și le scrie în baza de date. Pe un nod cu s3dgraphy 1.6.0.dev195 sau mai nou, autorul fără ORCID este înregistrat cu numele; pe un nod mai vechi rămâne un nume în nota lotului.
+
+**Corectează proveniența pe nod** (fereastra camerei, după autentificare): ce a primit deja nodul nu se schimbă dacă trimiți din nou același fișier. Dacă schimbi în baza de date licența sau autorul unui fișier media deja depus, ori adaugi un ORCID, acest buton compară baza de date cu nodul, arată pentru fiecare fișier ce s-ar schimba și, dacă confirmi, trimite un act de atribuire semnat de tine, cu data de azi. Se corectează doar câmpurile completate: un câmp gol nu retrage nimic de pe nod. Pe un nod mai vechi de dev195 un autor fără ORCID nu poate fi corectat, iar fereastra o spune.
+
 ### Sincronizare cu memorie
 
 După prima **Adu din cameră** (sau prima **Trimite situl**) pyArchInit își amintește camera așa cum era în acel moment: *baza* comună, salvată în folderul `stratigraph_rooms` din home-ul pyArchInit, câte una pentru fiecare bază de date, sit și cameră. De atunci:
@@ -309,7 +322,7 @@ Unitățile pe care aducerea le lasă deoparte intenționat (continuitățile CO
 
 Butonul **Ce s-a schimbat în cameră** (fereastra camerei, după autentificare) arată modificările ajunse în cameră **după ultima ta «Trimite situl» sau «Adu din cameră»**, scrise așa cum se citește o fișă:
 
-- sus, câte **modificări**, pe câte **unități**, de la câte **persoane**, și cine a scris (tu sau ORCID-ul unui coleg), cu ora ultimei modificări;
+- sus, câte **modificări**, pe câte **unități**, de la câte **persoane**, și cine a scris (tu sau numele unui coleg, dacă nodul îl cunoaște, altfel ORCID-ul lui), cu ora ultimei modificări;
 - **o fișă pe unitate** (US 2 · zona 1): pentru fiecare câmp numele din fișa US, **valoarea veche tăiată → valoarea nouă îngroșată**, cine și când; relațiile ca formulări ale fișei («＋ US 6 acoperă US 8»); fotografiile adăugate; unitățile noi;
 - pentru fiecare modificare o stare colorată: **De descărcat** (aici este încă valoarea veche), **Deja în baza ta de date**, **Schimbat și de tine** (aici este o a treia valoare, arătată dedesubt: «la tine acum: …»).
 
@@ -318,6 +331,30 @@ Fereastra doar citește: nu scrie nimic, nici aici, nici pe nod. Ca să aduci mo
 ![Ce s-a schimbat în cameră](images/32_stratigraph_sync/11_room_changes.png)
 
 > **Fig. 12**: Fereastra «Ce s-a schimbat în cameră»: trei unități, un conflict la culoare, o relație adăugată
+
+### Rezultatul trimiterii, fișă cu fișă
+
+După **Trimite situl** sau **Trimite modificările**, jurnalul spune câte operații a preluat camera. Dacă ceva nu a mers cum era de așteptat, se deschide separat tabelul **Rezultatul trimiterii, fișă cu fișă**: fiecare rând dă fișa (US 12), ce (un câmp, o relație, o fișă nouă), rezultatul și de ce. De exemplu: *în cameră există o valoare mai nouă*, *fișa nu mai este în cameră*, *limbă nevalidă*, *profilul tău nu poate scrie asta în cameră*. Apar și câmpurile în care **valoarea ta a înlocuit-o pe a unui coleg**, cu cine, când și valoarea care nu mai există. Operațiile pe care camera le avea deja sunt doar numărate. **Copiază tabelul** îl pune în clipboard, pentru a-l lipi într-o foaie de calcul sau un mesaj.
+
+Ce nu a acceptat camera rămâne o modificare locală: reapare la următorul **Compară cu camera**.
+
+### Fără rețea sau cu accesul expirat
+
+Munca este mereu în baza de date; camera este doar destinația ei. Dacă nodul nu răspunde (fără rețea, nod oprit), fereastra spune asta, păstrează accesul și marchează camera **în așteptare**: înregistrarea continuă. Dacă nodul nu mai acceptă accesul, fereastra închide sesiunea și cere o nouă autentificare. În ambele cazuri nu se pierde nimic și nu trebuie refăcut nimic: când revine rețeaua, **Compară cu camera** găsește modificările de trimis.
+
+Panoul StratiGraph listează sub butonul său camerele în așteptare și, când revine conexiunea, scrie asta în jurnalul de activitate. Marcajul dispare la primul schimb reușit cu camera.
+
+### Căutarea în Catalogul nodului
+
+**Catalogul** este lista studiilor publicate pe un nod StratiGraph. În fereastra camerei, **Caută în Catalog…** deschide o fereastră care caută deja numele sitului; se pot schimba textul (titluri, autori și locuri), licența, tipul (sit sau peisaj) și vizualizarea (listă sau **pe geamăn digital**: o campanie lângă alta pe același monument). Pentru fiecare studiu tabelul arată codul, titlul, locul, datele, autorii cu ORCID, licența și **cine îl vede**.
+
+- **Citește în browser** deschide studiul ca poveste, pe pagina Catalogului.
+- **Descarcă em.json…** salvează studiul, fișierul pe care îl deschid EMStudio, EM Tools și pyArchInit.
+- **Importă în pyArchInit…** îl descarcă și deschide importul em.json din pyArchInit cu acest fișier și cu numele sitului deja propus: **Anteprima** (previzualizare), apoi **Applica** (aplică). Fotografiile și modelele 3D rămân pe nod.
+
+**Gemeni digitali** întreabă registrul Catalogului: există deja un geamăn digital pentru ce sapi? Registrul sugerează, nu obligă niciodată, și spune ce registre a întrebat. După autentificare, fereastra camerei întreabă singură și, dacă Catalogul cunoaște un geamăn asemănător sitului, îl scrie în jurnal.
+
+Cine vede ce decide Catalogul. Fără autentificare se văd doar studiile publice; după **Autentificare** în fereastra camerei se văd și fișele studiilor restricționate, dar conținutul unui studiu care nu e public se deschide doar celor cu un rol în camera lui. Fereastra spune în care dintre cele două cazuri ești.
 
 ### Geometrii: sit, sondaje, zone și tăieturi
 

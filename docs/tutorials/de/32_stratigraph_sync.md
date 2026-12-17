@@ -231,7 +231,7 @@ Ab Version **5.14.0-alpha** bringt die Schaltflaeche **Fundstelle an einen Raum 
 ### Schritt-fuer-Schritt-Anleitung
 
 1. Im Panel **StratiGraph Sync** auf **Fundstelle an einen Raum senden...** klicken.
-2. **Knoten**: die Adresse des Knotens, zum Beispiel `https://knoten.example.org/em`. Sie wird zwischen den Sitzungen gespeichert.
+2. **Knoten**: die Adresse des Knotens, zum Beispiel `https://knoten.example.org/em`. Sie wird zwischen den Sitzungen gespeichert. **Knoten testen** prüft die Adresse vor der Anmeldung: Version und Art des Knotens (Grabungs- oder institutioneller Knoten), ob er dieselbe Sprache wie dieses pyArchInit spricht (em.json-Format und Datenmodell; wenn nicht, muss aktualisiert werden, wer zurückliegt), ob man sich anmelden kann und welche Dienste er anbietet (Katalog, Bilder…).
 3. **Fundstelle**: die Fundstelle waehlen. **Raum-ID** und **Raumtitel** werden aus dem Namen der Fundstelle ausgefuellt und koennen geaendert werden; die Raum-ID ist ein Wort ohne Leerzeichen.
 4. Auf **Anmelden...** klicken: die Anmeldeseite des Knotens oeffnet sich im Browser. Mit dem eigenen Konto anmelden und zu QGIS zurueckkehren: die Zeile **Identität** zeigt den Namen und ob Raeume erstellt werden duerfen. Hat der Knoten einen eigenen Keycloak-Client für pyArchInit, gehört sein Name in die QGIS-Einstellung `pyArchInit/stratigraph/client_id`; sonst wird der vom Knoten genannte Client verwendet.
 5. Optional: **Nur planen** zeigt, was gesendet wuerde, ohne etwas auf dem Knoten zu schreiben.
@@ -287,6 +287,19 @@ Fotos, Videos, 3D-Modelle und Dokumente, die mit SE-Datensaetzen verknuepft sind
 
 > **Fig. 10**: Ein Foto, das nach dem Senden der Fundstelle zur SE 3 hinzugefuegt wurde: der Vergleich findet es und Änderungen senden laedt Datei und Verknuepfung hoch
 
+### Herkunft der Medien: Autor, Lizenz, Datum
+
+Jede Datei erreicht den Raum mit ihrem Herkunftsdatensatz (Profil `em-bucket-dtc/1`): wer sie gemacht hat, unter welcher Lizenz, wann. Nichts wird Medium für Medium ausgefüllt: Es wird einmal pro Fundstelle festgelegt, und Drag and Drop bleibt wie immer.
+
+1. Im **Formular Fundstelle** (oder im Raumfenster) auf **Herkunft der Medien…** klicken und den **Standard-Fotografen** (mit ORCID, falls vorhanden) und die **Lizenz** der Fundstelle angeben, zum Beispiel `CC-BY-4.0`. **Jetzt auf Medien ohne Werte anwenden** schreibt sie sofort in die Medien, die keine haben.
+2. Beim Senden übernimmt jedes Medium ohne eigene Werte die der Fundstelle. **Autor** und **Datum** aus der Kamera (EXIF) haben Vorrang; ein Foto ohne Datum erhält das Datum des SE-Formulars, und der Datensatz sagt es. Die verwendeten Werte werden in das Medium geschrieben, damit eine später geänderte Lizenz die bereits hinterlegter Dateien nicht ändert.
+3. Ausnahmen (Fotos eines Kollegen, Archivbilder) werden im **Media Manager** korrigiert: Miniaturen auswählen, Rechtsklick, **Herkunft der Medien…**. Nur ausgefüllte Felder werden geschrieben. Für ein heruntergeladenes Bild URL oder DOI angeben: Es wird als «Download» erklärt.
+4. Grabungspläne gehen als Feldzeichnungen, mit der Lizenz der Fundstelle und dem Datum des Plans (oder des SE-Formulars).
+
+Hat die Fundstelle keine Lizenz, sagt **Fundstelle senden** es vor dem Start: Ohne Lizenz lehnt der Knoten den Datensatz ab, und diese Dateien kommen ohne Herkunft an. **Aus dem Raum holen** liest Autor, Lizenz und Datum der neuen Medien vom Knoten zurück und schreibt sie in die Datenbank. Auf einem Knoten mit s3dgraphy 1.6.0.dev195 oder neuer wird ein Autor ohne ORCID mit seinem Namen erfasst; auf einem älteren Knoten bleibt er ein Name in der Notiz des Loses.
+
+**Herkunft auf dem Knoten korrigieren** (Raumfenster, nach der Anmeldung): Was der Knoten schon erhalten hat, ändert sich nicht, wenn dieselbe Datei erneut gesendet wird. Wenn du die Lizenz oder den Autor eines bereits hinterlegten Mediums änderst oder eine ORCID ergänzt, vergleicht diese Schaltfläche die Datenbank mit dem Knoten, zeigt Medium für Medium, was sich ändern würde, und sendet nach deiner Bestätigung einen von dir signierten Zuschreibungsakt mit dem heutigen Datum. Korrigiert werden nur ausgefüllte Felder: Ein leeres Feld zieht auf dem Knoten nichts zurück. Auf einem Knoten älter als dev195 lässt sich ein Autor ohne ORCID nicht korrigieren, und das Fenster sagt es.
+
 ### Synchronisation mit Gedächtnis
 
 Nach dem ersten **Aus dem Raum holen** (oder dem ersten **Fundstelle senden**) merkt sich pyArchInit den Raum, wie er in diesem Moment war: die gemeinsame *Basis*, gespeichert im Ordner `stratigraph_rooms` des pyArchInit-Home, eine pro Datenbank, Fundstelle und Raum. Von da an:
@@ -309,7 +322,7 @@ Einheiten, die das Holen absichtlich auslässt (erzeugte Kontinuitätseinheiten 
 
 Die Schaltfläche **Was sich im Raum geändert hat** (Raumfenster, nach der Anmeldung) zeigt die Änderungen, die **nach deinem letzten «Fundstelle senden» oder «Aus dem Raum holen»** im Raum ankamen, so geschrieben, wie man ein Formular liest:
 
-- oben, wie viele **Änderungen**, an wie vielen **Einheiten**, von wie vielen **Personen**, und wer geschrieben hat (du oder die ORCID einer Kollegin/eines Kollegen) mit der Zeit der letzten Änderung;
+- oben, wie viele **Änderungen**, an wie vielen **Einheiten**, von wie vielen **Personen**, und wer geschrieben hat (du oder der Name einer Kollegin/eines Kollegen, wenn der Knoten ihn kennt, sonst die ORCID) mit der Zeit der letzten Änderung;
 - **eine Karte pro Einheit** (US 2 · Bereich 1): für jedes Feld der Name aus dem SE-Formular, der **alte Wert durchgestrichen → der neue Wert fett**, wer und wann; Beziehungen als Einträge des Formulars («＋ US 6 bedeckt US 8»); hinzugefügte Fotos; neue Einheiten;
 - für jede Änderung ein farbiger Zustand: **Abzurufen** (hier steht noch der alte Wert), **Schon in deiner Datenbank**, **Auch von dir geändert** (hier steht ein dritter Wert, darunter gezeigt: «bei dir jetzt: …»).
 
@@ -318,6 +331,30 @@ Das Fenster liest nur: es schreibt nichts, weder hier noch auf dem Knoten. Um di
 ![Was sich im Raum geändert hat](images/32_stratigraph_sync/11_room_changes.png)
 
 > **Fig. 12**: Das Fenster «Was sich im Raum geändert hat»: drei Einheiten, ein Konflikt bei der Farbe, eine hinzugefügte Beziehung
+
+### Ergebnis des Sendens, Datensatz für Datensatz
+
+Nach **Fundstelle senden** oder **Änderungen senden** sagt das Protokoll, wie viele Operationen der Raum übernommen hat. Lief etwas nicht wie erwartet, öffnet sich separat die Tabelle **Ergebnis des Sendens, Datensatz für Datensatz**: jede Zeile nennt den Datensatz (US 12), was (ein Feld, eine Beziehung, ein neuer Datensatz), das Ergebnis und warum. Zum Beispiel: *im Raum gibt es einen neueren Wert*, *der Datensatz ist nicht mehr im Raum*, *keine gültige Sprache*, *dein Profil darf das im Raum nicht schreiben*. Sie zeigt auch die Felder, in denen **dein Wert den einer Kollegin oder eines Kollegen ersetzt hat**, mit wer, wann und dem Wert, der nicht mehr da ist. Operationen, die der Raum schon hatte, werden nur gezählt. **Tabelle kopieren** legt sie in die Zwischenablage, zum Einfügen in eine Tabelle oder Nachricht.
+
+Was der Raum nicht angenommen hat, bleibt eine lokale Änderung: Sie erscheint beim nächsten **Mit dem Raum vergleichen** wieder.
+
+### Ohne Netz oder mit abgelaufener Anmeldung
+
+Die Arbeit ist immer in der Datenbank; der Raum ist nur ihr Ziel. Antwortet der Knoten nicht (kein Netz, Knoten aus), sagt das Fenster es, behält die Anmeldung und markiert den Raum als **wartend**: die Aufnahme geht weiter. Akzeptiert der Knoten die Anmeldung nicht mehr, beendet das Fenster die Sitzung und bittet um eine neue Anmeldung. In beiden Fällen geht nichts verloren und nichts muss wiederholt werden: Ist das Netz zurück, findet **Mit dem Raum vergleichen** die zu sendenden Änderungen.
+
+Das StratiGraph-Panel listet die wartenden Räume unter seiner Schaltfläche auf und schreibt ins Aktivitätsprotokoll, wenn die Verbindung zurückkommt. Die Markierung verschwindet beim ersten erfolgreichen Austausch mit dem Raum.
+
+### Im Katalog des Knotens suchen
+
+Der **Katalog** listet die auf einem StratiGraph-Knoten veröffentlichten Studien. Im Raumfenster öffnet **Im Katalog suchen…** ein Fenster, das bereits nach dem Namen der Fundstelle sucht; Text (Titel, Autoren und Orte), Lizenz, Art (Fundstelle oder Landschaft) und Ansicht (Liste oder **nach digitalem Zwilling**: eine Kampagne neben der anderen am selben Denkmal) lassen sich ändern. Für jede Studie zeigt die Tabelle Kürzel, Titel, Ort, Daten, Autoren mit ORCID, Lizenz und **wer sie sieht**.
+
+- **Im Browser lesen** öffnet die Studie als Erzählung auf der Seite des Katalogs.
+- **em.json herunterladen…** speichert die Studie, die Datei, die EMStudio, EM Tools und pyArchInit öffnen.
+- **In pyArchInit importieren…** lädt sie herunter und öffnet den em.json-Import von pyArchInit mit dieser Datei und vorgeschlagenem Fundstellennamen: **Anteprima** (Vorschau), dann **Applica** (anwenden). Fotos und 3D-Modelle bleiben auf dem Knoten.
+
+**Digitale Zwillinge** fragt das Register des Katalogs: Gibt es schon einen digitalen Zwilling für das, was du ausgräbst? Das Register schlägt vor, es verpflichtet nie, und sagt, welche Register es gefragt hat. Nach der Anmeldung fragt das Raumfenster von selbst und schreibt ins Protokoll, wenn der Katalog einen ähnlichen Zwilling kennt.
+
+Wer was sieht, entscheidet der Katalog. Ohne Anmeldung nur öffentliche Studien; nach **Anmelden** im Raumfenster auch die Karten eingeschränkter Studien, aber der Inhalt einer nicht öffentlichen Studie öffnet sich nur mit einer Rolle in ihrem Raum. Das Fenster sagt, welcher Fall vorliegt.
 
 ### Geometrien: Fundstelle, Sondagen, Areale und Eingriffe
 
@@ -385,7 +422,7 @@ Das Standard-Konnektivitaetspruefintervall betraegt **30 Sekunden**. Dies kann e
 - Stellen Sie sicher, dass Sie PyArchInit Version **5.0.2-alpha** oder neuer verwenden
 - Pruefen Sie, ob die StratiGraph Sync-Schaltflaeche in der Werkzeugleiste sichtbar ist
 - Versuchen Sie, die Schaltflaeche aus- und wieder einzuschalten
-- Pruefen Sie **Sketchy** -> **Sketchy** in QGIS, ob das Dock-Widget aufgelistet ist
+- Pruefen Sie **Ansicht** -> **Bedienfelder** in QGIS, ob das Dock-Widget aufgelistet ist
 
 ### Die Verbindungsanzeige zeigt immer "Offline"
 

@@ -300,10 +300,17 @@ def is_epoch(node) -> bool:
 
 
 def epoch_key(node) -> Optional[Tuple[str, str]]:
-    """(periodo, fase) di un'epoca scritta da pyArchInit: dagli attributi
-    o dall'id ``epoch_<periodo>_<fase>``. ``None`` per un'epoca di EMStudio."""
-    attrs = getattr(node, "attributes", None) or {}
-    periodo, fase = attrs.get("periodo"), attrs.get("fase")
+    """(periodo, fase) di un'epoca scritta da pyArchInit: dagli attributi,
+    dai dati (un'epoca letta da un em.json o da una stanza li tiene lì) o
+    dall'id ``epoch_<periodo>_<fase>``. ``None`` per un'epoca di EMStudio.
+
+    Dati prima dell'id: da s3Dgraphy#49 (15 dic 2026) l'id di un'epoca è il
+    ``node_uuid`` della sua riga e non dice più periodo e fase."""
+    periodo = fase = None
+    for bag in (getattr(node, "attributes", None), getattr(node, "data", None)):
+        if isinstance(bag, dict) and bag.get("periodo") not in (None, ""):
+            periodo, fase = bag.get("periodo"), bag.get("fase")
+            break
     if periodo is None:
         m = _EPOCH_ID.match(str(getattr(node, "node_id", "") or ""))
         if m:
@@ -520,6 +527,17 @@ def inverse_rapporto(segno: str) -> Optional[str]:
             if j >= len(termini):
                 return None
             return termini[j].lower() if minuscolo else termini[j]
+    # una grafia di prima (spagnolo «Le se apoya», catalano «S’recolza en»…,
+    # LEGACY_RELATIONSHIPS): l'inverso della parola di oggi (15 dic 2026)
+    try:
+        from ...utility.pyarchinit_i18n_stratigraphic import canonical_relationship
+        attuale = canonical_relationship(segno)
+    except Exception:                               # noqa: BLE001
+        attuale = segno
+    if attuale != segno:
+        inversa = inverse_rapporto(attuale)
+        if inversa is not None:
+            return inversa.lower() if minuscolo else inversa
     for parola, inversa in _INVERSI_IT.items():
         if parola.lower() == basso:
             return inversa.lower() if minuscolo else inversa
@@ -636,6 +654,7 @@ _LINGUE_THESAURUS = {
     "RO": ("ro_RO", "ro", "RO", "RO_RO"),
     "AR": ("ar_LB", "ar", "AR", "AR_LB", "ar_AR", "AR_AR"),
     "CA": ("ca_ES", "ca", "CA", "CA_ES"), "EL": ("el_GR", "el", "EL", "EL_GR"),
+    "PL": ("pl_PL", "pl", "PL", "PL_PL"),
     "PT_BR": ("pt_BR", "PT_BR"),
 }
 

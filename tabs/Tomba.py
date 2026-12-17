@@ -45,6 +45,7 @@ from ..modules.db.pyarchinit_utility import Utility
 from ..modules.gis.pyarchinit_pyqgis import Pyarchinit_pyqgis
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_exp_Tombasheet_pdf import generate_tomba_pdf
+from ..modules.utility.pdf_blank_sheet import add_blank_sheet_button
 from ..gui.imageViewer import ImageViewer
 from ..gui.sortpanelmain import SortPanelMain
 from ..gui.pyarchinitConfigDialog import pyArchInitDialog_Config
@@ -819,6 +820,80 @@ class pyarchinit_Tomba(QDialog, MAIN_DIALOG_CLASS):
             "Τελική φάση",
             "Κυριολεκτική χρονολόγηση"
         ]
+    elif L=='pl':
+        CONVERSION_DICT = {
+            ID_TABLE: ID_TABLE,
+            "Stanowisko": "sito",
+            "Nr karty": "nr_scheda_taf",
+            "Kod struktury": "sigla_struttura",
+            "Nr struktury": "nr_struttura",
+            "Nr osobnika": "nr_individuo",
+            "Obrządek": "rito",
+            "Opis": "descrizione_taf",
+            "Interpretacja": "interpretazione_taf",
+            "Oznaczenia grobu": "segnacoli",
+            "Kanał libacyjny": "canale_libatorio_si_no",
+            "Przedmioty na zewnątrz": "oggetti_rinvenuti_esterno",
+            "Stan zachowania": "stato_di_conservazione",
+            "Typ przykrycia": "copertura_tipo",
+            "Typ pojemnika": "tipo_contenitore_resti",
+            "Orientacja osi": "orientamento_asse",
+            "Orientacja (azymut)": "orientamento_azimut",
+            "Wyposażenie grobowe": "corredo_presenza",
+            "Typ wyposażenia": "corredo_tipo",
+            "Opis wyposażenia": "corredo_descrizione",
+            "Długość szkieletu": "lunghezza_scheletro",
+            "Pozycja szkieletu": "posizione_scheletro",
+            "Pozycja czaszki": "posizione_cranio",
+            "Pozycja kończyn górnych": "posizione_arti_superiori",
+            "Pozycja kończyn dolnych": "posizione_arti_inferiori",
+            "Kompletny": "completo_si_no",
+            "Naruszony": "disturbato_si_no",
+            "W układzie anatomicznym": "in_connessione_si_no",
+            "Cechy": "caratteristiche",
+            "Okres początkowy": "periodo_iniziale",
+            "Faza początkowa": "fase_iniziale",
+            "Okres końcowy": "periodo_finale",
+            "Faza końcowa": "fase_finale",
+            "Datowanie opisowe": "datazione_estesa"
+        }
+
+        SORT_ITEMS = [
+            ID_TABLE,
+            "Stanowisko",
+            "Nr karty",
+            "Kod struktury",
+            "Nr struktury",
+            "Nr osobnika",
+            "Obrządek",
+            "Opis",
+            "Interpretacja",
+            "Oznaczenia grobu",
+            "Kanał libacyjny",
+            "Przedmioty na zewnątrz",
+            "Stan zachowania",
+            "Typ przykrycia",
+            "Typ pojemnika",
+            "Orientacja osi",
+            "Orientacja (azymut)",
+            "Wyposażenie grobowe",
+            "Typ wyposażenia",
+            "Opis wyposażenia",
+            "Długość szkieletu",
+            "Pozycja szkieletu",
+            "Pozycja czaszki",
+            "Pozycja kończyn górnych",
+            "Pozycja kończyn dolnych",
+            "Kompletny",
+            "Naruszony",
+            "W układzie anatomicznym",
+            "Cechy",
+            "Okres początkowy",
+            "Faza początkowa",
+            "Okres końcowy",
+            "Faza końcowa",
+            "Datowanie opisowe"
+        ]
     else:
         CONVERSION_DICT = {
             ID_TABLE: ID_TABLE,
@@ -909,6 +984,7 @@ class pyarchinit_Tomba(QDialog, MAIN_DIALOG_CLASS):
         "PT_BR": ['pt_BR','PT_BR'],
         "SL": ['sl_SL','sl','SL', 'SL_SL'],
         "EL": ['el_GR', 'el', 'EL', 'EL_GR'],
+        "PL": ['pl_PL', 'pl', 'PL', 'PL_PL'],
     }
 
     TABLE_FIELDS = [
@@ -953,6 +1029,12 @@ class pyarchinit_Tomba(QDialog, MAIN_DIALOG_CLASS):
         # Apply theme
         ThemeManager.apply_theme(self)
         self.theme_toggle_btn = ThemeManager.add_theme_toggle_to_form(self)
+        # «Scheda vuota» (15 Dec 2026): the sheet with no values, to print
+        # and fill in by hand, next to the sheet's PDF button
+        try:
+            add_blank_sheet_button(self, self.pushButton_print, self.export_blank_sheet, self.L)
+        except Exception as e:  # noqa: BLE001 — the form works without it
+            print('blank sheet button: %s' % e)
 
         self.currentLayerId = None
         self.mDockWidget_export.setHidden(True)
@@ -1624,7 +1706,7 @@ class pyarchinit_Tomba(QDialog, MAIN_DIALOG_CLASS):
         dialog = pyarchinit_Image_Search(self.iface, self)
 
         # Set pre-filled filters
-        dialog.comboBox_entity_type.setCurrentText('Tomba')
+        dialog.select_entity_type('TOMBA')
         if sito:
             index = dialog.comboBox_sito.findText(sito)
             if index >= 0:
@@ -4219,6 +4301,13 @@ class pyarchinit_Tomba(QDialog, MAIN_DIALOG_CLASS):
         f = open(str(name_file), 'w')
         f.write(str(message))
         f.close()
+    def export_blank_sheet(self):
+        """«Scheda vuota»: the tomb sheet in the form's language with every field
+        empty and the pages filled, to print and fill in by hand
+        (pdf_blank_export). Returns the paths, None on error."""
+        from ..modules.utility.pdf_blank_export import run_blank_export
+        return run_blank_export(self, self.L, lambda: generate_tomba_pdf().build_Tomba_blank_sheet_lang(self.L))
+
     def on_pushButton_print_pressed(self):
         if self.L=='it':
             if self.checkBox_s_us.isChecked():
@@ -4227,19 +4316,6 @@ class pyarchinit_Tomba(QDialog, MAIN_DIALOG_CLASS):
                 US_pdf_sheet.build_Tomba_sheets(data_list)
                 QMessageBox.warning(self, 'Ok',"Esportazione terminata Schede Tomba",QMessageBox.StandardButton.Ok)
             else:   
-                pass
-            if self.checkBox_e_us.isChecked() :
-                US_index_pdf = generate_tomba_pdf()
-                data_list = self.generate_list_pdf()
-                try:               
-                    if bool(data_list):
-                        US_index_pdf.build_index_Tomba(data_list, data_list[0][0])
-                        QMessageBox.warning(self, 'Ok',"Esportazione terminata Elenco Tombe",QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, 'ATTENZIONE',"L'elenco Tombe non può essere esportato devi riempire prima le schede Tombe",QMessageBox.StandardButton.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'ATTENZIONE',str(e),QMessageBox.StandardButton.Ok)
-            else:
                 pass
 
         elif self.L=='de':
@@ -4287,14 +4363,63 @@ class pyarchinit_Tomba(QDialog, MAIN_DIALOG_CLASS):
             else:
                 pass
 
+        elif self.L=='pl':
+            if self.checkBox_s_us.isChecked():
+                US_pdf_sheet = generate_tomba_pdf()
+                data_list = self.generate_list_pdf()
+                US_pdf_sheet.build_Tomba_sheets_pl(data_list)
+                QMessageBox.warning(self, 'Ok', "Eksport zakończony: karty grobów", QMessageBox.StandardButton.Ok)
+            else:
+                pass
+
         else:  # English and other languages
             if self.checkBox_s_us.isChecked():
                 US_pdf_sheet = generate_tomba_pdf()
                 data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_Tomba_sheets_en(data_list)
+                # ro, pt, el have their own sheet; English otherwise
+                getattr(US_pdf_sheet, 'build_Tomba_sheets_' + str(self.L)[:2],
+                        US_pdf_sheet.build_Tomba_sheets_en)(data_list)
                 QMessageBox.warning(self, 'Ok', "Export finished Taphonomy Form", QMessageBox.StandardButton.Ok)
             else:
                 pass
+
+        # the two tomb lists, in every language (before: Italian only)
+        if self.checkBox_e_us.isChecked():
+            done, empty = self._TOMB_LIST_TEXTS.get(self.L, self._TOMB_LIST_TEXTS['en'])
+            data_list = self.generate_list_pdf()
+            try:
+                if bool(data_list):
+                    generate_tomba_pdf().build_index_Tomba(data_list, data_list[0][0], self.L)
+                    QMessageBox.warning(self, 'Ok', done, QMessageBox.StandardButton.Ok)
+                else:
+                    QMessageBox.warning(self, 'Warning', empty, QMessageBox.StandardButton.Ok)
+            except Exception as e:
+                QMessageBox.warning(self, 'Warning', str(e), QMessageBox.StandardButton.Ok)
+
+    _TOMB_LIST_TEXTS = {
+        'it': ("Esportazione terminata Elenco Tombe",
+               "L'elenco Tombe non può essere esportato: devi riempire prima le schede Tombe"),
+        'en': ("Export finished: list of tombs",
+               "The list of tombs cannot be exported: fill in the tomb forms first"),
+        'de': ("Export beendet: Liste der Gräber",
+               "Die Liste der Gräber kann nicht exportiert werden: zuerst die Grabformulare ausfüllen"),
+        'fr': ("Exportation terminée : liste des tombes",
+               "La liste des tombes ne peut pas être exportée : remplissez d'abord les fiches tombe"),
+        'es': ("Exportación completada: lista de tumbas",
+               "La lista de tumbas no se puede exportar: rellene primero las fichas de tumba"),
+        'ca': ("Exportació completada: llista de tombes",
+               "La llista de tombes no es pot exportar: ompliu primer les fitxes de tomba"),
+        'ro': ("Export finalizat: lista mormintelor",
+               "Lista mormintelor nu poate fi exportată: completați mai întâi fișele de mormânt"),
+        'pt': ("Exportação concluída: lista de sepulturas",
+               "A lista de sepulturas não pode ser exportada: preencha primeiro as fichas de sepultura"),
+        'el': ("Η εξαγωγή ολοκληρώθηκε: κατάλογος τάφων",
+               "Ο κατάλογος τάφων δεν μπορεί να εξαχθεί: συμπληρώστε πρώτα τις καρτέλες τάφων"),
+        'ar': ("اكتمل التصدير: قائمة القبور",
+               "لا يمكن تصدير قائمة القبور: املأ بطاقات القبور أولاً"),
+        'pl': ("Eksport zakończony: wykaz grobów",
+               "Nie można wyeksportować wykazu grobów: najpierw wypełnij karty grobów"),
+    }
 
     def setPathpdf(self):
         s = QgsSettings()

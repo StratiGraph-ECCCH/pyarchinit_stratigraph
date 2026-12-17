@@ -230,7 +230,7 @@ Since version **5.14.0-alpha** the **Send site to a room...** button brings a si
 ### Step-by-Step Procedure
 
 1. In the **StratiGraph Sync** panel, click **Send site to a room...**
-2. **Node**: the node's address, for example `https://node.example.org/em`. It is remembered between sessions.
+2. **Node**: the node's address, for example `https://node.example.org/em`. It is remembered between sessions. **Test the node** checks the address before signing in: it tells the node's version and kind (field or institutional), whether it speaks the same language as this pyArchInit (em.json format and datamodel; if not, whoever is behind needs updating), whether one can sign in, and which services it offers (Catalogue, images…).
 3. **Site**: choose the site. **Room id** and **Room title** are filled in from the site name and can be changed; the room id is one word, without spaces.
 4. Click **Sign in...**: the node's sign-in page opens in the browser. Sign in with your account and go back to QGIS: the **Identity** line shows your name and whether you may create rooms. If the node has a Keycloak client dedicated to pyArchInit, its name goes in the QGIS setting `pyArchInit/stratigraph/client_id`; otherwise the client the node names is used.
 5. Optional: **Plan only** shows what would be sent without writing anything on the node.
@@ -286,6 +286,19 @@ Photos, videos, 3D models and documents linked to SU records travel with the sit
 
 > **Fig. 10**: A photo added to SU 3 after the site was sent: the comparison finds it and Send changes uploads the file and its link
 
+### Media provenance: author, licence, date
+
+Every file reaches the room with its provenance record (profile `em-bucket-dtc/1`): who made it, under which licence, when. Nothing is filled in medium by medium: it is set once per site, and drag and drop stays as it always was.
+
+1. In the **Site form** (or the room window) press **Media provenance…** and give the site's **default photographer** (with the ORCID, if any) and **licence**, for example `CC-BY-4.0`. **Apply now to the media without values** writes them at once into the media that have none.
+2. On sending, each medium without values of its own takes the site's. The **author** and **date** written by the camera (EXIF) come first; a photo without a date takes the date of the SU record, and the record says so. The values used are written into the medium, so a licence changed later does not change that of files already deposited.
+3. The exceptions (a colleague's photos, archive images) are corrected in the **Media Manager**: select the thumbnails, right click, **Media provenance…**. Only the fields filled in are written. For a downloaded image give its URL or DOI: it is declared as a «download».
+4. Excavation plans go as field drawings, with the site's licence and the plan's date (or the SU record's).
+
+If the site has no licence, **Send site** says so before starting: without a licence the node refuses the record, and those files arrive without provenance. **Pull from room** reads back from the node the author, licence and date of the new media and writes them into the database. On a node with s3dgraphy 1.6.0.dev195 or later an author without ORCID is recorded by name; on an older node it stays a name in the lot's note.
+
+**Correct provenance on the node** (room window, once signed in): what the node has already received does not change if you send the same file again. If you change the licence or the author of a medium already deposited, or add an ORCID, this button compares the database with the node, shows medium by medium what would change and, if you confirm, sends an attribution act signed by you with today's date. Only filled-in fields are corrected: an empty field withdraws nothing on the node. On a node older than dev195 an author without ORCID cannot be corrected, and the window says so.
+
 ### Sync with Memory
 
 After the first **Pull from room** (or the first **Send site**) pyArchInit remembers the room as it was at that moment: the common *base*, saved in the `stratigraph_rooms` folder of the pyArchInit home, one per database, site and room. From then on:
@@ -308,7 +321,7 @@ Units the pull leaves out on purpose (generated CON continuity units and their m
 
 The **What changed in the room** button (room window, after signing in) shows the changes that reached the room **after your last «Send site» or «Pull from room»**, written the way a sheet reads:
 
-- at the top, how many **changes**, on how many **units**, by how many **people**, and who wrote (you, or a colleague's ORCID) with the time of the last change;
+- at the top, how many **changes**, on how many **units**, by how many **people**, and who wrote (you, or a colleague's name when the node knows it, otherwise their ORCID) with the time of the last change;
 - **one card per unit** (US 2 · area 1): for each field the SU sheet's name, the **old value struck through → the new value in bold**, who and when; relations as sheet voices («＋ US 6 covers US 8»); photos added; new units;
 - a coloured state for each change: **To pull** (the old value is still here), **Already in your database**, **Changed by you too** (a third value is here, shown below: «yours now: …»).
 
@@ -317,6 +330,30 @@ The window only reads: it writes nothing, here or on the node. To bring the chan
 ![What changed in the room](images/32_stratigraph_sync/11_room_changes.png)
 
 > **Fig. 12**: The «What changed in the room» window: three units, a conflict on the colour, a relation added
+
+### What the room did, record by record
+
+After **Send site** or **Send changes** the log says how many operations the room took. When something did not go as expected, the table **What the room did, record by record** opens separately: each row gives the record (US 12), what (a field, a relation, a new record), the result and why. For example: *the room has a newer value*, *the record is no longer in the room*, *not a valid language*, *your profile cannot write this in the room*. It also lists the fields where **your value replaced a colleague's**, with who, when and the value that is gone. Operations the room already had are only counted. **Copy the table** puts it on the clipboard, to paste into a spreadsheet or a message.
+
+What the room did not accept stays a local edit: it shows up again at the next **Compare with room**.
+
+### Without network, or when the access has expired
+
+The work is always in the database; the room is only where it goes. If the node does not answer (no network, node down), the window says so, keeps the access and marks the room as **waiting**: recording goes on. If the node no longer accepts the access, the window ends the session and asks you to sign in again. Either way nothing is lost and nothing has to be redone: when the network is back, **Compare with room** finds the changes to send.
+
+The StratiGraph panel lists the waiting rooms under its button and, when the connection comes back, writes it in the activity log. The mark goes away at the first successful exchange with the room.
+
+### Searching the node's Catalogue
+
+The **Catalogue** lists the studies published on a StratiGraph node. In the room window, **Search the Catalogue…** opens a window that already searches the site's name; you can change the text (titles, authors and places), the licence, the kind (site or landscape) and the view (list, or **by digital twin**: one campaign next to another on the same monument). For each study the table shows code, title, place, dates, authors with ORCID, licence and **who sees it**.
+
+- **Read in the browser** opens the study as a story, on the Catalogue's page.
+- **Download em.json…** saves the study, the file EMStudio, EM Tools and pyArchInit can open.
+- **Import into pyArchInit…** downloads it and opens pyArchInit's em.json import on that file, with the site name already proposed: **Anteprima** (preview), then **Applica** (apply). Photos and 3D models stay on the node.
+
+**Digital twins** asks the Catalogue's register: is there already a digital twin for what you are digging? The register suggests, it never obliges, and it says which registers it asked. After signing in, the room window asks on its own and, if the Catalogue knows a twin resembling the site, writes it in the log.
+
+Who sees what is the Catalogue's decision. Without signing in you see public studies only; after **Sign in** in the room window you also see the cards of restricted studies, but the content of a study that is not public opens only to those with a role in its room. The window says which of the two you are in.
 
 ### Geometries: site, trenches, areas and cuts
 

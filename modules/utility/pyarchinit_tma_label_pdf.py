@@ -33,6 +33,63 @@ except ImportError:
     HAS_QRCODE = False
 
 
+# Cambria draws ą ę ł ś ż, ș ț and Greek; Helvetica does not.
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+try:
+    pdfmetrics.registerFont(TTFont('Cambria', 'Cambria.ttc'))
+    pdfmetrics.registerFont(TTFont('cambriab', 'cambriab.ttf'))
+except Exception:
+    pass
+_REGULAR = 'Cambria' if 'Cambria' in pdfmetrics.getRegisteredFontNames() else 'Helvetica'
+_BOLD = 'cambriab' if 'cambriab' in pdfmetrics.getRegisteredFontNames() else 'Helvetica-Bold'
+
+# Words printed on the labels, in every UI language; one without its own
+# falls back to English (Arabic too when pdf_arabic cannot draw it). The QR text stays in
+# Italian: it is data read back by other tools.
+LABEL_TEXT = {
+    'it': {'sito': 'Sito', 'area': 'Area', 'us': 'US', 'cassetta': 'Cassetta', 'materiale': 'Materiale',
+           'localita': 'Località', 'anno': 'Anno di scavo', 'settore': 'Settore', 'saggio': 'Saggio',
+           'vano': 'Vano/Locus', 'qr_missing': ["QR code", "richiede", "modulo", "'qrcode'"]},
+    'en': {'sito': 'Site', 'area': 'Area', 'us': 'SU', 'cassetta': 'Box', 'materiale': 'Material',
+           'localita': 'Locality', 'anno': 'Excavation year', 'settore': 'Sector', 'saggio': 'Trench',
+           'vano': 'Room/Locus', 'qr_missing': ["QR code", "needs the", "module", "'qrcode'"]},
+    'de': {'sito': 'Fundstelle', 'area': 'Areal', 'us': 'SE', 'cassetta': 'Kiste', 'materiale': 'Material',
+           'localita': 'Ort', 'anno': 'Grabungsjahr', 'settore': 'Sektor', 'saggio': 'Schnitt',
+           'vano': 'Raum/Locus', 'qr_missing': ["QR-Code", "braucht", "Modul", "'qrcode'"]},
+    'pl': {'sito': 'Stanowisko', 'area': 'Obszar', 'us': 'JS', 'cassetta': 'Skrzynka', 'materiale': 'Materiał',
+           'localita': 'Miejscowość', 'anno': 'Rok badań', 'settore': 'Sektor', 'saggio': 'Wykop',
+           'vano': 'Pomieszczenie/Locus', 'qr_missing': ["Kod QR", "wymaga", "modułu", "'qrcode'"]},
+    # fr/es/ca/ro/pt/el (15 Dec 2026): until then they printed the English words
+    'fr': {'sito': 'Site', 'area': 'Zone', 'us': 'US', 'cassetta': 'Caisse', 'materiale': 'Matériau',
+           'localita': 'Localité', 'anno': 'Année de fouille', 'settore': 'Secteur', 'saggio': 'Sondage',
+           'vano': 'Pièce/Locus', 'qr_missing': ["Code QR", "nécessite le", "module", "'qrcode'"]},
+    'es': {'sito': 'Sitio', 'area': 'Área', 'us': 'UE', 'cassetta': 'Caja', 'materiale': 'Material',
+           'localita': 'Localidad', 'anno': 'Año de excavación', 'settore': 'Sector', 'saggio': 'Sondeo',
+           'vano': 'Estancia/Locus', 'qr_missing': ["Código QR", "requiere el", "módulo", "'qrcode'"]},
+    'ca': {'sito': 'Jaciment', 'area': 'Àrea', 'us': 'UE', 'cassetta': 'Caixa', 'materiale': 'Material',
+           'localita': 'Localitat', 'anno': "Any d'excavació", 'settore': 'Sector', 'saggio': 'Sondatge',
+           'vano': 'Estança/Locus', 'qr_missing': ["Codi QR", "requereix el", "mòdul", "'qrcode'"]},
+    'ro': {'sito': 'Sit', 'area': 'Zonă', 'us': 'US', 'cassetta': 'Cutie', 'materiale': 'Material',
+           'localita': 'Localitate', 'anno': 'Anul săpăturii', 'settore': 'Sector', 'saggio': 'Sondaj',
+           'vano': 'Încăpere/Locus', 'qr_missing': ["Cod QR", "necesită", "modulul", "'qrcode'"]},
+    'pt': {'sito': 'Sítio', 'area': 'Área', 'us': 'UE', 'cassetta': 'Caixa', 'materiale': 'Material',
+           'localita': 'Localidade', 'anno': 'Ano de escavação', 'settore': 'Setor', 'saggio': 'Sondagem',
+           'vano': 'Compartimento/Locus', 'qr_missing': ["Código QR", "requer o", "módulo", "'qrcode'"]},
+    'el': {'sito': 'Θέση', 'area': 'Περιοχή', 'us': 'ΣΜ', 'cassetta': 'Κιβώτιο', 'materiale': 'Υλικό',
+           'localita': 'Τοποθεσία', 'anno': 'Έτος ανασκαφής', 'settore': 'Τομέας', 'saggio': 'Τομή',
+           'vano': 'Χώρος/Locus', 'qr_missing': ["Κωδικός QR", "απαιτεί", "την ενότητα", "'qrcode'"]},
+}
+
+# Arabic labels (15 Dec 2026): used when pdf_arabic can draw Arabic, with the
+# label mirrored (text right-aligned, QR code on the other side).
+from .pdf_arabic import arabic_ready, ar_string, AR_FONT, AR_FONT_BOLD
+LABEL_TEXT_AR = {'sito': 'الموقع', 'area': 'المنطقة', 'us': 'الوحدة الطبقية', 'cassetta': 'الصندوق',
+                 'materiale': 'المادة', 'localita': 'المحلة', 'anno': 'سنة التنقيب', 'settore': 'القطاع',
+                 'saggio': 'المجس', 'vano': 'الحجرة/الموضع',
+                 'qr_missing': ["رمز QR", "يتطلب", "الوحدة", "'qrcode'"]}
+
+
 class TMALabelPDF:
     """Class to generate printable labels for TMA records."""
     
@@ -45,7 +102,7 @@ class TMALabelPDF:
         'avery_l7160': {'width': 63.5, 'height': 38.1, 'per_row': 3, 'per_col': 7, 'margin': 2.5},
     }
     
-    def __init__(self, label_format='single_70x37', page_size=A4):
+    def __init__(self, label_format='single_70x37', page_size=A4, lang='it'):
         """
         Initialize the label PDF generator.
         
@@ -54,6 +111,10 @@ class TMALabelPDF:
             page_size: Page size (default A4)
         """
         self.label_format = self.LABEL_FORMATS.get(label_format, self.LABEL_FORMATS['single_70x37'])
+        self.t = LABEL_TEXT.get(str(lang or 'en')[:2].lower(), LABEL_TEXT['en'])
+        self._ar = str(lang or '')[:2].lower() == 'ar' and arabic_ready()
+        if self._ar:
+            self.t = LABEL_TEXT_AR
         self.page_size = page_size
         self.page_width = page_size[0] / mm
         self.page_height = page_size[1] / mm
@@ -310,8 +371,12 @@ class TMALabelPDF:
             c.circle(center_x, center_y, symbol_size * 0.8, fill=0, stroke=1)
         
         # Add area text below the symbol
-        c.setFont("Helvetica-Bold", int(size/4))
-        text_width = c.stringWidth(area_str, "Helvetica-Bold", int(size/4))
+        if getattr(self, '_ar', False):
+            c.setFont(AR_FONT_BOLD, int(size/4))
+            c.drawCentredString(center_x, center_y + size * 0.5, ar_string(area_str))
+            return
+        c.setFont(_BOLD, int(size/4))
+        text_width = c.stringWidth(area_str, _BOLD, int(size/4))
         c.drawString(center_x - text_width/2, center_y + size * 0.5, area_str)
     
     def generate_qr_code(self, data, size=20, color=None):
@@ -411,8 +476,103 @@ class TMALabelPDF:
         
         return data, qr_data
     
+    def _draw_label_ar(self, c, x, y, tma_data, qr_data, label_style):
+        """The label in Arabic: lines right-aligned and shaped, the QR code
+        on the left (standard) or on the right (qr_minimal)."""
+        t = self.t
+        label_width = self.label_format['width'] * mm
+        label_height = self.label_format['height'] * mm
+        margin = self.label_format['margin'] * mm
+        right = x + label_width - margin
+        line_height = 4 * mm
+
+        def line(text, yy, bold=False, size=8, at=right):
+            c.setFont(AR_FONT_BOLD if bold else AR_FONT, size)
+            c.drawRightString(at, yy, ar_string(text))
+
+        c.setStrokeColor(colors.lightgrey)
+        c.rect(x, y, label_width, label_height)
+        current_y = y + label_height - margin
+
+        if label_style == 'standard':
+            line(f"TMA {tma_data['inventario']}", current_y - line_height, True, 10)
+            current_y -= line_height * 1.5
+            for text in (f"{t['sito']}: {tma_data['sito']}",
+                         f"{t['area']}: {tma_data['area']} | {t['us']}: {tma_data['us']}",
+                         f"{t['cassetta']}: {tma_data['cassetta']}") + (
+                    (f"{t['materiale']}: {tma_data['ogtm']}",) if tma_data['ogtm'] else ()):
+                line(text, current_y - line_height)
+                current_y -= line_height
+            if HAS_QRCODE and label_height > 50 * mm:
+                qr_file = self.generate_qr_code(qr_data)
+                if qr_file:
+                    qr_size = 15 * mm
+                    c.drawImage(qr_file, x + margin, y + margin, qr_size, qr_size)
+                    os.unlink(qr_file)
+
+        elif label_style == 'minimal':
+            line(f"{tma_data['inventario']}", current_y - line_height, True, 10)
+            current_y -= line_height
+            line(f"{tma_data['sito']} - {tma_data['cassetta']}", current_y - line_height, size=7)
+
+        elif label_style == 'detailed':
+            line(f"{t['sito']}: {tma_data['sito']}", current_y - line_height, True, 8)
+            current_y -= line_height * 0.9
+            rows = [f"{t['localita']}: {tma_data['localita']}"]
+            if tma_data['anno_scavo']:
+                rows.append(f"{t['anno']}: {tma_data['anno_scavo']}")
+            rows += [f"{t['us']}: {tma_data['us']}", f"{t['area']}: {tma_data['area']}",
+                     f"{t['settore']}: {tma_data['settore']}", f"{t['saggio']}: {tma_data['saggio']}"]
+            if tma_data['vano_locus']:
+                rows.append(f"{t['vano']}: {tma_data['vano_locus']}")
+            for text in rows:
+                line(text, current_y - line_height, size=7)
+                current_y -= line_height * 0.8
+            line(f"{t['cassetta']}: {tma_data['cassetta']}", current_y - line_height, True, 8)
+            current_y -= line_height * 0.8
+            if tma_data['ogtm']:
+                line(f"{t['materiale']}: {tma_data['ogtm']}", current_y - line_height, size=7)
+
+        elif label_style == 'qr_minimal':
+            qr_size = min(label_height - (2 * margin), label_width * 0.4)
+            qr_x = right - qr_size
+            qr_y = y + (label_height - qr_size) / 2
+            text_right = qr_x - margin
+            text_y = y + label_height / 2
+            drawn = False
+            if HAS_QRCODE:
+                qr_file = self.generate_qr_code(qr_data, color=self.get_color_for_site(tma_data['localita']))
+                if qr_file and os.path.exists(qr_file):
+                    try:
+                        c.drawImage(qr_file, qr_x, qr_y, qr_size, qr_size, preserveAspectRatio=True)
+                        self.draw_area_symbol(c, qr_x + qr_size / 2, qr_y + qr_size / 2, tma_data['area'], qr_size / 5)
+                        drawn = True
+                    except Exception:
+                        pass
+                    try:
+                        os.unlink(qr_file)
+                    except Exception:
+                        pass
+            if not drawn:
+                c.setStrokeColor(colors.lightgrey)
+                c.rect(qr_x, qr_y, qr_size, qr_size)
+                c.setFillColor(colors.black)
+                if HAS_QRCODE:
+                    c.setFont(_REGULAR, 8)
+                    c.drawString(qr_x + 5, qr_y + qr_size / 2, "[No QR]")
+                else:
+                    line_y = qr_y + qr_size - 10
+                    for text in t['qr_missing']:
+                        c.setFont(AR_FONT, 7)
+                        c.drawCentredString(qr_x + qr_size / 2, line_y, ar_string(text))
+                        line_y -= 10
+            line(f"{t['cassetta']}: {tma_data['cassetta']}", text_y + 6, True, 12, text_right)
+            line(f"{t['localita']}: {tma_data['localita']}", text_y - 6, False, 10, text_right)
+
     def draw_label(self, c, x, y, tma_data, qr_data, label_style='standard'):
         """Draw a single label on the canvas."""
+        if self._ar:
+            return self._draw_label_ar(c, x, y, tma_data, qr_data, label_style)
         label_width = self.label_format['width'] * mm
         label_height = self.label_format['height'] * mm
         margin = self.label_format['margin'] * mm
@@ -422,7 +582,7 @@ class TMALabelPDF:
         c.rect(x, y, label_width, label_height)
         
         # Set font
-        c.setFont("Helvetica-Bold", 10)
+        c.setFont(_BOLD, 10)
         
         # Calculate content area
         content_x = x + margin
@@ -439,19 +599,19 @@ class TMALabelPDF:
             current_y -= line_height * 1.5
             
             # Site and area info
-            c.setFont("Helvetica", 8)
-            c.drawString(content_x, current_y - line_height, f"Sito: {tma_data['sito']}")
+            c.setFont(_REGULAR, 8)
+            c.drawString(content_x, current_y - line_height, f"{self.t['sito']}: {tma_data['sito']}")
             current_y -= line_height
             
-            c.drawString(content_x, current_y - line_height, f"Area: {tma_data['area']} | US: {tma_data['us']}")
+            c.drawString(content_x, current_y - line_height, f"{self.t['area']}: {tma_data['area']} | {self.t['us']}: {tma_data['us']}")
             current_y -= line_height
             
-            c.drawString(content_x, current_y - line_height, f"Cassetta: {tma_data['cassetta']}")
+            c.drawString(content_x, current_y - line_height, f"{self.t['cassetta']}: {tma_data['cassetta']}")
             current_y -= line_height
             
             # Material type
             if tma_data['ogtm']:
-                c.drawString(content_x, current_y - line_height, f"Materiale: {tma_data['ogtm']}")
+                c.drawString(content_x, current_y - line_height, f"{self.t['materiale']}: {tma_data['ogtm']}")
                 current_y -= line_height
             
             # QR Code (if available and space permits)
@@ -469,47 +629,47 @@ class TMALabelPDF:
             c.drawString(content_x, current_y - line_height, f"{tma_data['inventario']}")
             current_y -= line_height
             
-            c.setFont("Helvetica", 7)
+            c.setFont(_REGULAR, 7)
             c.drawString(content_x, current_y - line_height, f"{tma_data['sito']} - {tma_data['cassetta']}")
             
         elif label_style == 'detailed':
             # Detailed style with more information
-            c.setFont("Helvetica-Bold", 8)
-            c.drawString(content_x, current_y - line_height, f"Sito: {tma_data['sito']}")
+            c.setFont(_BOLD, 8)
+            c.drawString(content_x, current_y - line_height, f"{self.t['sito']}: {tma_data['sito']}")
             current_y -= line_height * 0.9
             
-            c.setFont("Helvetica", 7)
-            c.drawString(content_x, current_y - line_height, f"Località: {tma_data['localita']}")
+            c.setFont(_REGULAR, 7)
+            c.drawString(content_x, current_y - line_height, f"{self.t['localita']}: {tma_data['localita']}")
             current_y -= line_height * 0.8
             
             if tma_data['anno_scavo']:
-                c.drawString(content_x, current_y - line_height, f"Anno di scavo: {tma_data['anno_scavo']}")
+                c.drawString(content_x, current_y - line_height, f"{self.t['anno']}: {tma_data['anno_scavo']}")
                 current_y -= line_height * 0.8
             
             # Show US (US contained in the box)
-            c.drawString(content_x, current_y - line_height, f"US: {tma_data['us']}")
+            c.drawString(content_x, current_y - line_height, f"{self.t['us']}: {tma_data['us']}")
             current_y -= line_height * 0.8
             
-            c.drawString(content_x, current_y - line_height, f"Area: {tma_data['area']}")
+            c.drawString(content_x, current_y - line_height, f"{self.t['area']}: {tma_data['area']}")
             current_y -= line_height * 0.8
             
-            c.drawString(content_x, current_y - line_height, f"Settore: {tma_data['settore']}")
+            c.drawString(content_x, current_y - line_height, f"{self.t['settore']}: {tma_data['settore']}")
             current_y -= line_height * 0.8
             
-            c.drawString(content_x, current_y - line_height, f"Saggio: {tma_data['saggio']}")
+            c.drawString(content_x, current_y - line_height, f"{self.t['saggio']}: {tma_data['saggio']}")
             current_y -= line_height * 0.8
             
             if tma_data['vano_locus']:
-                c.drawString(content_x, current_y - line_height, f"Vano/Locus: {tma_data['vano_locus']}")
+                c.drawString(content_x, current_y - line_height, f"{self.t['vano']}: {tma_data['vano_locus']}")
                 current_y -= line_height * 0.8
             
-            c.setFont("Helvetica-Bold", 8)
-            c.drawString(content_x, current_y - line_height, f"Cassetta: {tma_data['cassetta']}")
+            c.setFont(_BOLD, 8)
+            c.drawString(content_x, current_y - line_height, f"{self.t['cassetta']}: {tma_data['cassetta']}")
             current_y -= line_height * 0.8
             
-            c.setFont("Helvetica", 7)
+            c.setFont(_REGULAR, 7)
             if tma_data['ogtm']:
-                c.drawString(content_x, current_y - line_height, f"Materiale: {tma_data['ogtm']}")
+                c.drawString(content_x, current_y - line_height, f"{self.t['materiale']}: {tma_data['ogtm']}")
         
         elif label_style == 'qr_minimal':
             # QR code with minimal info style
@@ -537,12 +697,12 @@ class TMALabelPDF:
                         self.draw_area_symbol(c, qr_center_x, qr_center_y, tma_data['area'], qr_size / 5)
                         
                         # Draw cassetta number (large)
-                        c.setFont("Helvetica-Bold", 12)
-                        c.drawString(text_x, text_y + 6, f"Cassetta: {tma_data['cassetta']}")
+                        c.setFont(_BOLD, 12)
+                        c.drawString(text_x, text_y + 6, f"{self.t['cassetta']}: {tma_data['cassetta']}")
                         
                         # Draw località (smaller)
-                        c.setFont("Helvetica", 10)
-                        c.drawString(text_x, text_y - 6, f"Località: {tma_data['localita']}")
+                        c.setFont(_REGULAR, 10)
+                        c.drawString(text_x, text_y - 6, f"{self.t['localita']}: {tma_data['localita']}")
                         
                         # Clean up temp file
                         try:
@@ -554,27 +714,27 @@ class TMALabelPDF:
                         # Draw placeholder for QR code
                         c.setStrokeColor(colors.lightgrey)
                         c.rect(qr_x, qr_y, qr_size, qr_size)
-                        c.setFont("Helvetica", 8)
+                        c.setFont(_REGULAR, 8)
                         c.drawString(qr_x + 5, qr_y + qr_size/2, "[QR Error]")
                         
                         # Text on the right
-                        c.setFont("Helvetica-Bold", 12)
-                        c.drawString(text_x, text_y + 6, f"Cassetta: {tma_data['cassetta']}")
-                        c.setFont("Helvetica", 10)
-                        c.drawString(text_x, text_y - 6, f"Località: {tma_data['localita']}")
+                        c.setFont(_BOLD, 12)
+                        c.drawString(text_x, text_y + 6, f"{self.t['cassetta']}: {tma_data['cassetta']}")
+                        c.setFont(_REGULAR, 10)
+                        c.drawString(text_x, text_y - 6, f"{self.t['localita']}: {tma_data['localita']}")
                 else:
                     # Fallback if QR generation fails
                     # Draw placeholder rectangle
                     c.setStrokeColor(colors.lightgrey)
                     c.rect(qr_x, qr_y, qr_size, qr_size)
-                    c.setFont("Helvetica", 8)
+                    c.setFont(_REGULAR, 8)
                     c.drawString(qr_x + 5, qr_y + qr_size/2, "[No QR]")
                     
                     # Text on the right
-                    c.setFont("Helvetica-Bold", 12)
-                    c.drawString(text_x, text_y + 6, f"Cassetta: {tma_data['cassetta']}")
-                    c.setFont("Helvetica", 10)
-                    c.drawString(text_x, text_y - 6, f"Località: {tma_data['localita']}")
+                    c.setFont(_BOLD, 12)
+                    c.drawString(text_x, text_y + 6, f"{self.t['cassetta']}: {tma_data['cassetta']}")
+                    c.setFont(_REGULAR, 10)
+                    c.drawString(text_x, text_y - 6, f"{self.t['localita']}: {tma_data['localita']}")
             else:
                 # No QR code library available
                 # Draw placeholder rectangle with message
@@ -584,19 +744,19 @@ class TMALabelPDF:
                 
                 # Add notice in the rectangle
                 c.setFillColor(colors.black)
-                c.setFont("Helvetica", 7)
-                notice_lines = ["QR code", "richiede", "modulo", "'qrcode'"]
+                c.setFont(_REGULAR, 7)
+                notice_lines = self.t['qr_missing']
                 line_y = qr_y + qr_size - 10
                 for line in notice_lines:
-                    text_width = c.stringWidth(line, "Helvetica", 7)
+                    text_width = c.stringWidth(line, _REGULAR, 7)
                     c.drawString(qr_x + (qr_size - text_width)/2, line_y, line)
                     line_y -= 10
                 
                 # Text on the right - always same position
-                c.setFont("Helvetica-Bold", 12)
-                c.drawString(text_x, text_y + 6, f"Cassetta: {tma_data['cassetta']}")
-                c.setFont("Helvetica", 10)
-                c.drawString(text_x, text_y - 6, f"Località: {tma_data['localita']}")
+                c.setFont(_BOLD, 12)
+                c.drawString(text_x, text_y + 6, f"{self.t['cassetta']}: {tma_data['cassetta']}")
+                c.setFont(_REGULAR, 10)
+                c.drawString(text_x, text_y - 6, f"{self.t['localita']}: {tma_data['localita']}")
     
     def extract_box_number(self, cassetta):
         """Extract numeric portion from cassetta field."""

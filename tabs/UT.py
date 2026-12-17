@@ -34,6 +34,7 @@ from ..modules.gis.pyarchinit_pyqgis import Pyarchinit_pyqgis
 #from ..modules.utility.pdf_models.pyarchinit_exp_Findssheet_pdf import generate_pdf
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_exp_UTsheet_pdf import generate_pdf
+from ..modules.utility.pdf_blank_sheet import add_blank_sheet_button
 from ..gui.sortpanelmain import SortPanelMain
 # Analysis imports
 try:
@@ -1222,6 +1223,119 @@ class pyarchinit_UT(QDialog, MAIN_DIALOG_CLASS):
             u'\u039c\u03ad\u03bb\u03b7 \u03bf\u03bc\u03ac\u03b4\u03b1\u03c2',
             u'\u039a\u03c4\u03b7\u03bc\u03b1\u03c4\u03bf\u03bb\u03bf\u03b3\u03b9\u03ba\u03cc \u03c6\u03cd\u03bb\u03bb\u03bf'
         ]
+    elif L=='pl':
+        CONVERSION_DICT = {
+            ID_TABLE: ID_TABLE,
+            'Projekt': 'progetto',
+            'Nr UT': 'nr_ut',
+            'UT literowa': 'ut_letterale',
+            'Definicja UT': 'def_ut',
+            'Opis UT': 'descrizione_ut',
+            'Interpretacja UT': 'interpretazione_ut',
+            'Państwo': 'nazione',
+            'Region': 'regione',
+            'Powiat': 'provincia',
+            'Gmina': 'comune',
+            'Miejscowość': 'frazione',
+            'Lokalizacja': 'localita',
+            'Adres': 'indirizzo',
+            'Nr domu': 'nr_civico',
+            'Mapa topograficzna IGM': 'carta_topo_igm',
+            'CTR': 'carta_ctr',
+            'Współrzędne geograficzne': 'coord_geografiche',
+            'Współrzędne płaskie': 'coord_piane',
+            'Wysokość': 'quota',
+            'Nachylenie terenu': 'andamento_terreno_pendenza',
+            'Użytkowanie gruntu i roślinność': 'utilizzo_suolo_vegetazione',
+            'Empiryczny opis gleby': 'descrizione_empirica_suolo',
+            'Opis miejsca': 'descrizione_luogo',
+            'Metoda pomiaru i prospekcji': 'metodo_rilievo_e_ricognizione',
+            'Geometria': 'geometria',
+            'Bibliografia': 'bibliografia',
+            'Data': 'data',
+            'Godzina i pogoda': 'ora_meteo',
+            'Kierownik': 'responsabile',
+            'Wymiary UT': 'dimensioni_ut',
+            'Zabytki na m²': 'rep_per_mq',
+            'Zabytki datujące': 'rep_datanti',
+            'Okres I': 'periodo_I',
+            'Datowanie I': 'datazione_I',
+            'Interpretacja I': 'interpretazione_I',
+            'Okres II': 'periodo_II',
+            'Datowanie II': 'datazione_II',
+            'Interpretacja II': 'interpretazione_II',
+            'Dokumentacja': 'documentazione',
+            'Instytucje ochrony i ograniczenia': 'enti_tutela_vincoli',
+            'Badania wstępne': 'indagini_preliminari',
+            # New survey fields (v4.9.21+)
+            'Widoczność %': 'visibility_percent',
+            'Pokrycie roślinnością': 'vegetation_coverage',
+            'Metoda GPS': 'gps_method',
+            'Dokładność współrzędnych': 'coordinate_precision',
+            'Typ prospekcji': 'survey_type',
+            'Stan powierzchni': 'surface_condition',
+            'Dostępność': 'accessibility',
+            'Dokumentacja fotograficzna': 'photo_documentation',
+            'Warunki pogodowe': 'weather_conditions',
+            'Członkowie zespołu': 'team_members',
+            'Arkusz katastralny': 'foglio_catastale'
+        }
+        SORT_ITEMS = [
+            ID_TABLE,
+            'Projekt',
+            'Nr UT',
+            'UT literowa',
+            'Definicja UT',
+            'Opis UT',
+            'Interpretacja UT',
+            'Państwo',
+            'Region',
+            'Powiat',
+            'Gmina',
+            'Miejscowość',
+            'Lokalizacja',
+            'Adres',
+            'Nr domu',
+            'Mapa topograficzna IGM',
+            'CTR',
+            'Współrzędne geograficzne',
+            'Współrzędne płaskie',
+            'Wysokość',
+            'Nachylenie terenu',
+            'Użytkowanie gruntu i roślinność',
+            'Empiryczny opis gleby',
+            'Opis miejsca',
+            'Metoda pomiaru i prospekcji',
+            'Geometria',
+            'Bibliografia',
+            'Data',
+            'Godzina i pogoda',
+            'Kierownik',
+            'Wymiary UT',
+            'Zabytki na m²',
+            'Zabytki datujące',
+            'Okres I',
+            'Datowanie I',
+            'Interpretacja I',
+            'Okres II',
+            'Datowanie II',
+            'Interpretacja II',
+            'Dokumentacja',
+            'Instytucje ochrony i ograniczenia',
+            'Badania wstępne',
+            # New survey fields (v4.9.21+)
+            'Widoczność %',
+            'Pokrycie roślinnością',
+            'Metoda GPS',
+            'Dokładność współrzędnych',
+            'Typ prospekcji',
+            'Stan powierzchni',
+            'Dostępność',
+            'Dokumentacja fotograficzna',
+            'Warunki pogodowe',
+            'Członkowie zespołu',
+            'Arkusz katastralny'
+        ]
     else:
         CONVERSION_DICT = {
             ID_TABLE: ID_TABLE,
@@ -1402,6 +1516,12 @@ class pyarchinit_UT(QDialog, MAIN_DIALOG_CLASS):
         # Apply theme
         ThemeManager.apply_theme(self)
         self.theme_toggle_btn = ThemeManager.add_theme_toggle_to_form(self)
+        # «Scheda vuota» (15 Dec 2026): the sheet with no values, to print
+        # and fill in by hand, next to the sheet's PDF button
+        try:
+            add_blank_sheet_button(self, self.pushButton_pdf_exp, self.export_blank_sheet, self.L)
+        except Exception as e:  # noqa: BLE001 — the form works without it
+            print('blank sheet button: %s' % e)
 
         self.currentLayerId = None
         self.HOME = os.environ['PYARCHINIT_HOME']
@@ -2899,6 +3019,13 @@ class pyarchinit_UT(QDialog, MAIN_DIALOG_CLASS):
         else:
             return 1
 
+    def export_blank_sheet(self):
+        """«Scheda vuota»: the UT sheet in the form's language with every field
+        empty and the pages filled, to print and fill in by hand
+        (pdf_blank_export). Returns the paths, None on error."""
+        from ..modules.utility.pdf_blank_export import run_blank_export
+        return run_blank_export(self, self.L, lambda: generate_pdf().build_UT_blank_sheet_lang(self.L))
+
     def on_pushButton_pdf_exp_pressed(self):
         """Export individual UT sheets to PDF."""
         if not self.DATA_LIST:
@@ -3375,7 +3502,7 @@ class pyarchinit_UT(QDialog, MAIN_DIALOG_CLASS):
         dialog = pyarchinit_Image_Search(self.iface, self)
 
         # Set pre-filled filters for UT
-        dialog.comboBox_entity_type.setCurrentText('UT')
+        dialog.select_entity_type('UT')
         if progetto:
             index = dialog.comboBox_sito.findText(progetto)
             if index >= 0:

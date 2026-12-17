@@ -23,6 +23,7 @@
 
 from datetime import date
 
+from .pdf_page_label import page_label, lang_canvas, label_font
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import (A4,A3)
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -43,6 +44,162 @@ registerFontFamily('Cambria',normal='Cambria')
 
 from ..db.pyarchinit_conn_strings import Connection
 from .pyarchinit_OS_utility import *
+from xml.sax.saxutils import escape as _xml_escape
+from .pdf_arabic_paragraph import is_arabic, label_lang, mirror_rows, paragraph_for
+
+
+def _val_for(lang):
+    """How a value goes into the markup: str() as always; in Arabic
+    escaped and without 'None' (the Arabic Paragraph reads markup)."""
+    return _ar_val if is_arabic(lang) else str
+
+
+def _ar_val(value):
+    return '' if value is None or str(value) == 'None' else _xml_escape(str(value))
+
+
+def _esc(value):
+    """Valore del DB pronto per un Paragraph: None -> '', «<» e «&» non spariscono."""
+    return '' if value is None else _xml_escape(str(value))
+
+
+def _esc_box(value):
+    """Numero di cassa: la scheda Campioni lo manda già in grassetto
+    («<b>3</b>»); si tiene il grassetto e si protegge il resto."""
+    text = '' if value is None else str(value)
+    if text.startswith('<b>') and text.endswith('</b>'):
+        return '<b>' + _xml_escape(text[3:-4]) + '</b>'
+    return _xml_escape(text)
+
+
+# Labels of the English layouts, shared by Polish (14 Dec 2026): the sheet,
+# the two lists and the box labels of the samples have one layout for both
+# languages and read their text from here. Before, Polish fell back to the
+# English PDFs. The English text is kept word for word ("Invatary N."
+# included) so English exports do not change.
+CAMP_LABELS = {
+    'en': {
+        'sheet_title': 'Sample Form', 'site': 'Site', 'sample_type': 'Sample Type',
+        'sample_no': 'Sample N.', 'area': 'Area', 'su': 'SU', 'inv_no': 'Invatary N.',
+        'description': 'Description', 'place': 'Place of conservation', 'box_no': 'Box N.',
+        'index_title': '<b>SAMPLE LIST</b><br/><b>Site: %s,  Data: %s</b>',
+        'index_inv': 'N° Inv. Material',
+        'boxes_title': '<b>LIST BOX SAMPLES</b><br/><b>Site: %s,  Data: %s</b>',
+        'boxes_no': 'N.', 'boxes_inv': 'Inv. N° /Sample Type', 'boxes_su': 'SU(Structure)',
+        'label_box': 'Box N.', 'label_site': 'Site: ',
+        'label_inv': 'List Inv. N./ Sample Type', 'label_su': 'List SU/(Structure)',
+        'file_sheet': 'Sample_form.pdf', 'file_index': 'list_samples.pdf',
+        'file_boxes': 'list_box_samples.pdf', 'file_labels': 'labels_box_samples.pdf',
+    },
+    'pl': {
+        'sheet_title': 'Karta próbki', 'site': 'Stanowisko', 'sample_type': 'Rodzaj próbki',
+        'sample_no': 'Nr próbki', 'area': 'Obszar', 'su': 'JS', 'inv_no': 'Nr inwentarza zabytku',
+        'description': 'Opis', 'place': 'Miejsce przechowywania', 'box_no': 'Nr skrzynki',
+        'index_title': '<b>WYKAZ PRÓBEK</b><br/><b>Stanowisko: %s,  Data: %s</b>',
+        'index_inv': 'Nr inw. zabytku',
+        'boxes_title': '<b>WYKAZ SKRZYNEK Z PRÓBKAMI</b><br/><b>Stanowisko: %s,  Data: %s</b>',
+        'boxes_no': 'Nr', 'boxes_inv': 'Nr inw./Rodzaj próbki', 'boxes_su': 'JS(struktura)',
+        'label_box': 'Skrzynka nr ', 'label_site': 'Stanowisko: ',
+        'label_inv': 'Wykaz nr inw./rodzaj próbki', 'label_su': 'Wykaz JS/(struktura)',
+        'file_sheet': 'Karta_probki.pdf', 'file_index': 'Wykaz_probek.pdf',
+        'file_boxes': 'Wykaz_skrzynek_probek.pdf', 'file_labels': 'Etykiety_skrzynek_probek.pdf',
+    },
+    # Arabic (15 Dec 2026): right to left in DejaVu Sans; English when
+    # Arabic cannot be drawn (label_lang).
+    'ar': {
+        'sheet_title': 'بطاقة العينة', 'site': 'الموقع', 'sample_type': 'نوع العينة',
+        'sample_no': 'رقم العينة', 'area': 'المنطقة', 'su': 'الوحدة الطبقية', 'inv_no': 'رقم جرد المواد',
+        'description': 'الوصف', 'place': 'مكان الحفظ', 'box_no': 'رقم الصندوق',
+        'index_title': '<b>قائمة العينات</b><br/><b>الموقع: %s، التاريخ: %s</b>',
+        'index_inv': 'رقم جرد المواد',
+        'boxes_title': '<b>قائمة صناديق العينات</b><br/><b>الموقع: %s، التاريخ: %s</b>',
+        'boxes_no': 'رقم', 'boxes_inv': 'رقم الجرد / نوع العينة', 'boxes_su': 'الوحدة الطبقية / الهيكل',
+        'label_box': 'صندوق رقم ', 'label_site': 'الموقع: ',
+        'label_inv': 'قائمة أرقام الجرد / أنواع العينات', 'label_su': 'قائمة الوحدات الطبقية / الهياكل',
+        'file_sheet': 'Bitaqat_al_Ayyina.pdf', 'file_index': 'Qaimat_al_Ayyinat.pdf',
+        'file_boxes': 'Qaimat_Sanadiq_al_Ayyinat.pdf', 'file_labels': 'Mulsaqat_Sanadiq_al_Ayyinat.pdf',
+    },
+    # French, Spanish, Catalan, Romanian, Portuguese, Greek (15 Dec 2026):
+    # before, the English PDFs. Unit codes as in pyarchinit_i18n_stratigraphic.
+    'fr': {
+        'sheet_title': 'Fiche échantillon', 'site': 'Site', 'sample_type': "Type d'échantillon",
+        'sample_no': "N° d'échantillon", 'area': 'Zone', 'su': 'US', 'inv_no': 'N° inv. mobilier',
+        'description': 'Description', 'place': 'Lieu de conservation', 'box_no': 'N° caisse',
+        'index_title': '<b>LISTE DES ÉCHANTILLONS</b><br/><b>Site : %s,  Date : %s</b>',
+        'index_inv': 'N° inv. mobilier',
+        'boxes_title': "<b>LISTE DES CAISSES D'ÉCHANTILLONS</b><br/><b>Site : %s,  Date : %s</b>",
+        'boxes_no': 'N°', 'boxes_inv': "N° inv. / type d'échantillon", 'boxes_su': 'US (structure)',
+        'label_box': 'Caisse n° ', 'label_site': 'Site : ',
+        'label_inv': "Liste n° inv. / type d'échantillon", 'label_su': 'Liste US / (structure)',
+        'file_sheet': 'Fiche_echantillon.pdf', 'file_index': 'Liste_echantillons.pdf',
+        'file_boxes': 'Liste_caisses_echantillons.pdf', 'file_labels': 'Etiquettes_caisses_echantillons.pdf',
+    },
+    'es': {
+        'sheet_title': 'Ficha de muestra', 'site': 'Sitio', 'sample_type': 'Tipo de muestra',
+        'sample_no': 'N.º de muestra', 'area': 'Área', 'su': 'UE', 'inv_no': 'N.º inv. material',
+        'description': 'Descripción', 'place': 'Lugar de conservación', 'box_no': 'N.º caja',
+        'index_title': '<b>LISTA DE MUESTRAS</b><br/><b>Sitio: %s,  Fecha: %s</b>',
+        'index_inv': 'N.º inv. material',
+        'boxes_title': '<b>LISTA DE CAJAS DE MUESTRAS</b><br/><b>Sitio: %s,  Fecha: %s</b>',
+        'boxes_no': 'N.º', 'boxes_inv': 'N.º inv. / tipo de muestra', 'boxes_su': 'UE (estructura)',
+        'label_box': 'Caja n.º ', 'label_site': 'Sitio: ',
+        'label_inv': 'Lista n.º inv. / tipo de muestra', 'label_su': 'Lista UE / (estructura)',
+        'file_sheet': 'Ficha_muestra.pdf', 'file_index': 'Lista_muestras.pdf',
+        'file_boxes': 'Lista_cajas_muestras.pdf', 'file_labels': 'Etiquetas_cajas_muestras.pdf',
+    },
+    'ca': {
+        'sheet_title': 'Fitxa de mostra', 'site': 'Jaciment', 'sample_type': 'Tipus de mostra',
+        'sample_no': 'Núm. de mostra', 'area': 'Àrea', 'su': 'UE', 'inv_no': 'Núm. inv. material',
+        'description': 'Descripció', 'place': 'Lloc de conservació', 'box_no': 'Núm. caixa',
+        'index_title': '<b>LLISTA DE MOSTRES</b><br/><b>Jaciment: %s,  Data: %s</b>',
+        'index_inv': 'Núm. inv. material',
+        'boxes_title': '<b>LLISTA DE CAIXES DE MOSTRES</b><br/><b>Jaciment: %s,  Data: %s</b>',
+        'boxes_no': 'Núm.', 'boxes_inv': 'Núm. inv. / tipus de mostra', 'boxes_su': 'UE (estructura)',
+        'label_box': 'Caixa núm. ', 'label_site': 'Jaciment: ',
+        'label_inv': 'Llista núm. inv. / tipus de mostra', 'label_su': 'Llista UE / (estructura)',
+        'file_sheet': 'Fitxa_mostra.pdf', 'file_index': 'Llista_mostres.pdf',
+        'file_boxes': 'Llista_caixes_mostres.pdf', 'file_labels': 'Etiquetes_caixes_mostres.pdf',
+    },
+    'ro': {
+        'sheet_title': 'Fișa eșantionului', 'site': 'Sit', 'sample_type': 'Tip eșantion',
+        'sample_no': 'Nr. eșantion', 'area': 'Zonă', 'su': 'US', 'inv_no': 'Nr. inv. material',
+        'description': 'Descriere', 'place': 'Loc de conservare', 'box_no': 'Nr. cutie',
+        'index_title': '<b>LISTA EȘANTIOANELOR</b><br/><b>Sit: %s,  Data: %s</b>',
+        'index_inv': 'Nr. inv. material',
+        'boxes_title': '<b>LISTA CUTIILOR CU EȘANTIOANE</b><br/><b>Sit: %s,  Data: %s</b>',
+        'boxes_no': 'Nr.', 'boxes_inv': 'Nr. inv. / tip eșantion', 'boxes_su': 'US (structură)',
+        'label_box': 'Cutia nr. ', 'label_site': 'Sit: ',
+        'label_inv': 'Lista nr. inv. / tip eșantion', 'label_su': 'Lista US / (structură)',
+        'file_sheet': 'Fisa_esantion.pdf', 'file_index': 'Lista_esantioane.pdf',
+        'file_boxes': 'Lista_cutii_esantioane.pdf', 'file_labels': 'Etichete_cutii_esantioane.pdf',
+    },
+    'pt': {
+        'sheet_title': 'Ficha de amostra', 'site': 'Sítio', 'sample_type': 'Tipo de amostra',
+        'sample_no': 'N.º de amostra', 'area': 'Área', 'su': 'UE', 'inv_no': 'N.º inv. material',
+        'description': 'Descrição', 'place': 'Local de conservação', 'box_no': 'N.º caixa',
+        'index_title': '<b>LISTA DE AMOSTRAS</b><br/><b>Sítio: %s,  Data: %s</b>',
+        'index_inv': 'N.º inv. material',
+        'boxes_title': '<b>LISTA DE CAIXAS DE AMOSTRAS</b><br/><b>Sítio: %s,  Data: %s</b>',
+        'boxes_no': 'N.º', 'boxes_inv': 'N.º inv. / tipo de amostra', 'boxes_su': 'UE (estrutura)',
+        'label_box': 'Caixa n.º ', 'label_site': 'Sítio: ',
+        'label_inv': 'Lista n.º inv. / tipo de amostra', 'label_su': 'Lista UE / (estrutura)',
+        'file_sheet': 'Ficha_amostra.pdf', 'file_index': 'Lista_amostras.pdf',
+        'file_boxes': 'Lista_caixas_amostras.pdf', 'file_labels': 'Etiquetas_caixas_amostras.pdf',
+    },
+    'el': {
+        'sheet_title': 'Δελτίο δείγματος', 'site': 'Θέση', 'sample_type': 'Τύπος δείγματος',
+        'sample_no': 'Αρ. δείγματος', 'area': 'Περιοχή', 'su': 'ΣΜ', 'inv_no': 'Αρ. ευρετηρίου υλικού',
+        'description': 'Περιγραφή', 'place': 'Τόπος φύλαξης', 'box_no': 'Αρ. κιβωτίου',
+        'index_title': '<b>ΚΑΤΑΛΟΓΟΣ ΔΕΙΓΜΑΤΩΝ</b><br/><b>Θέση: %s,  Ημερομηνία: %s</b>',
+        'index_inv': 'Αρ. ευρετ. υλικού',
+        'boxes_title': '<b>ΚΑΤΑΛΟΓΟΣ ΚΙΒΩΤΙΩΝ ΔΕΙΓΜΑΤΩΝ</b><br/><b>Θέση: %s,  Ημερομηνία: %s</b>',
+        'boxes_no': 'Αρ.', 'boxes_inv': 'Αρ. ευρετ. / τύπος δείγματος', 'boxes_su': 'ΣΜ (κατασκευή)',
+        'label_box': 'Κιβώτιο αρ. ', 'label_site': 'Θέση: ',
+        'label_inv': 'Κατάλογος αρ. ευρετ. / τύπων δείγματος', 'label_su': 'Κατάλογος ΣΜ / (κατασκευή)',
+        'file_sheet': 'Deltio_deigmatos.pdf', 'file_index': 'Katalogos_deigmaton.pdf',
+        'file_boxes': 'Katalogos_kivotion_deigmaton.pdf', 'file_labels': 'Etiketes_kivotion_deigmaton.pdf',
+    },
+}
 
 
 class NumberedCanvas_Campionisheet(canvas.Canvas):
@@ -69,7 +226,7 @@ class NumberedCanvas_Campionisheet(canvas.Canvas):
     def draw_page_number(self, page_count):
         self.setFont("Cambria", 5)
         self.drawRightString(200 * mm, 20 * mm,
-                             "Pag. %d di %d" % (self._pageNumber, page_count))  # scheda us verticale 200mm x 20 mm
+                             page_label(self._pageNumber, page_count, getattr(self, 'pdf_lang', None)))  # scheda us verticale 200mm x 20 mm
 
 
 class NumberedCanvas_Campioniindex(canvas.Canvas):
@@ -96,7 +253,7 @@ class NumberedCanvas_Campioniindex(canvas.Canvas):
     def draw_page_number(self, page_count):
         self.setFont("Cambria", 5)
         self.drawRightString(270 * mm, 10 * mm,
-                             "Pag. %d di %d" % (self._pageNumber, page_count))  # scheda us verticale 200mm x 20 mm
+                             page_label(self._pageNumber, page_count, getattr(self, 'pdf_lang', None)))  # scheda us verticale 200mm x 20 mm
 
 
 class NumberedCanvas_CASSEindex(canvas.Canvas):
@@ -123,7 +280,7 @@ class NumberedCanvas_CASSEindex(canvas.Canvas):
     def draw_page_number(self, page_count):
         self.setFont("Cambria", 5)
         self.drawRightString(270 * mm, 10 * mm,
-                             "Pag. %d di %d" % (self._pageNumber, page_count))  # scheda us verticale 200mm x 20 mm
+                             page_label(self._pageNumber, page_count, getattr(self, 'pdf_lang', None)))  # scheda us verticale 200mm x 20 mm
 
 
 class single_Campioni_pdf_sheet(object):
@@ -347,6 +504,19 @@ class single_Campioni_pdf_sheet(object):
 
         return t
     def create_sheet_en(self):
+        return self._create_sheet_lang('en')
+
+    def create_sheet_pl(self):
+        return self._create_sheet_lang('pl')
+
+    def create_sheet_ar(self):
+        return self._create_sheet_lang('ar')
+
+    def _create_sheet_lang(self, lang):
+        lang = label_lang(lang)
+        T = CAMP_LABELS[lang]
+        P = paragraph_for(lang)
+        V = _val_for(lang)
         styleSheet = getSampleStyleSheet()
         styNormal = styleSheet['Normal']
         styNormal.spaceBefore = 20
@@ -365,7 +535,7 @@ class single_Campioni_pdf_sheet(object):
         # format labels
 
         # 0 row
-        intestazione = Paragraph("<b>Sample Form<br/>" + str(self.datestrfdate()) + "</b>", styNormal)
+        intestazione = P("<b>" + T['sheet_title'] + "<br/>" + V(self.datestrfdate()) + "</b>", styNormal)
 
         home = os.environ['PYARCHINIT_HOME']
 
@@ -386,21 +556,21 @@ class single_Campioni_pdf_sheet(object):
         logo.drawWidth = 1.5 * inch
 
         # 1 row
-        sito = Paragraph("<b>Site</b><br/>" + str(self.sito), styNormal)
-        tipo_campione = Paragraph("<b>Sample Type</b><br/>" + str(self.tipo_campione), styNormal)
-        nr_campione = Paragraph("<b>Sample N.</b><br/>" + str(self.numero_campione), styNormal)
+        sito = P("<b>" + T['site'] + "</b><br/>" + V(self.sito), styNormal)
+        tipo_campione = P("<b>" + T['sample_type'] + "</b><br/>" + V(self.tipo_campione), styNormal)
+        nr_campione = P("<b>" + T['sample_no'] + "</b><br/>" + V(self.numero_campione), styNormal)
 
         # 2 row
-        area = Paragraph("<b>Area</b><br/>" + str(self.area), styNormal)
-        us = Paragraph("<b>SU</b><br/>" + str(self.us), styNormal)
-        nr_inventario = Paragraph("<b>Invatary N.</b><br/>" + str(self.numero_inventario), styNormal)
+        area = P("<b>" + T['area'] + "</b><br/>" + V(self.area), styNormal)
+        us = P("<b>" + T['su'] + "</b><br/>" + V(self.us), styNormal)
+        nr_inventario = P("<b>" + T['inv_no'] + "</b><br/>" + V(self.numero_inventario), styNormal)
 
         # 4 row
-        descrizione = Paragraph("<b>Description</b><br/>" + str(self.descrizione), styDescrizione)
+        descrizione = P("<b>" + T['description'] + "</b><br/>" + V(self.descrizione), styDescrizione)
 
         # 4 row
-        luogo_conservazione = Paragraph("<b>Place of conservation</b><br/>" + str(self.luogo_conservazione), styNormal)
-        nr_cassa = Paragraph("<b>Box N.</b><br/>" + str(self.nr_cassa), styNormal)
+        luogo_conservazione = P("<b>" + T['place'] + "</b><br/>" + V(self.luogo_conservazione), styNormal)
+        nr_cassa = P("<b>" + T['box_no'] + "</b><br/>" + V(self.nr_cassa), styNormal)
 
         # schema
         cell_schema = [  # 00, 01, 02, 03, 04, 05, 06, 07, 08, 09 rows
@@ -666,6 +836,19 @@ class Box_labels_Campioni_pdf_sheet(object):
 
         return t
     def create_sheet_en(self):
+        return self._create_sheet_lang('en')
+
+    def create_sheet_pl(self):
+        return self._create_sheet_lang('pl')
+
+    def create_sheet_ar(self):
+        return self._create_sheet_lang('ar')
+
+    def _create_sheet_lang(self, lang):
+        lang = label_lang(lang)
+        T = CAMP_LABELS[lang]
+        P = paragraph_for(lang)
+        V = _val_for(lang)
         styleSheet = getSampleStyleSheet()
 
         styleSheet.add(ParagraphStyle(name='Cassa Label'))
@@ -713,19 +896,19 @@ class Box_labels_Campioni_pdf_sheet(object):
         logo.drawHeight = 1.5 * inch * logo.drawHeight / logo.drawWidth
         logo.drawWidth = 1.5 * inch
 
-        num_cassa = Paragraph("<b>Box N.</b>" + str(self.cassa), styCassaLabel)
-        sito = Paragraph("<b>Site: </b>" + str(self.sito), stySitoLabel)
+        num_cassa = P("<b>" + T['label_box'] + "</b>" + (_esc_box(self.cassa) if is_arabic(lang) else str(self.cassa)), styCassaLabel)
+        sito = P("<b>" + T['label_site'] + "</b>" + V(self.sito), stySitoLabel)
 
         if self.elenco_inv_tip_rep == None:
-            elenco_inv_tip_rep = Paragraph("<b>List Inv. N./ Sample Type</b><br/>", styNormal)
+            elenco_inv_tip_rep = P("<b>" + T['label_inv'] + "</b><br/>", styNormal)
         else:
-            elenco_inv_tip_rep = Paragraph("<b>List Inv. N./ Sample Type</b><br/>" + str(self.elenco_inv_tip_rep),
+            elenco_inv_tip_rep = P("<b>" + T['label_inv'] + "</b><br/>" + V(self.elenco_inv_tip_rep),
                                            styNormal)
 
         if self.elenco_us == None:
-            elenco_us = Paragraph("<b>List SU/(Structure)</b>", styNormal)
+            elenco_us = P("<b>" + T['label_su'] + "</b>", styNormal)
         else:
-            elenco_us = Paragraph("<b>List SU/(Structure)</b><br/>" + str(self.elenco_us), styNormal)
+            elenco_us = P("<b>" + T['label_su'] + "</b><br/>" + V(self.elenco_us), styNormal)
 
             # luogo_conservazione = Paragraph("<b>Luogo di conservazione</b><br/>" + str(self.luogo_conservazione),styNormal)
 
@@ -783,20 +966,20 @@ class CASSE_index_pdf_sheet(object):
         styNormal.fontName = 'Cambria'
         # self.unzip_rapporti_stratigrafici()
 
-        num_cassa = Paragraph("<b>N.</b><br/>" + str(self.cassa), styNormal)
+        num_cassa = Paragraph("<b>N.</b><br/>" + _esc_box(self.cassa), styNormal)
 
         if self.elenco_inv_tip_camp == None:
             elenco_inv_tip_camp = Paragraph('<b>N° inv./Tipo campione</b><br/>', styNormal)
         else:
-            elenco_inv_tip_camp = Paragraph("<b>N° inv./Tipo campione</b><br/>" + str(self.elenco_inv_tip_camp),
+            elenco_inv_tip_camp = Paragraph("<b>N° inv./Tipo campione</b><br/>" + _esc(self.elenco_inv_tip_camp),
                                             styNormal)
 
         if self.elenco_us == None:
             elenco_us = Paragraph("<b>US(struttura)</b><br/>", styNormal)
         else:
-            elenco_us = Paragraph("<b>US(struttura)</b><br/>" + str(self.elenco_us), styNormal)
+            elenco_us = Paragraph("<b>US(struttura)</b><br/>" + _esc(self.elenco_us), styNormal)
 
-        luogo_conservazione = Paragraph("<b>Luogo di conservazione</b><br/>" + str(self.luogo_conservazione), styNormal)
+        luogo_conservazione = Paragraph("<b>Luogo di conservazione</b><br/>" + _esc(self.luogo_conservazione), styNormal)
 
         data = [num_cassa,
                 elenco_inv_tip_camp,
@@ -815,20 +998,20 @@ class CASSE_index_pdf_sheet(object):
 
         # self.unzip_rapporti_stratigrafici()
 
-        num_cassa = Paragraph("<b>N.</b><br/>" + str(self.cassa), styNormal)
+        num_cassa = Paragraph("<b>N.</b><br/>" + _esc_box(self.cassa), styNormal)
 
         if self.elenco_inv_tip_camp == None:
             elenco_inv_tip_camp = Paragraph("<b>N° Inv./Probentyp</b><br/>", styNormal)
         else:
-            elenco_inv_tip_camp = Paragraph("<b>N° Inv./Probentyp</b><br/>" + str(self.elenco_inv_tip_camp),
+            elenco_inv_tip_camp = Paragraph("<b>N° Inv./Probentyp</b><br/>" + _esc(self.elenco_inv_tip_camp),
                                             styNormal)
 
         if self.elenco_us == None:
             elenco_us = Paragraph("<b>SE(Struktur)</b><br/>", styNormal)
         else:
-            elenco_us = Paragraph("<b>SE(Struktur)</b><br/>" + str(self.elenco_us), styNormal)
+            elenco_us = Paragraph("<b>SE(Struktur)</b><br/>" + _esc(self.elenco_us), styNormal)
 
-        luogo_conservazione = Paragraph("<b>Ort der Erhaltung</b><br/>" + str(self.luogo_conservazione), styNormal)
+        luogo_conservazione = Paragraph("<b>Ort der Erhaltung</b><br/>" + _esc(self.luogo_conservazione), styNormal)
 
         data = [num_cassa,
                 elenco_inv_tip_camp,
@@ -838,6 +1021,19 @@ class CASSE_index_pdf_sheet(object):
         return data
         
     def getTable_en(self):
+        return self._getTable_lang('en')
+
+    def getTable_pl(self):
+        return self._getTable_lang('pl')
+
+    def getTable_ar(self):
+        return self._getTable_lang('ar')
+
+    def _getTable_lang(self, lang):
+        lang = label_lang(lang)
+        T = CAMP_LABELS[lang]
+        P = paragraph_for(lang)
+        V = _val_for(lang)
         styleSheet = getSampleStyleSheet()
         styNormal = styleSheet['Normal']
         styNormal.spaceBefore = 20
@@ -848,20 +1044,20 @@ class CASSE_index_pdf_sheet(object):
 
         # self.unzip_rapporti_stratigrafici()
 
-        num_cassa = Paragraph("<b>N.</b><br/>" + str(self.cassa), styNormal)
+        num_cassa = P("<b>" + T['boxes_no'] + "</b><br/>" + _esc_box(self.cassa), styNormal)
 
         if self.elenco_inv_tip_camp == None:
-            elenco_inv_tip_camp = Paragraph("<b>Inv. N° /Sample Type</b><br/>", styNormal)
+            elenco_inv_tip_camp = P("<b>" + T['boxes_inv'] + "</b><br/>", styNormal)
         else:
-            elenco_inv_tip_camp = Paragraph("<b>Inv. N° /Sample Type</b><br/>" + str(self.elenco_inv_tip_camp),
+            elenco_inv_tip_camp = P("<b>" + T['boxes_inv'] + "</b><br/>" + _esc(self.elenco_inv_tip_camp),
                                             styNormal)
 
         if self.elenco_us == None:
-            elenco_us = Paragraph("<b>SU(Structure)</b><br/>", styNormal)
+            elenco_us = P("<b>" + T['boxes_su'] + "</b><br/>", styNormal)
         else:
-            elenco_us = Paragraph("<b>SU(Structure)</b><br/>" + str(self.elenco_us), styNormal)
+            elenco_us = P("<b>" + T['boxes_su'] + "</b><br/>" + _esc(self.elenco_us), styNormal)
 
-        luogo_conservazione = Paragraph("<b>Place of conservation</b><br/>" + str(self.luogo_conservazione), styNormal)
+        luogo_conservazione = P("<b>" + T['place'] + "</b><br/>" + _esc(self.luogo_conservazione), styNormal)
 
         data = [num_cassa,
                 elenco_inv_tip_camp,
@@ -997,6 +1193,19 @@ class Campioni_index_pdf_sheet(object):
 
         return data
     def getTable_en(self):
+        return self._getTable_lang('en')
+
+    def getTable_pl(self):
+        return self._getTable_lang('pl')
+
+    def getTable_ar(self):
+        return self._getTable_lang('ar')
+
+    def _getTable_lang(self, lang):
+        lang = label_lang(lang)
+        T = CAMP_LABELS[lang]
+        P = paragraph_for(lang)
+        V = _val_for(lang)
         styleSheet = getSampleStyleSheet()
         styNormal = styleSheet['Normal']
         styNormal.spaceBefore = 20
@@ -1007,39 +1216,39 @@ class Campioni_index_pdf_sheet(object):
 
         # self.unzip_rapporti_stratigrafici()
 
-        num_campione = Paragraph("<b>Sample N.</b><br/>" + str(self.numero_campione), styNormal)
+        num_campione = P("<b>" + T['sample_no'] + "</b><br/>" + V(self.numero_campione), styNormal)
 
         if self.tipo_campione == None:
-            tipo_campione = Paragraph("<b>Sample Type</b><br/>", styNormal)
+            tipo_campione = P("<b>" + T['sample_type'] + "</b><br/>", styNormal)
         else:
-            tipo_campione = Paragraph("<b>Sample Type</b><br/>" + str(self.tipo_campione), styNormal)
+            tipo_campione = P("<b>" + T['sample_type'] + "</b><br/>" + V(self.tipo_campione), styNormal)
 
         if str(self.area) == "None":
-            area = Paragraph("<b>Area</b><br/>", styNormal)
+            area = P("<b>" + T['area'] + "</b><br/>", styNormal)
         else:
-            area = Paragraph("<b>Area</b><br/>" + str(self.area), styNormal)
+            area = P("<b>" + T['area'] + "</b><br/>" + V(self.area), styNormal)
 
         if str(self.us) == "None":
-            us = Paragraph("<b>SU</b><br/>", styNormal)
+            us = P("<b>" + T['su'] + "</b><br/>", styNormal)
         else:
-            us = Paragraph("<b>SU</b><br/>" + str(self.us), styNormal)
+            us = P("<b>" + T['su'] + "</b><br/>" + V(self.us), styNormal)
 
         if self.numero_inventario_materiale == None:
-            numero_inventario_materiale = Paragraph("<b>N° Inv. Material</b><br/>", styNormal)
+            numero_inventario_materiale = P("<b>" + T['index_inv'] + "</b><br/>", styNormal)
         else:
-            numero_inventario_materiale = Paragraph(
-                "<b>N° Inv. Material</b><br/>" + str(self.numero_inventario_materiale), styNormal)
+            numero_inventario_materiale = P(
+                "<b>" + T['index_inv'] + "</b><br/>" + V(self.numero_inventario_materiale), styNormal)
 
         if self.luogo_conservazione == None:
-            luogo_conservazione = Paragraph("<b>Place of conservation</b><br/>", styNormal)
+            luogo_conservazione = P("<b>" + T['place'] + "</b><br/>", styNormal)
         else:
-            luogo_conservazione = Paragraph("<b>Place of conservation</b><br/>" + str(self.luogo_conservazione),
+            luogo_conservazione = P("<b>" + T['place'] + "</b><br/>" + V(self.luogo_conservazione),
                                             styNormal)
 
         if self.nr_cassa == None:
-            nr_cassa = Paragraph("<b>Box N.</b><br/>", styNormal)
+            nr_cassa = P("<b>" + T['box_no'] + "</b><br/>", styNormal)
         else:
-            nr_cassa = Paragraph("<b>Box N.</b><br/>" + str(self.nr_cassa), styNormal)
+            nr_cassa = P("<b>" + T['box_no'] + "</b><br/>" + V(self.nr_cassa), styNormal)
 
         data = [num_campione,
                 tipo_campione,
@@ -1076,7 +1285,7 @@ class generate_campioni_pdf(object):
         filename = '{}{}{}'.format(self.PDF_path, os.sep, 'Scheda Campioni.pdf')
         f = open(filename, "wb")
         doc = SimpleDocTemplate(f)
-        doc.build(elements, canvasmaker=NumberedCanvas_Campionisheet)
+        doc.build(elements, canvasmaker=lang_canvas(NumberedCanvas_Campionisheet, 'it'))
         f.close()
     def build_Champ_sheets_de(self, records):
         elements = []
@@ -1087,19 +1296,69 @@ class generate_campioni_pdf(object):
         filename = '{}{}{}'.format(self.PDF_path, os.sep, 'Formular_proben.pdf')
         f = open(filename, "wb")
         doc = SimpleDocTemplate(f)
-        doc.build(elements, canvasmaker=NumberedCanvas_Campionisheet)
+        doc.build(elements, canvasmaker=lang_canvas(NumberedCanvas_Campionisheet, 'de'))
         f.close()
     def build_Champ_sheets_en(self, records):
+        self._build_Champ_sheets_lang(records, 'en')
+
+    def build_Champ_sheets_pl(self, records):
+        self._build_Champ_sheets_lang(records, 'pl')
+
+    def build_Champ_sheets_ar(self, records):
+        self._build_Champ_sheets_lang(records, 'ar')
+
+    def build_Champ_sheets_fr(self, records):
+        self._build_Champ_sheets_lang(records, 'fr')
+
+    def build_Champ_sheets_es(self, records):
+        self._build_Champ_sheets_lang(records, 'es')
+
+    def build_Champ_sheets_ca(self, records):
+        self._build_Champ_sheets_lang(records, 'ca')
+
+    def build_Champ_sheets_ro(self, records):
+        self._build_Champ_sheets_lang(records, 'ro')
+
+    def build_Champ_sheets_pt(self, records):
+        self._build_Champ_sheets_lang(records, 'pt')
+
+    def build_Champ_sheets_el(self, records):
+        self._build_Champ_sheets_lang(records, 'el')
+
+    def _build_Champ_sheets_lang(self, records, lang):
+        lang = label_lang(lang)
+        T = CAMP_LABELS[lang]
         elements = []
         for i in range(len(records)):
             single_Campioni_sheet = single_Campioni_pdf_sheet(records[i])
-            elements.append(single_Campioni_sheet.create_sheet_en())
+            elements.append(single_Campioni_sheet._create_sheet_lang(lang))
             elements.append(PageBreak())
-        filename = '{}{}{}'.format(self.PDF_path, os.sep, 'Sample_form.pdf')
+        filename = '{}{}{}'.format(self.PDF_path, os.sep, T['file_sheet'])
         f = open(filename, "wb")
         doc = SimpleDocTemplate(f)
-        doc.build(elements, canvasmaker=NumberedCanvas_Campionisheet)
+        doc.build(elements, canvasmaker=lang_canvas(NumberedCanvas_Campionisheet, lang))
         f.close()   
+    def build_Champ_sheets_blank(self, lang):
+        """Blank sample sheet to fill in by hand (15 Dec 2026): the sheet of
+        ``lang`` with every field empty, no date; the description takes the
+        free height, every other field at least one handwritten line.
+        Written as «<sheet>_<blank>.pdf»; returns the path."""
+        from .pdf_blank_sheet import FillFrame, Grow, HAND_LINE, blank_record, write_blank_pdf
+        from .pdf_lang_builder import pdf_lang
+        lang = pdf_lang(lang)
+        sheet = single_Campioni_pdf_sheet(blank_record(9))
+        sheet.datestrfdate = lambda: ''
+        if lang == 'it':
+            table, name = sheet.create_sheet(), 'Scheda Campioni.pdf'
+        elif lang == 'de':
+            table, name = sheet.create_sheet_de(), 'Formular_proben.pdf'
+        else:
+            lang = label_lang(lang)
+            table, name = sheet._create_sheet_lang(lang), CAMP_LABELS[lang]['file_sheet']
+        page = FillFrame([table], [Grow(rows=(4,), floor=HAND_LINE + 14.5)])
+        return write_blank_pdf(self.PDF_path, name, lang, [page],
+                               lang_canvas(NumberedCanvas_Campionisheet, lang))
+
     def build_index_Campioni(self, records, sito):
         home = os.environ['PYARCHINIT_HOME']
 
@@ -1146,7 +1405,7 @@ class generate_campioni_pdf(object):
         f = open(filename, "wb")
 
         doc = SimpleDocTemplate(f, pagesize=(29 * cm, 21 * cm), showBoundary=0)
-        doc.build(lst, canvasmaker=NumberedCanvas_Campioniindex)
+        doc.build(lst, canvasmaker=lang_canvas(NumberedCanvas_Campioniindex, 'it'))
 
         f.close()
     def build_index_Campioni_de(self, records, sito):
@@ -1170,6 +1429,7 @@ class generate_campioni_pdf(object):
         styNormal = styleSheet['Normal']
         styBackground = ParagraphStyle('background', parent=styNormal, backColor=colors.pink)
         styH1 = styleSheet['Heading3']
+        styH1.fontName = 'Cambria'
 
         data = self.datestrfdate()
 
@@ -1195,10 +1455,40 @@ class generate_campioni_pdf(object):
         f = open(filename, "wb")
 
         doc = SimpleDocTemplate(f, pagesize=(29 * cm, 21 * cm), showBoundary=0)
-        doc.build(lst, canvasmaker=NumberedCanvas_Campioniindex)
+        doc.build(lst, canvasmaker=lang_canvas(NumberedCanvas_Campioniindex, 'de'))
 
         f.close()
     def build_index_Campioni_en(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'en')
+
+    def build_index_Campioni_pl(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'pl')
+
+    def build_index_Campioni_ar(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'ar')
+
+    def build_index_Campioni_fr(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'fr')
+
+    def build_index_Campioni_es(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'es')
+
+    def build_index_Campioni_ca(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'ca')
+
+    def build_index_Campioni_ro(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'ro')
+
+    def build_index_Campioni_pt(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'pt')
+
+    def build_index_Campioni_el(self, records, sito):
+        self._build_index_Campioni_lang(records, sito, 'el')
+
+    def _build_index_Campioni_lang(self, records, sito, lang):
+        lang = label_lang(lang)
+        T = CAMP_LABELS[lang]
+        P = paragraph_for(lang)
         home = os.environ['PYARCHINIT_HOME']
 
         conn = Connection()
@@ -1213,38 +1503,43 @@ class generate_campioni_pdf(object):
         logo = Image(logo_path)
         logo.drawHeight = 1.5 * inch * logo.drawHeight / logo.drawWidth
         logo.drawWidth = 1.5 * inch
-        logo.hAlign = "LEFT"
+        logo.hAlign = "RIGHT" if is_arabic(lang) else "LEFT"
 
         styleSheet = getSampleStyleSheet()
         styNormal = styleSheet['Normal']
         styBackground = ParagraphStyle('background', parent=styNormal, backColor=colors.pink)
         styH1 = styleSheet['Heading3']
+        styH1.fontName = 'Cambria'
+        if is_arabic(lang):
+            sito = _esc(sito)
 
         data = self.datestrfdate()
 
         lst = []
         lst.append(logo)
-        lst.append(Paragraph("<b>SAMPLE LIST</b><br/><b>Site: %s,  Data: %s</b>" % (sito, data), styH1))
+        lst.append(P(T['index_title'] % (sito, data), styH1))
 
         table_data = []
         for i in range(len(records)):
             exp_index = Campioni_index_pdf_sheet(records[i])
-            table_data.append(exp_index.getTable_en())
+            table_data.append(exp_index._getTable_lang(lang))
 
         styles = exp_index.makeStyles()
         colWidths = [60, 150, 60, 60, 60, 250, 60]
+        if is_arabic(lang):            # the first column on the right
+            table_data, colWidths = mirror_rows(table_data, colWidths)
 
         table_data_formatted = Table(table_data, colWidths, style=styles)
-        table_data_formatted.hAlign = "LEFT"
+        table_data_formatted.hAlign = "RIGHT" if is_arabic(lang) else "LEFT"
 
         lst.append(table_data_formatted)
         # lst.append(Spacer(0,2))
 
-        filename = '{}{}{}'.format(self.PDF_path, os.sep, 'list_samples.pdf')
+        filename = '{}{}{}'.format(self.PDF_path, os.sep, T['file_index'])
         f = open(filename, "wb")
 
         doc = SimpleDocTemplate(f, pagesize=(29 * cm, 21 * cm), showBoundary=0)
-        doc.build(lst, canvasmaker=NumberedCanvas_Campioniindex)
+        doc.build(lst, canvasmaker=lang_canvas(NumberedCanvas_Campioniindex, lang))
 
         f.close()   
     def build_index_Casse(self, records, sito):
@@ -1279,7 +1574,7 @@ class generate_campioni_pdf(object):
             table_data.append(exp_index.getTable())
 
         styles = exp_index.makeStyles()
-        colWidths = [20, 350, 250, 100]
+        colWidths = [45, 335, 240, 100]
 
         table_data_formatted = Table(table_data, colWidths, style=styles)
         table_data_formatted.hAlign = "LEFT"
@@ -1319,6 +1614,7 @@ class generate_campioni_pdf(object):
         styNormal = styleSheet['Normal']
         styBackground = ParagraphStyle('background', parent=styNormal, backColor=colors.pink)
         styH1 = styleSheet['Heading3']
+        styH1.fontName = 'Cambria'
 
         data = self.datestrfdate()
         lst = [logo]
@@ -1330,7 +1626,7 @@ class generate_campioni_pdf(object):
             table_data.append(exp_index.getTable_de())
 
         styles = exp_index.makeStyles()
-        colWidths = [20, 350, 250, 100]
+        colWidths = [45, 335, 240, 100]
 
         table_data_formatted = Table(table_data, colWidths, style=styles)
         table_data_formatted.hAlign = "LEFT"
@@ -1350,6 +1646,36 @@ class generate_campioni_pdf(object):
 
         f.close()
     def build_index_Casse_en(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'en')
+
+    def build_index_Casse_pl(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'pl')
+
+    def build_index_Casse_ar(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'ar')
+
+    def build_index_Casse_fr(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'fr')
+
+    def build_index_Casse_es(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'es')
+
+    def build_index_Casse_ca(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'ca')
+
+    def build_index_Casse_ro(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'ro')
+
+    def build_index_Casse_pt(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'pt')
+
+    def build_index_Casse_el(self, records, sito):
+        self._build_index_Casse_lang(records, sito, 'el')
+
+    def _build_index_Casse_lang(self, records, sito, lang):
+        lang = label_lang(lang)
+        T = CAMP_LABELS[lang]
+        P = paragraph_for(lang)
         home = os.environ['PYARCHINIT_HOME']
 
         conn = Connection()
@@ -1364,34 +1690,39 @@ class generate_campioni_pdf(object):
         logo = Image(logo_path)
         logo.drawHeight = 1.5 * inch * logo.drawHeight / logo.drawWidth
         logo.drawWidth = 1.5 * inch
-        logo.hAlign = "LEFT"
+        logo.hAlign = "RIGHT" if is_arabic(lang) else "LEFT"
 
         styleSheet = getSampleStyleSheet()
         styNormal = styleSheet['Normal']
         styBackground = ParagraphStyle('background', parent=styNormal, backColor=colors.pink)
         styH1 = styleSheet['Heading3']
+        styH1.fontName = 'Cambria'
+        if is_arabic(lang):
+            sito = _esc(sito)
 
         data = self.datestrfdate()
         lst = [logo]
-        lst.append(Paragraph("<b>LIST BOX SAMPLES</b><br/><b>Site: %s,  Data: %s</b>" % (sito, data), styH1))
+        lst.append(P(T['boxes_title'] % (sito, data), styH1))
 
         table_data = []
         for i in range(len(records)):
             exp_index = CASSE_index_pdf_sheet(records[i])
-            table_data.append(exp_index.getTable_en())
+            table_data.append(exp_index._getTable_lang(lang))
 
         styles = exp_index.makeStyles()
-        colWidths = [20, 350, 250, 100]
+        colWidths = [45, 335, 240, 100]
+        if is_arabic(lang):            # the first column on the right
+            table_data, colWidths = mirror_rows(table_data, colWidths)
 
         table_data_formatted = Table(table_data, colWidths, style=styles)
-        table_data_formatted.hAlign = "LEFT"
+        table_data_formatted.hAlign = "RIGHT" if is_arabic(lang) else "LEFT"
 
         # table_data_formatted.setStyle(styles)
 
         lst.append(table_data_formatted)
         lst.append(Spacer(0, 0))
 
-        filename = '{}{}{}'.format(self.PDF_path, os.sep, 'list_box_samples.pdf')
+        filename = '{}{}{}'.format(self.PDF_path, os.sep, T['file_boxes'])
         f = open(filename, "wb")
 
         doc = SimpleDocTemplate(f, pagesize=(29 * cm, 21 * cm), showBoundary=0, topMargin=15, bottomMargin=40,
@@ -1425,12 +1756,41 @@ class generate_campioni_pdf(object):
         doc.build(elements)
         f.close()
     def build_box_labels_Campioni_en(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'en')
+
+    def build_box_labels_Campioni_pl(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'pl')
+
+    def build_box_labels_Campioni_ar(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'ar')
+
+    def build_box_labels_Campioni_fr(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'fr')
+
+    def build_box_labels_Campioni_es(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'es')
+
+    def build_box_labels_Campioni_ca(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'ca')
+
+    def build_box_labels_Campioni_ro(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'ro')
+
+    def build_box_labels_Campioni_pt(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'pt')
+
+    def build_box_labels_Campioni_el(self, records, sito):
+        self._build_box_labels_Campioni_lang(records, sito, 'el')
+
+    def _build_box_labels_Campioni_lang(self, records, sito, lang):
+        lang = label_lang(lang)
+        T = CAMP_LABELS[lang]
         elements = []
         for i in range(len(records)):
             single_finds_sheet = Box_labels_Campioni_pdf_sheet(records[i], sito)
-            elements.append(single_finds_sheet.create_sheet_en())
+            elements.append(single_finds_sheet._create_sheet_lang(lang))
             elements.append(PageBreak())
-        filename = '{}{}{}'.format(self.PDF_path, os.sep, 'labels_box_samples.pdf')
+        filename = '{}{}{}'.format(self.PDF_path, os.sep, T['file_labels'])
         f = open(filename, "wb")
         doc = SimpleDocTemplate(f, pagesize=(29 * cm, 21 * cm), showBoundary=0.0, topMargin=20, bottomMargin=20,
                                 leftMargin=20, rightMargin=20)

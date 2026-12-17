@@ -13,6 +13,7 @@
 import os
 import ast
 from datetime import date
+from .pdf_page_label import page_label
 from reportlab.lib.pagesizes import A5, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch, cm, mm
@@ -25,6 +26,9 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
 from reportlab.pdfbase.ttfonts import TTFont
 from qgis.PyQt.QtWidgets import QMessageBox
+from xml.sax.saxutils import escape as _xml_escape
+from .pdf_arabic import AR_FONT_BOLD, ar_string
+from .pdf_arabic_paragraph import is_arabic, label_lang, mirror_rows, paragraph_for
 
 # Register fonts
 try:
@@ -32,6 +36,110 @@ try:
     pdfmetrics.registerFont(TTFont('cambriab', 'cambriab.ttf'))
 except:
     pass
+# Cambria draws ą ę ł ś ż, ș ț and Greek; Helvetica does not.
+_REGULAR = 'Cambria' if 'Cambria' in pdfmetrics.getRegisteredFontNames() else 'Helvetica'
+_BOLD = 'cambriab' if 'cambriab' in pdfmetrics.getRegisteredFontNames() else 'Helvetica-Bold'
+
+# Labels of the A5 inventory card; a language without its own labels gets
+# the English ones. Arabic (15 Dec 2026) is drawn right to left in DejaVu
+# Sans; English when Arabic cannot be drawn (label_lang).
+A5_LABELS = {
+    'it': {
+        'date': 'DATA', 'layer': 'Strato', 'su': 'US', 'find_spot': 'o Punto riuv.',
+        'room': 'Vano o area', 'elevation': 'Quota:', 'interface': 'interfaccia tra US',
+        'object': 'OGGETTO:', 'measures': 'Misure:', 'description': 'Descrizione:',
+        'chronology': 'Cronologia', 'ware': 'Fabbrica', 'decoration': 'DECORAZIONE:',
+        'material': 'Materiale:', 'photo': 'Foto', 'drawn': 'Dis.', 'stored': 'Coll.',
+        'box': 'cass.', 'no_image': 'Immagine<br/>non<br/>disponibile',
+    },
+    'en': {
+        'date': 'DATE', 'layer': 'Layer', 'su': 'SU', 'find_spot': 'or find spot',
+        'room': 'Room or area', 'elevation': 'Elevation:', 'interface': 'interface between SU',
+        'object': 'OBJECT:', 'measures': 'Measures:', 'description': 'Description:',
+        'chronology': 'Chronology', 'ware': 'Ware', 'decoration': 'DECORATION:',
+        'material': 'Material:', 'photo': 'Photo', 'drawn': 'Drw.', 'stored': 'Stor.',
+        'box': 'box', 'no_image': 'Image<br/>not<br/>available',
+    },
+    # German (15 Dec 2026); before, English
+    'de': {
+        'date': 'DATUM', 'layer': 'Schicht', 'su': 'SE', 'find_spot': 'oder Fundstelle',
+        'room': 'Raum oder Areal', 'elevation': 'Höhe:', 'interface': 'Interface zwischen SE',
+        'object': 'OBJEKT:', 'measures': 'Maße:', 'description': 'Beschreibung:',
+        'chronology': 'Chronologie', 'ware': 'Warenart', 'decoration': 'VERZIERUNG:',
+        'material': 'Material:', 'photo': 'Foto', 'drawn': 'Gez.', 'stored': 'Aufb.',
+        'box': 'Kiste', 'no_image': 'Bild<br/>nicht<br/>verfügbar',
+    },
+    'pl': {
+        'date': 'DATA', 'layer': 'Warstwa', 'su': 'JS', 'find_spot': 'lub punkt znal.',
+        'room': 'Pomieszczenie lub obszar', 'elevation': 'Rzędna:', 'interface': 'granica JS',
+        'object': 'PRZEDMIOT:', 'measures': 'Wymiary:', 'description': 'Opis:',
+        'chronology': 'Chronologia', 'ware': 'Wytwórnia', 'decoration': 'ZDOBIENIE:',
+        'material': 'Materiał:', 'photo': 'Fot.', 'drawn': 'Rys.', 'stored': 'Przech.',
+        'box': 'skrz.', 'no_image': 'Brak<br/>zdjęcia',
+    },
+    'ar': {
+        'date': 'التاريخ', 'layer': 'الطبقة', 'su': 'الوحدة الطبقية', 'find_spot': 'أو نقطة العثور',
+        'room': 'الحجرة أو المنطقة', 'elevation': 'المنسوب:', 'interface': 'الحد بين الوحدات الطبقية',
+        'object': 'القطعة:', 'measures': 'القياسات:', 'description': 'الوصف:',
+        'chronology': 'التأريخ', 'ware': 'الصناعة', 'decoration': 'الزخرفة:',
+        'material': 'المادة:', 'photo': 'صورة', 'drawn': 'رسم', 'stored': 'الحفظ',
+        'box': 'صندوق', 'no_image': 'لا توجد<br/>صورة',
+    },
+    # French, Spanish, Catalan, Romanian, Portuguese, Greek (15 Dec 2026);
+    # before, English.
+    'fr': {
+        'date': 'DATE', 'layer': 'Couche', 'su': 'US', 'find_spot': 'ou point de déc.',
+        'room': 'Pièce ou zone', 'elevation': 'Altitude :', 'interface': 'interface entre US',
+        'object': 'OBJET :', 'measures': 'Mesures :', 'description': 'Description :',
+        'chronology': 'Chronologie', 'ware': 'Production', 'decoration': 'DÉCOR :',
+        'material': 'Matériau :', 'photo': 'Photo', 'drawn': 'Dess.', 'stored': 'Empl.',
+        'box': 'caisse', 'no_image': 'Image<br/>non<br/>disponible',
+    },
+    'es': {
+        'date': 'FECHA', 'layer': 'Estrato', 'su': 'UE', 'find_spot': 'o punto de hallazgo',
+        'room': 'Estancia o área', 'elevation': 'Cota:', 'interface': 'interfaz entre UE',
+        'object': 'OBJETO:', 'measures': 'Medidas:', 'description': 'Descripción:',
+        'chronology': 'Cronología', 'ware': 'Fábrica', 'decoration': 'DECORACIÓN:',
+        'material': 'Material:', 'photo': 'Foto', 'drawn': 'Dib.', 'stored': 'Ubic.',
+        'box': 'caja', 'no_image': 'Imagen<br/>no<br/>disponible',
+    },
+    'ca': {
+        'date': 'DATA', 'layer': 'Estrat', 'su': 'UE', 'find_spot': 'o punt de troballa',
+        'room': 'Estança o àrea', 'elevation': 'Cota:', 'interface': 'interfície entre UE',
+        'object': 'OBJECTE:', 'measures': 'Mides:', 'description': 'Descripció:',
+        'chronology': 'Cronologia', 'ware': 'Fàbrica', 'decoration': 'DECORACIÓ:',
+        'material': 'Material:', 'photo': 'Foto', 'drawn': 'Dib.', 'stored': 'Ubic.',
+        'box': 'caixa', 'no_image': 'Imatge<br/>no<br/>disponible',
+    },
+    'ro': {
+        'date': 'DATA', 'layer': 'Strat', 'su': 'US', 'find_spot': 'sau punct de desc.',
+        'room': 'Încăpere sau zonă', 'elevation': 'Cotă:', 'interface': 'interfață între US',
+        'object': 'OBIECT:', 'measures': 'Dim.:', 'description': 'Descriere:',
+        'chronology': 'Cronologie', 'ware': 'Categorie', 'decoration': 'DECOR:',
+        'material': 'Material:', 'photo': 'Foto', 'drawn': 'Des.', 'stored': 'Depoz.',
+        'box': 'cutie', 'no_image': 'Imagine<br/>indisponibilă',
+    },
+    'pt': {
+        'date': 'DATA', 'layer': 'Camada', 'su': 'UE', 'find_spot': 'ou ponto de achado',
+        'room': 'Compartimento ou área', 'elevation': 'Cota:', 'interface': 'interface entre UE',
+        'object': 'OBJETO:', 'measures': 'Medidas:', 'description': 'Descrição:',
+        'chronology': 'Cronologia', 'ware': 'Fabrico', 'decoration': 'DECORAÇÃO:',
+        'material': 'Material:', 'photo': 'Foto', 'drawn': 'Des.', 'stored': 'Arm.',
+        'box': 'caixa', 'no_image': 'Imagem<br/>não<br/>disponível',
+    },
+    'el': {
+        'date': 'ΗΜΕΡΟΜΗΝΙΑ', 'layer': 'Στρώμα', 'su': 'ΣΜ', 'find_spot': 'ή σημείο εύρεσης',
+        'room': 'Χώρος ή περιοχή', 'elevation': 'Υψόμετρο:', 'interface': 'διεπιφάνεια μεταξύ ΣΜ',
+        'object': 'ΕΥΡΗΜΑ:', 'measures': 'Διαστ.:', 'description': 'Περιγραφή:',
+        'chronology': 'Χρονολόγηση', 'ware': 'Κατηγορία', 'decoration': 'ΔΙΑΚΟΣΜΗΣΗ:',
+        'material': 'Υλικό:', 'photo': 'Φωτ.', 'drawn': 'Σχέδ.', 'stored': 'Φύλ.',
+        'box': 'κιβ.', 'no_image': 'Εικόνα<br/>μη<br/>διαθέσιμη',
+    },
+}
+
+
+def _a5_labels(lang):
+    return A5_LABELS.get(label_lang(lang), A5_LABELS['en'])
 
 from ..db.pyarchinit_conn_strings import Connection
 from ..db.pyarchinit_db_manager import Pyarchinit_db_management
@@ -61,18 +169,26 @@ class NumberedCanvas_InventarioA5(canvas.Canvas):
         canvas.Canvas.save(self)
 
     def draw_page_number(self, page_count):
-        self.setFont("Helvetica", 8)
+        self.setFont(_REGULAR, 8)
         self.drawRightString(21 * cm, 0.3 * cm,
-                             "Pag. %d di %d" % (self._pageNumber, page_count))
+                             page_label(self._pageNumber, page_count, label_lang(getattr(self, 'lang', None) or 'it')))
 
     def draw_headers(self):
         # Draw header titles for landscape A5 format (24x12 cm)
+        if is_arabic(getattr(self, 'lang', '')):
+            # right to left: the first title on the right
+            self.setFont(AR_FONT_BOLD, 10)
+            if self.left_title:
+                self.drawRightString(21 * cm, 11.3 * cm, ar_string(self.left_title))
+            if self.right_title:
+                self.drawString(3 * cm, 11.3 * cm, ar_string(self.right_title))
+            return
         if hasattr(self, 'left_title') and self.left_title:
-            self.setFont("Helvetica-Bold", 10)
+            self.setFont(_BOLD, 10)
             self.drawString(3 * cm, 11.3 * cm, self.left_title)
 
         if hasattr(self, 'right_title') and self.right_title:
-            self.setFont("Helvetica-Bold", 10)
+            self.setFont(_BOLD, 10)
             self.drawRightString(21 * cm, 11.3 * cm, self.right_title)
 
 
@@ -85,10 +201,10 @@ class generate_inventario_pdf_a5:
         oggi_str = oggi.strftime("%d-%m-%Y")
         return oggi_str
 
-    def build_Inventario_a5(self, records, sito, left_title='', right_title=''):
+    def build_Inventario_a5(self, records, sito, left_title='', right_title='', lang='it'):
         elements = []
         for i in range(len(records)):
-            single_inventario_sheet = single_Inventario_pdf_sheet_a5(records[i], left_title, right_title)
+            single_inventario_sheet = single_Inventario_pdf_sheet_a5(records[i], left_title, right_title, lang)
             sheet_elements = single_inventario_sheet.create_sheet()
             elements.append(sheet_elements)
             if i < len(records) - 1:  # Don't add page break after last record
@@ -102,6 +218,7 @@ class generate_inventario_pdf_a5:
                 super().__init__(*args, **kwargs)
                 self.left_title = left_title
                 self.right_title = right_title
+                self.lang = lang
 
         # Page size: 24x12 cm with content area 18x11 cm
         # This means 3cm margins on width and 0.5cm margins on height
@@ -112,11 +229,40 @@ class generate_inventario_pdf_a5:
         f.close()
 
 
+    def build_Inventario_a5_blank(self, lang='it', left_title='', right_title=''):
+        """The A5 card of ``lang`` to fill in by hand (15 Dec 2026): every
+        label, no value, no date, no picture; an empty frame for the drawing
+        or photo, the description taking the rest of the card. Written as
+        «scheda_Inventario_A5_<blank>.pdf»; returns the path."""
+        from .pdf_blank_sheet import FillFrame, Grow, blank_record, write_blank_pdf
+        from .pdf_lang_builder import pdf_lang
+        lang = pdf_lang(lang)
+        sheet = single_Inventario_pdf_sheet_a5(blank_record(29), left_title, right_title, lang)
+        box, gap, main = sheet.create_blank_sheet()
+        page = FillFrame([box, gap, main], [None, None, Grow(rows=(2,))])
+
+        class CustomCanvas(NumberedCanvas_InventarioA5):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.left_title = left_title
+                self.right_title = right_title
+                self.lang = lang
+
+        return write_blank_pdf(self.PDF_path, 'scheda_Inventario_A5.pdf', lang, [page], CustomCanvas,
+                               pagesize=(24*cm, 12*cm), showBoundary=0, topMargin=0.8*cm,
+                               # 0.6 cm (0.2 for the filled card): the card
+                               # reaches the frame's bottom, the page number
+                               # (0.3 cm) stays under it
+                               bottomMargin=0.6*cm, leftMargin=3*cm, rightMargin=3*cm)
+
+
 class single_Inventario_pdf_sheet_a5:
     DATA = []
 
-    def __init__(self, data, left_title='', right_title=''):
+    def __init__(self, data, left_title='', right_title='', lang='it'):
         self.DATA = data
+        self.lang = lang
+        self.lab = _a5_labels(lang)
         self.left_title = left_title
         self.right_title = right_title
         self.sito = data[1]
@@ -235,14 +381,14 @@ class single_Inventario_pdf_sheet_a5:
         # Normal style for labels (bold)
         styLabel = ParagraphStyle('label')
         styLabel.fontSize = 7
-        styLabel.fontName = 'Helvetica-Bold'
+        styLabel.fontName = _BOLD
         styLabel.alignment = TA_LEFT
         styLabel.leading = 8
 
         # Normal style for values (regular)
         styValue = ParagraphStyle('value')
         styValue.fontSize = 7
-        styValue.fontName = 'Helvetica'
+        styValue.fontName = _REGULAR
         styValue.alignment = TA_LEFT
         styValue.wordWrap = 'CJK'
         styValue.leading = 8
@@ -250,12 +396,20 @@ class single_Inventario_pdf_sheet_a5:
         # Small style for image caption
         stySmall = ParagraphStyle('small')
         stySmall.fontSize = 6
-        stySmall.fontName = 'Helvetica'
+        stySmall.fontName = _REGULAR
         stySmall.alignment = TA_LEFT
         stySmall.leading = 7
 
         # Data list
         data_list = []
+        lab = self.lab
+        # Arabic: DejaVu Sans, lines right to left, label/value pairs mirrored
+        ar = is_arabic(self.lang)
+        P = paragraph_for(self.lang)
+        E = _xml_escape if ar else (lambda v: v)
+
+        def M(cells, widths):
+            return mirror_rows([cells], widths) if ar else ([cells], widths)
 
         # Format values safely
         def safe_str(val):
@@ -266,29 +420,35 @@ class single_Inventario_pdf_sheet_a5:
         # Create the bordered box with main data
         # Left column of the box
         left_box_data = []
-        left_box_data.append([Paragraph(f"<b>N° {safe_str(self.numero_inventario)}</b>",
-                                      ParagraphStyle('bignum', fontSize=11, fontName='Helvetica-Bold', alignment=TA_CENTER, leading=12))])
+        left_box_data.append([P(f"<b>N° {E(safe_str(self.numero_inventario))}</b>",
+                                      ParagraphStyle('bignum', fontSize=11, fontName=_BOLD, alignment=TA_CENTER, leading=12))])
 
         # Right column of the box - split into multiple rows
         right_box_content = []
+        right_widths = [2.5*cm, 12.5*cm]
 
         # DATA row - use current date for cataloging date
         data_str = datetime.now().strftime("%d/%m/%Y")
-        right_box_content.append([Paragraph("<b>DATA</b>", styLabel), Paragraph(data_str, styValue)])
+        right_box_content.append([P("<b>%s</b>" % lab['date'], styLabel), P(E(data_str), styValue)])
 
         # Strato row
-        strato_str = f"US {safe_str(self.us)}" if self.us else ""
-        right_box_content.append([Paragraph("<b>Strato</b>", styLabel), Paragraph(strato_str, styValue)])
-        right_box_content.append([Paragraph("<b>o Punto riuv.</b>", styLabel), Paragraph("", styValue)])
+        strato_str = f"{lab['su']} {safe_str(self.us)}" if self.us else ""
+        right_box_content.append([P("<b>%s</b>" % lab['layer'], styLabel), P(E(strato_str), styValue)])
+        right_box_content.append([P("<b>%s</b>" % lab['find_spot'], styLabel), P("", styValue)])
 
         # Vano o area
-        right_box_content.append([Paragraph("<b>Vano o area</b>", styLabel), Paragraph(safe_str(self.area), styValue)])
+        right_box_content.append([P("<b>%s</b>" % lab['room'], styLabel), P(E(safe_str(self.area)), styValue)])
 
         # Quota
-        quota_str = f"interfaccia tra US {safe_str(self.us)}" if self.us else ""
-        right_box_content.append([Paragraph("<b>Quota:</b>", styLabel), Paragraph(quota_str, styValue)])
+        quota_str = f"{lab['interface']} {safe_str(self.us)}" if self.us else ""
+        right_box_content.append([P("<b>%s</b>" % lab['elevation'], styLabel), P(E(quota_str), styValue)])
 
-        right_table = Table(right_box_content, colWidths=[2.5*cm, 12.5*cm])
+        if ar:
+            # the cell keeps its 6 pt paddings: mirrored, the labels must
+            # not run over the line of the number box
+            right_widths = [2.5*cm, 12.5*cm - 12]
+            right_box_content, right_widths = mirror_rows(right_box_content, right_widths)
+        right_table = Table(right_box_content, colWidths=right_widths)
         right_table.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('FONTSIZE', (0, 0), (-1, -1), 7),
@@ -299,16 +459,15 @@ class single_Inventario_pdf_sheet_a5:
         ]))
 
         # Main bordered box - adjusted for 18cm content width
-        box_table = Table([
-            [left_box_data[0][0], right_table]
-        ], colWidths=[3*cm, 15*cm], rowHeights=[2*cm])
+        num_col = 1 if ar else 0           # the number box: on the right in Arabic
+        box_table = Table(*M([left_box_data[0][0], right_table], [3*cm, 15*cm]), rowHeights=[2*cm])
 
         box_table.setStyle(TableStyle([
             ('BOX', (0, 0), (-1, -1), 1, colors.black),
-            ('LINEBELOW', (0, 0), (0, 0), 1, colors.black),
-            ('LINEAFTER', (0, 0), (0, 0), 1, colors.black),
+            ('LINEBELOW', (num_col, 0), (num_col, 0), 1, colors.black),
+            ('LINEBEFORE' if ar else 'LINEAFTER', (num_col, 0), (num_col, 0), 1, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('ALIGN', (0, 0), (0, 0), 'CENTER'),
+            ('ALIGN', (num_col, 0), (num_col, 0), 'CENTER'),
         ]))
 
         data_list.append(box_table)
@@ -319,9 +478,9 @@ class single_Inventario_pdf_sheet_a5:
 
         # OGGETTO and related fields
         oggetto_line = []
-        oggetto_line.append(Paragraph("<b>OGGETTO:</b>", styLabel))
-        oggetto_line.append(Paragraph(safe_str(self.definizione), styValue))
-        oggetto_table = Table([oggetto_line], colWidths=[1.8*cm, 7.2*cm])
+        oggetto_line.append(P("<b>%s</b>" % lab['object'], styLabel))
+        oggetto_line.append(P(E(safe_str(self.definizione)), styValue))
+        oggetto_table = Table(*M(oggetto_line, [1.8*cm, 7.2*cm]))
         oggetto_table.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('LEFTPADDING', (0, 0), (-1, -1), 0),
@@ -333,9 +492,9 @@ class single_Inventario_pdf_sheet_a5:
         measurements_str = self.parse_measurements_inline()
         if measurements_str:
             misure_line = []
-            misure_line.append(Paragraph("<b>Misure:</b>", styLabel))
-            misure_line.append(Paragraph(measurements_str, styValue))
-            misure_table = Table([misure_line], colWidths=[1.2*cm, 7.8*cm])
+            misure_line.append(P("<b>%s</b>" % lab['measures'], styLabel))
+            misure_line.append(P(E(measurements_str), styValue))
+            misure_table = Table(*M(misure_line, [1.6*cm, 7.4*cm] if ar else [1.2*cm, 7.8*cm]))
             misure_table.setStyle(TableStyle([
                 ('VALIGN', (0, 0), (-1, -1), 'TOP'),
                 ('LEFTPADDING', (0, 0), (-1, -1), 0),
@@ -370,23 +529,23 @@ class single_Inventario_pdf_sheet_a5:
         # Add Descrizione to left content
         if self.descrizione and safe_str(self.descrizione):
             left_content.append([Spacer(0, 0.15*cm)])
-            desc_header = Paragraph("<b>Descrizione:</b>", styLabel)
-            desc_text = Paragraph(safe_str(self.descrizione), styValue)
+            desc_header = P("<b>%s</b>" % lab['description'], styLabel)
+            desc_text = P(E(safe_str(self.descrizione)), styValue)
             left_content.append([desc_header])
             left_content.append([desc_text])
 
         # Add DECORAZIONE section to left content
         decorazione_parts = []
         if safe_str(self.datazione_reperto):
-            decorazione_parts.append(f"Cronologia: {safe_str(self.datazione_reperto)}")
+            decorazione_parts.append(f"{lab['chronology']}: {safe_str(self.datazione_reperto)}")
         if safe_str(self.stato_conservazione):
-            decorazione_parts.append(f"Fabbrica: {safe_str(self.stato_conservazione)}")
+            decorazione_parts.append(f"{lab['ware']}: {safe_str(self.stato_conservazione)}")
 
         if decorazione_parts:
             left_content.append([Spacer(0, 0.1*cm)])
-            left_content.append([Paragraph("<i>DECORAZIONE:</i>", styLabel)])
+            left_content.append([P("<i>%s</i>" % lab['decoration'], styLabel)])
             for part in decorazione_parts:
-                left_content.append([Paragraph(part, styValue)])
+                left_content.append([P(E(part), styValue)])
 
         left_content_table = Table(left_content, colWidths=[9*cm])
         left_content_table.setStyle(TableStyle([
@@ -396,9 +555,9 @@ class single_Inventario_pdf_sheet_a5:
         # Right side with Materiale and image
         right_content = []
         # Materiale label and value
-        materiale_table = Table([
-            [Paragraph("<b>Materiale:</b>", styLabel), Paragraph(safe_str(self.tipo_reperto), styValue)]
-        ], colWidths=[1.8*cm, 7.2*cm])
+        materiale_table = Table(*M(
+            [P("<b>%s</b>" % lab['material'], styLabel), P(E(safe_str(self.tipo_reperto)), styValue)],
+            [1.8*cm, 7.2*cm]))
         materiale_table.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('LEFTPADDING', (0, 0), (-1, -1), 0),
@@ -410,18 +569,18 @@ class single_Inventario_pdf_sheet_a5:
         # Add proper image caption
         caption_parts = []
         # Photo name (using numero_inventario as reference)
-        caption_parts.append(f"Foto: DSC_{safe_str(self.numero_inventario).zfill(4)}")
+        caption_parts.append(f"{lab['photo']}: DSC_{safe_str(self.numero_inventario).zfill(4)}")
         # Disegnatore if available
         if safe_str(self.repertato):
-            caption_parts.append(f"Dis.: {safe_str(self.repertato)}")
+            caption_parts.append(f"{lab['drawn']}: {safe_str(self.repertato)}")
         # Collocazione (location and box)
         if safe_str(self.nr_cassa) or safe_str(self.luogo_conservazione):
             loc = safe_str(self.luogo_conservazione) if self.luogo_conservazione else "Mag. 5"
             box = safe_str(self.nr_cassa) if self.nr_cassa else "66"
-            caption_parts.append(f"Coll.: {loc} – cass. {box}")
+            caption_parts.append(f"{lab['stored']}: {loc} – {lab['box']} {box}")
 
         if caption_parts:
-            right_content.append([Paragraph('<br/>'.join(caption_parts), stySmall)])
+            right_content.append([P('<br/>'.join(E(c) for c in caption_parts), stySmall)])
 
         right_content_table = Table(right_content, colWidths=[9*cm])
         right_content_table.setStyle(TableStyle([
@@ -429,9 +588,7 @@ class single_Inventario_pdf_sheet_a5:
             ('ALIGN', (0, 2), (0, 2), 'CENTER'),
         ]))
 
-        main_content = Table([
-            [left_content_table, right_content_table]
-        ], colWidths=[9*cm, 9*cm])
+        main_content = Table(*M([left_content_table, right_content_table], [9*cm, 9*cm]))
 
         main_content.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
@@ -441,6 +598,54 @@ class single_Inventario_pdf_sheet_a5:
 
         # Return elements wrapped in KeepTogether
         return KeepTogether(data_list)
+
+    def create_blank_sheet(self):
+        """The card's flowables with no values (box, gap, main table), for
+        :meth:`generate_inventario_pdf_a5.build_Inventario_a5_blank`: every
+        field a ruled cell at least one handwritten line (0.8 cm) tall."""
+        from .pdf_blank_sheet import HAND_LINE
+        lab = self.lab
+        ar = is_arabic(self.lang)
+        P = paragraph_for(self.lang)
+        styLabel = ParagraphStyle('blank_label', fontSize=7, fontName=_BOLD, alignment=TA_LEFT, leading=8)
+        styNum = ParagraphStyle('blank_num', fontSize=11, fontName=_BOLD, alignment=TA_CENTER, leading=12)
+
+        def L(*keys):
+            text = ' '.join(lab[k] for k in keys)
+            return P("<b>%s</b>" % (text if text.rstrip().endswith((':', '؛')) or keys[-1] in
+                                    ('date', 'find_spot', 'room') else text + ':'), styLabel)
+
+        def rtl(rows, widths, spans):
+            """Columns right to left for Arabic (spans follow)."""
+            if not ar:
+                return rows, widths, spans
+            last = len(widths) - 1
+            rows, widths = mirror_rows(rows, widths)
+            spans = [(last - c1, r0, last - c0, r1) for c0, r0, c1, r1 in spans]
+            return rows, widths, spans
+
+        grid = [('GRID', (0, 0), (-1, -1), 0.5, colors.black), ('BOX', (0, 0), (-1, -1), 1, colors.black),
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2)]
+        width = 18 * cm - 12                         # the frame's width (6 pt paddings)
+        rows, widths, spans = rtl([[P("<b>N°</b>", styNum), L('date')],
+                                   ['', L('layer', 'find_spot')],
+                                   ['', L('room')],
+                                   ['', L('elevation')]], [3 * cm, width - 3 * cm], [(0, 0, 0, 3)])
+        box = Table(rows, colWidths=widths, rowHeights=[HAND_LINE] * 4)
+        box.setStyle(TableStyle(grid + [('SPAN', (c0, r0), (c1, r1)) for c0, r0, c1, r1 in spans]))
+
+        half = width / 2.0
+        rows, widths, spans = rtl([[L('object'), L('material')],
+                                   [L('measures'), ''],
+                                   [L('description'), ''],
+                                   # decoration and chronology each in its own cell
+                                   [P("<b><i>%s</i></b>" % lab['decoration'], styLabel), L('photo')],
+                                   [L('chronology'), L('drawn')],
+                                   [L('ware'), L('stored', 'box')]], [half, half], [(1, 1, 1, 2)])
+        main = Table(rows, colWidths=widths, rowHeights=[HAND_LINE, HAND_LINE, None, HAND_LINE, HAND_LINE, HAND_LINE])
+        main.setStyle(TableStyle(grid + [('SPAN', (c0, r0), (c1, r1)) for c0, r0, c1, r1 in spans]))
+        return box, Spacer(0, 0.15 * cm), main
 
     def parse_measurements_inline(self):
         """Parse measurements for inline display"""
@@ -466,8 +671,8 @@ class single_Inventario_pdf_sheet_a5:
     def _create_placeholder_image(self):
         """Create placeholder for missing image"""
         placeholder = Table([
-            [Paragraph("<i>Immagine<br/>non<br/>disponibile</i>",
-                      ParagraphStyle('placeholder', fontSize=8, alignment=TA_CENTER))]
+            [paragraph_for(self.lang)("<i>%s</i>" % self.lab['no_image'],
+                      ParagraphStyle('placeholder', fontSize=8, fontName=_REGULAR, alignment=TA_CENTER))]
         ], colWidths=[3.5*cm], rowHeights=[3.5*cm])
         placeholder.setStyle(TableStyle([
             ('BOX', (0, 0), (-1, -1), 0.5, colors.grey),

@@ -33,6 +33,8 @@ from ..modules.db.pyarchinit_utility import Utility
 from ..modules.gis.pyarchinit_pyqgis import Pyarchinit_pyqgis
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_exp_Campsheet_pdf import generate_campioni_pdf
+from ..modules.utility.pdf_lang_builder import pdf_builder, pdf_message
+from ..modules.utility.pdf_blank_sheet import add_blank_sheet_button
 from ..gui.sortpanelmain import SortPanelMain
 from ..gui.pyarchinitConfigDialog import pyArchInitDialog_Config
 from ..modules.utility.pyarchinit_theme_manager import ThemeManager
@@ -203,10 +205,24 @@ class pyarchinit_Campioni(QDialog, MAIN_DIALOG_CLASS):
             "Τύπος δείγματος": "tipo_campione",
             "Περιγραφή": "descrizione",
             "Περιοχή": "area",
-            "ΣΕ": "us",
+            "ΣΜ": "us",
+            "ΣΕ": "us",  # earlier label, still accepted
             "Αρ. καταγρ. υλικού": "numero_inventario_materiale",
             "Αρ. κιβωτίου": "nr_cassa",
             "Τόπος φύλαξης": "luogo_conservazione"
+        }
+    elif L=='pl':
+        CONVERSION_DICT = {
+            ID_TABLE: ID_TABLE,
+            "Stanowisko": "sito",
+            "Nr próbki": "nr_campione",
+            "Typ próbki": "tipo_campione",
+            "Opis": "descrizione",
+            "Obszar": "area",
+            "JS": "us",
+            "Nr inw. zabytku": "numero_inventario_materiale",
+            "Nr skrzynki": "nr_cassa",
+            "Miejsce przechowywania": "luogo_conservazione"
         }
     else:
         CONVERSION_DICT = {
@@ -347,10 +363,23 @@ class pyarchinit_Campioni(QDialog, MAIN_DIALOG_CLASS):
             "Τύπος δείγματος",
             "Περιγραφή",
             "Περιοχή",
-            "ΣΕ",
+            "ΣΜ",
             "Αρ. καταγρ. υλικού",
             "Αρ. κιβωτίου",
             "Τόπος φύλαξης"
+        ]
+    elif L=='pl':
+        SORT_ITEMS = [
+            ID_TABLE,
+            "Stanowisko",
+            "Nr próbki",
+            "Typ próbki",
+            "Opis",
+            "Obszar",
+            "JS",
+            "Nr inw. zabytku",
+            "Nr skrzynki",
+            "Miejsce przechowywania"
         ]
     else:
         SORT_ITEMS = [
@@ -392,6 +421,7 @@ class pyarchinit_Campioni(QDialog, MAIN_DIALOG_CLASS):
         "PT_BR": ['pt_BR','PT_BR'],
         "SL": ['sl_SL','sl','SL', 'SL_SL'],
         "EL": ['el_GR', 'el', 'EL', 'EL_GR'],
+        "PL": ['pl_PL', 'pl', 'PL', 'PL_PL'],
     }
 
     DB_SERVER = 'not defined'
@@ -405,6 +435,12 @@ class pyarchinit_Campioni(QDialog, MAIN_DIALOG_CLASS):
         # Apply theme
         ThemeManager.apply_theme(self)
         self.theme_toggle_btn = ThemeManager.add_theme_toggle_to_form(self)
+        # «Scheda vuota» (15 Dec 2026): the sheet with no values, to print
+        # and fill in by hand, next to the sheet's PDF button
+        try:
+            add_blank_sheet_button(self, self.pushButton_exp_champ_sheet_pdf, self.export_blank_sheet, self.L)
+        except Exception as e:  # noqa: BLE001 — the form works without it
+            print('blank sheet button: %s' % e)
 
         self.currentLayerId = None
         try:
@@ -1304,55 +1340,46 @@ class pyarchinit_Campioni(QDialog, MAIN_DIALOG_CLASS):
         pass
 
     def on_pushButton_index_pdf_pressed(self):
-        
-        if self.L=='it':
-            Camp_index_pdf = generate_campioni_pdf()
+        """Sample list, box list and box labels in the user's language
+        (English when the module has no builder for it)."""
+        try:
             data_list = self.generate_list_pdf()
-            Camp_index_pdf.build_index_Campioni(data_list, data_list[0][0])
+            if not data_list:
+                QMessageBox.warning(self, 'PDF', pdf_message('empty', self.L), QMessageBox.StandardButton.Ok)
+                return
+            Camp_index_pdf = generate_campioni_pdf()
+            pdf_builder(Camp_index_pdf, 'build_index_Campioni', self.L)(data_list, data_list[0][0])
 
             sito_ec = str(self.comboBox_sito.currentText())
             Mat_casse_pdf = generate_campioni_pdf()
             data_list = self.generate_el_casse_pdf(sito_ec)
-            Mat_casse_pdf.build_index_Casse(data_list, sito_ec)
-            Mat_casse_pdf.build_box_labels_Campioni(data_list, sito_ec)
-        elif self.L=='de':
-            Camp_index_pdf = generate_campioni_pdf()
-            data_list = self.generate_list_pdf()
-            Camp_index_pdf.build_index_Campioni_de(data_list, data_list[0][0])
+            if data_list:
+                pdf_builder(Mat_casse_pdf, 'build_index_Casse', self.L)(data_list, sito_ec)
+                pdf_builder(Mat_casse_pdf, 'build_box_labels_Campioni', self.L)(data_list, sito_ec)
+            QMessageBox.information(self, 'PDF', pdf_message('done', self.L), QMessageBox.StandardButton.Ok)
+        except Exception as e:
+            QMessageBox.warning(self, 'PDF', '{}: {}'.format(pdf_message('failed', self.L), e),
+                                QMessageBox.StandardButton.Ok)
 
-            sito_ec = str(self.comboBox_sito.currentText())
-            Mat_casse_pdf = generate_campioni_pdf()
-            data_list = self.generate_el_casse_pdf(sito_ec)
-            Mat_casse_pdf.build_index_Casse_de(data_list, sito_ec)
-            Mat_casse_pdf.build_box_labels_Campioni_de(data_list, sito_ec) 
-        else:
-            Camp_index_pdf = generate_campioni_pdf()
-            data_list = self.generate_list_pdf()
-            Camp_index_pdf.build_index_Campioni_en(data_list, data_list[0][0])
-
-            sito_ec = str(self.comboBox_sito.currentText())
-            Mat_casse_pdf = generate_campioni_pdf()
-            data_list = self.generate_el_casse_pdf(sito_ec)
-            Mat_casse_pdf.build_index_Casse_en(data_list, sito_ec)
-            Mat_casse_pdf.build_box_labels_Campioni_en(data_list, sito_ec) 
+    def export_blank_sheet(self):
+        """«Scheda vuota»: the sample sheet in the form's language with every
+        field empty and the page filled, to print and fill in by hand
+        (pdf_blank_sheet). Returns the paths, None on error."""
+        from ..modules.utility.pdf_blank_export import run_blank_export
+        return run_blank_export(self, self.L, lambda: [generate_campioni_pdf().build_Champ_sheets_blank(self.L)])
 
     def on_pushButton_exp_champ_sheet_pdf_pressed(self):
-        #if self.records_equal_check() == 1:
-            #self.update_if(
-                #QMessageBox.warning(self, 'Errore', "Il record è stato modificato. Vuoi salvare le modifiche?",
-                                    #QMessageBox.Ok | QMessageBox.Cancel))
-        if self.L=='it':
-            Champ_pdf_sheet = generate_campioni_pdf()
+        try:
             data_list = self.generate_list_pdf()
-            Champ_pdf_sheet.build_Champ_sheets(data_list)
-        elif self.L=='de':
+            if not data_list:
+                QMessageBox.warning(self, 'PDF', pdf_message('empty', self.L), QMessageBox.StandardButton.Ok)
+                return
             Champ_pdf_sheet = generate_campioni_pdf()
-            data_list = self.generate_list_pdf()
-            Champ_pdf_sheet.build_Champ_sheets_de(data_list)
-        else:
-            Champ_pdf_sheet = generate_campioni_pdf()
-            data_list = self.generate_list_pdf()
-            Champ_pdf_sheet.build_Champ_sheets_en(data_list)       
+            pdf_builder(Champ_pdf_sheet, 'build_Champ_sheets', self.L)(data_list)
+            QMessageBox.information(self, 'PDF', pdf_message('done', self.L), QMessageBox.StandardButton.Ok)
+        except Exception as e:
+            QMessageBox.warning(self, 'PDF', '{}: {}'.format(pdf_message('failed', self.L), e),
+                                QMessageBox.StandardButton.Ok)
 
         # ********************************************************************************
 
@@ -1437,6 +1464,13 @@ class pyarchinit_Campioni(QDialog, MAIN_DIALOG_CLASS):
                     else:
                         us_res_list += "Areal:" + str(res_us_list[i].area) + ",SE:" + str(
                             res_us_list[i].us) + structure_string  # .append("Area:"+str(i.area) + ",US:"+str(i.us))
+                elif self.L=='pl':
+                    if i != len(res_us_list) - 1:
+                        us_res_list += "Obszar:" + str(res_us_list[i].area) + ",JS:" + str(
+                            res_us_list[i].us) + structure_string + ", "
+                    else:
+                        us_res_list += "Obszar:" + str(res_us_list[i].area) + ",JS:" + str(
+                            res_us_list[i].us) + structure_string
                 else:
                     if i != len(res_us_list) - 1:
                         us_res_list += "Area:" + str(res_us_list[i].area) + ",SU:" + str(

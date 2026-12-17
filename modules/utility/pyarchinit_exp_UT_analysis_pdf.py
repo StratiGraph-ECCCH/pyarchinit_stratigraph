@@ -4,7 +4,7 @@
 UT Analysis PDF Report Generator
 
 Generates professional PDF reports for archaeological potential and risk analysis.
-Supports 7 languages: IT, EN, DE, ES, FR, AR, CA
+Supports 8 languages: IT, EN, DE, ES, FR, AR, CA, PL
 Includes descriptive text, factor analysis, and optional heatmap previews.
 
 Created for PyArchInit QGIS Plugin
@@ -12,6 +12,7 @@ Created for PyArchInit QGIS Plugin
 
 import os
 from datetime import datetime
+from xml.sax.saxutils import escape as _xml_escape
 
 try:
     from reportlab.lib import colors
@@ -36,6 +37,12 @@ try:
 except ImportError:
     LABELS_AVAILABLE = False
 
+try:
+    from .pdf_arabic import arabic_ready, ar_markup, ar_text, ar_style, ar_string, AR_FONT, AR_FONT_BOLD
+except Exception:                                   # noqa: BLE001 — reportlab missing
+    def arabic_ready():
+        return False
+
 # Page constants
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN_LEFT = 1.5 * cm
@@ -52,6 +59,71 @@ SECTION_BG = colors.HexColor('#3498DB')  # Blue
 LABEL_BG = colors.HexColor('#F8F9FA')  # Very light gray
 BORDER_COLOR = colors.HexColor('#BDC3C7')  # Medium gray
 INFO_BG = colors.HexColor('#EBF5FB')  # Light blue
+
+# Fonts. The standard Helvetica has no glyphs for Polish (ą ć ę ł ń ś ź ż),
+# Romanian (ș ț) or Greek, and the record values of any report may hold them:
+# every report uses Cambria (registered under its own family name) when it is
+# installed, Helvetica otherwise.
+_HELVETICA_FONTS = {'regular': 'Helvetica', 'bold': 'Helvetica-Bold'}
+_UNICODE_FONT_LANGS = ('IT', 'EN', 'DE', 'FR', 'ES', 'CA', 'RO', 'PT', 'EL', 'PL')
+# Arabic (15 Dec 2026): with pdf_arabic (arabic_ready()) the Arabic UI gets
+# the Arabic report — text in DejaVu, shaped and right to left, figures in
+# Cambria like the other reports. Without it, the English report as before.
+_TEXT_LANG = {'AR': 'EN'}
+_unicode_fonts = None
+_report_fonts = dict(_HELVETICA_FONTS)
+_report_state = {'ar': False}
+
+
+def _ar():
+    """True while an Arabic report is being generated."""
+    return _report_state['ar']
+
+
+# Width of a paragraph placed straight in the page frame (6 pt padding each side).
+FRAME_WIDTH = USABLE_WIDTH - 12
+
+
+def _ar_para(text, style, width=None):
+    """Plain *text* as a right-to-left paragraph wrapped at *width*."""
+    return Paragraph(ar_text(text, width, style.fontSize), style)
+
+
+def _get_unicode_fonts():
+    """Register Cambria as family 'UTA_Unicode' once; None if unavailable."""
+    global _unicode_fonts
+    if _unicode_fonts is None:
+        _unicode_fonts = False
+        if REPORTLAB_AVAILABLE:
+            try:
+                from reportlab.pdfbase.pdfmetrics import registerFontFamily
+                pdfmetrics.registerFont(TTFont('UTA_Unicode', 'Cambria.ttc'))
+                faces = {'bold': 'UTA_Unicode', 'italic': 'UTA_Unicode', 'boldItalic': 'UTA_Unicode'}
+                for key, name, file_name in (('bold', 'UTA_Unicode_Bd', 'cambriab.ttf'),
+                                             ('italic', 'UTA_Unicode_It', 'cambriai.ttf'),
+                                             ('boldItalic', 'UTA_Unicode_BdIt', 'cambriaz.ttf')):
+                    try:
+                        pdfmetrics.registerFont(TTFont(name, file_name))
+                        faces[key] = name
+                    except Exception:
+                        pass
+                registerFontFamily('UTA_Unicode', normal='UTA_Unicode', **faces)
+                _unicode_fonts = {'regular': 'UTA_Unicode', 'bold': faces['bold']}
+            except Exception:
+                _unicode_fonts = False
+    return _unicode_fonts or None
+
+
+def _set_report_fonts(lang):
+    """Choose the fonts of the report being generated for *lang*."""
+    fonts = _get_unicode_fonts() if lang in _UNICODE_FONT_LANGS else None
+    _report_fonts.clear()
+    _report_fonts.update(fonts or _HELVETICA_FONTS)
+
+
+def _rf(kind='regular'):
+    """Font name ('regular' or 'bold') of the report being generated."""
+    return _report_fonts[kind]
 
 
 def get_labels(lang='IT'):
@@ -461,6 +533,205 @@ Les condicions actuals de l'àrea no presenten amenaces significatives per al pa
 
 Es recomana mantenir un monitoratge ordinari i actualitzar periòdicament l'avaluació.""",
     },
+    'PL': {
+        'potential_high': """Analizowana jednostka topograficzna wykazuje **wysoki potencjał archeologiczny** (wynik: {score:.1f}/100).
+
+Wartość ta wskazuje na znaczne prawdopodobieństwo odkryć archeologicznych na tym obszarze. Główne czynniki wpływające na ten wynik to:
+
+{factors}
+
+Zaleca się zatem przeprowadzenie szczegółowych badań wstępnych przed jakąkolwiek ingerencją w teren.""",
+
+        'potential_medium': """Jednostka topograficzna wykazuje **średni potencjał archeologiczny** (wynik: {score:.1f}/100).
+
+Obszar ma cechy wskazujące na umiarkowane prawdopodobieństwo występowania nawarstwień archeologicznych. Główne czynniki to:
+
+{factors}
+
+Zaleca się zachowanie należytej ostrożności podczas ewentualnych prac oraz zapewnienie nadzoru archeologicznego.""",
+
+        'potential_low': """Jednostka topograficzna wykazuje **niski potencjał archeologiczny** (wynik: {score:.1f}/100).
+
+Na podstawie dostępnych danych prawdopodobieństwo istotnych odkryć archeologicznych na tym obszarze jest ograniczone. Przeanalizowane czynniki wskazują:
+
+{factors}
+
+Mimo to zaleca się weryfikację na etapie projektowania ewentualnych inwestycji.""",
+
+        'risk_high': """Analiza **ryzyka archeologicznego** wskazuje na poziom **wysoki** (wynik: {score:.1f}/100).
+
+Istniejące lub potencjalne dziedzictwo archeologiczne na tym obszarze jest narażone na poważne zagrożenia. Główne czynniki ryzyka to:
+
+{factors}
+
+Konieczne jest pilne wdrożenie działań łagodzących i ochronnych w celu zabezpieczenia dziedzictwa kulturowego.""",
+
+        'risk_medium': """**Ryzyko archeologiczne** jest na poziomie **średnim** (wynik: {score:.1f}/100).
+
+Obszar wykazuje pewne zagrożenia, które mogą naruszyć integralność nawarstwień archeologicznych. Istotne czynniki to:
+
+{factors}
+
+Zaleca się wdrożenie działań zapobiegawczych i okresowe monitorowanie stanu zachowania.""",
+
+        'risk_low': """**Ryzyko archeologiczne** jest **niskie** (wynik: {score:.1f}/100).
+
+Obecne warunki na tym obszarze nie stanowią istotnego zagrożenia dla dziedzictwa archeologicznego. Przeanalizowane czynniki wskazują:
+
+{factors}
+
+Zaleca się jednak utrzymanie rutynowego monitoringu i okresową aktualizację oceny.""",
+    },
+}
+
+
+# Romanian, Portuguese and Greek narratives (15 Dec 2026; English until then).
+NARRATIVE_TEMPLATES['RO'] = {
+    'potential_high': """Unitatea Topografică analizată prezintă un **potențial arheologic ridicat** (scor: {score:.1f}/100).
+
+Această valoare indică o probabilitate semnificativă de descoperiri arheologice în zonă. Factorii care contribuie cel mai mult la acest rezultat sunt:
+
+{factors}
+
+Se recomandă așadar efectuarea unor cercetări preliminare temeinice înainte de orice intervenție în teren.""",
+
+    'potential_medium': """Unitatea Topografică prezintă un **potențial arheologic mediu** (scor: {score:.1f}/100).
+
+Zona are caracteristici care sugerează o posibilitate moderată de existență a unor depozite arheologice. Principalii factori sunt:
+
+{factors}
+
+Se recomandă o atenție adecvată în timpul eventualelor lucrări și asigurarea supravegherii arheologice.""",
+
+    'potential_low': """Unitatea Topografică prezintă un **potențial arheologic scăzut** (scor: {score:.1f}/100).
+
+Pe baza datelor disponibile, probabilitatea unor descoperiri arheologice semnificative în zonă este redusă. Factorii analizați indică:
+
+{factors}
+
+Se recomandă totuși o verificare în faza de proiectare a eventualelor intervenții.""",
+
+    'risk_high': """Analiza **riscului arheologic** indică un nivel **ridicat** (scor: {score:.1f}/100).
+
+Patrimoniul arheologic existent sau potențial din zonă este expus unor amenințări semnificative. Principalii factori de risc sunt:
+
+{factors}
+
+Sunt necesare măsuri urgente de atenuare și protecție pentru salvgardarea patrimoniului cultural.""",
+
+    'risk_medium': """**Riscul arheologic** este de nivel **mediu** (scor: {score:.1f}/100).
+
+Zona prezintă unele probleme care ar putea compromite integritatea depozitelor arheologice. Factorii relevanți sunt:
+
+{factors}
+
+Se recomandă aplicarea unor măsuri preventive și monitorizarea periodică a stării de conservare.""",
+
+    'risk_low': """**Riscul arheologic** este **scăzut** (scor: {score:.1f}/100).
+
+Condițiile actuale ale zonei nu reprezintă amenințări semnificative pentru patrimoniul arheologic. Factorii analizați arată:
+
+{factors}
+
+Se recomandă totuși menținerea unei monitorizări obișnuite și reevaluarea periodică.""",
+}
+NARRATIVE_TEMPLATES['PT'] = {
+    'potential_high': """A Unidade Topográfica analisada apresenta um **potencial arqueológico elevado** (pontuação: {score:.1f}/100).
+
+Este valor indica uma probabilidade significativa de achados arqueológicos na área. Os fatores que mais contribuem para este resultado são:
+
+{factors}
+
+Recomenda-se, por isso, a realização de trabalhos preliminares aprofundados antes de qualquer intervenção no território.""",
+
+    'potential_medium': """A Unidade Topográfica apresenta um **potencial arqueológico médio** (pontuação: {score:.1f}/100).
+
+A área apresenta características que sugerem uma possibilidade moderada de existência de depósitos arqueológicos. Os principais fatores são:
+
+{factors}
+
+Aconselha-se uma atenção adequada durante eventuais obras e a previsão de acompanhamento arqueológico.""",
+
+    'potential_low': """A Unidade Topográfica apresenta um **potencial arqueológico baixo** (pontuação: {score:.1f}/100).
+
+Com base nos dados disponíveis, a probabilidade de achados arqueológicos significativos na área é reduzida. Os fatores analisados indicam:
+
+{factors}
+
+Recomenda-se, ainda assim, uma verificação na fase de projeto de eventuais intervenções.""",
+
+    'risk_high': """A análise do **risco arqueológico** indica um nível **elevado** (pontuação: {score:.1f}/100).
+
+O património arqueológico existente ou potencial na área está exposto a ameaças significativas. Os principais fatores de risco são:
+
+{factors}
+
+São necessárias medidas urgentes de minimização e proteção para salvaguardar o património cultural.""",
+
+    'risk_medium': """O **risco arqueológico** é de nível **médio** (pontuação: {score:.1f}/100).
+
+A área apresenta alguns problemas que podem comprometer a integridade dos depósitos arqueológicos. Os fatores relevantes são:
+
+{factors}
+
+Recomenda-se a aplicação de medidas preventivas e a monitorização periódica do estado de conservação.""",
+
+    'risk_low': """O **risco arqueológico** é **baixo** (pontuação: {score:.1f}/100).
+
+As condições atuais da área não representam ameaças significativas para o património arqueológico. Os fatores analisados mostram:
+
+{factors}
+
+Aconselha-se, ainda assim, manter uma monitorização regular e reavaliar periodicamente.""",
+}
+NARRATIVE_TEMPLATES['EL'] = {
+    'potential_high': """Η Τοπογραφική Μονάδα που αναλύθηκε παρουσιάζει **υψηλό αρχαιολογικό δυναμικό** (βαθμολογία: {score:.1f}/100).
+
+Η τιμή αυτή υποδηλώνει σημαντική πιθανότητα αρχαιολογικών ευρημάτων στην περιοχή. Οι παράγοντες που συμβάλλουν περισσότερο στο αποτέλεσμα είναι:
+
+{factors}
+
+Συνιστάται επομένως η διενέργεια ενδελεχών προκαταρκτικών ερευνών πριν από οποιαδήποτε επέμβαση στην περιοχή.""",
+
+    'potential_medium': """Η Τοπογραφική Μονάδα παρουσιάζει **μέτριο αρχαιολογικό δυναμικό** (βαθμολογία: {score:.1f}/100).
+
+Η περιοχή έχει χαρακτηριστικά που υποδηλώνουν μέτρια πιθανότητα ύπαρξης αρχαιολογικών αποθέσεων. Οι κύριοι παράγοντες είναι:
+
+{factors}
+
+Συνιστάται η δέουσα προσοχή κατά τη διάρκεια τυχόν εργασιών και η πρόβλεψη αρχαιολογικής επίβλεψης.""",
+
+    'potential_low': """Η Τοπογραφική Μονάδα παρουσιάζει **χαμηλό αρχαιολογικό δυναμικό** (βαθμολογία: {score:.1f}/100).
+
+Με βάση τα διαθέσιμα δεδομένα, η πιθανότητα σημαντικών αρχαιολογικών ευρημάτων στην περιοχή είναι περιορισμένη. Οι παράγοντες που αναλύθηκαν δείχνουν:
+
+{factors}
+
+Συνιστάται ωστόσο έλεγχος κατά το στάδιο του σχεδιασμού τυχόν επεμβάσεων.""",
+
+    'risk_high': """Η ανάλυση του **αρχαιολογικού κινδύνου** δείχνει **υψηλό** επίπεδο (βαθμολογία: {score:.1f}/100).
+
+Η υπάρχουσα ή πιθανή αρχαιολογική κληρονομιά της περιοχής εκτίθεται σε σημαντικές απειλές. Οι κύριοι παράγοντες κινδύνου είναι:
+
+{factors}
+
+Απαιτούνται επείγοντα μέτρα μετριασμού και προστασίας για τη διαφύλαξη της πολιτιστικής κληρονομιάς.""",
+
+    'risk_medium': """Ο **αρχαιολογικός κίνδυνος** είναι **μέτριος** (βαθμολογία: {score:.1f}/100).
+
+Η περιοχή παρουσιάζει ορισμένα προβλήματα που θα μπορούσαν να θέσουν σε κίνδυνο την ακεραιότητα των αρχαιολογικών αποθέσεων. Οι σχετικοί παράγοντες είναι:
+
+{factors}
+
+Συνιστάται η εφαρμογή προληπτικών μέτρων και η περιοδική παρακολούθηση της κατάστασης διατήρησης.""",
+
+    'risk_low': """Ο **αρχαιολογικός κίνδυνος** είναι **χαμηλός** (βαθμολογία: {score:.1f}/100).
+
+Οι τρέχουσες συνθήκες της περιοχής δεν συνιστούν σημαντική απειλή για την αρχαιολογική κληρονομιά. Οι παράγοντες που αναλύθηκαν δείχνουν:
+
+{factors}
+
+Συνιστάται ωστόσο τακτική παρακολούθηση και περιοδική επαναξιολόγηση.""",
 }
 
 
@@ -486,7 +757,9 @@ def format_factor_list(contributions, factor_labels, lang='IT'):
     for factor_key, data in sorted_factors[:3]:  # Top 3 factors
         factor_name = factor_labels.get(factor_key, factor_key.replace('_', ' ').title())
         contribution = data.get('contribution', 0)
-        lines.append(f"• {factor_name}: {contribution:.1f} punti")
+        # 'points' exists in every language since 15 Dec 2026
+        points = get_labels(lang).get('score_levels', {}).get('points', 'points')
+        lines.append(f"• {factor_name}: {contribution:.1f} {points}")
 
     return '\n'.join(lines)
 
@@ -501,7 +774,7 @@ def generate_analysis_pdf(file_path, record_data, potential_result, risk_result,
         record_data: Dictionary with UT record data
         potential_result: Dictionary from UTPotentialCalculator
         risk_result: Dictionary from UTRiskAssessor
-        lang: Language code (IT, EN, DE, ES, FR, AR, CA)
+        lang: Language code (IT, EN, DE, ES, FR, AR, CA, PL)
         potential_map_path: Optional path to potential heatmap image
         risk_map_path: Optional path to risk heatmap image
     """
@@ -509,8 +782,13 @@ def generate_analysis_pdf(file_path, record_data, potential_result, risk_result,
         raise ImportError("ReportLab is required for PDF generation")
 
     # Get labels
-    labels = get_labels(lang)
     lang = lang.upper() if lang else 'IT'
+    ar = lang == 'AR' and arabic_ready()
+    _report_state['ar'] = ar
+    if not ar:
+        lang = _TEXT_LANG.get(lang, lang)
+    labels = get_labels(lang)
+    _set_report_fonts('EN' if ar else lang)        # Cambria for the figures
 
     # Create document
     doc = SimpleDocTemplate(
@@ -530,6 +808,7 @@ def generate_analysis_pdf(file_path, record_data, potential_result, risk_result,
     title_style = ParagraphStyle(
         'CustomTitle',
         parent=styles['Heading1'],
+        fontName=_rf('bold'),
         fontSize=18,
         textColor=colors.white,
         spaceAfter=0,
@@ -539,6 +818,7 @@ def generate_analysis_pdf(file_path, record_data, potential_result, risk_result,
     section_style = ParagraphStyle(
         'SectionTitle',
         parent=styles['Heading2'],
+        fontName=_rf('bold'),
         fontSize=14,
         textColor=colors.white,
         spaceAfter=0,
@@ -549,6 +829,7 @@ def generate_analysis_pdf(file_path, record_data, potential_result, risk_result,
     body_style = ParagraphStyle(
         'BodyText',
         parent=styles['Normal'],
+        fontName=_rf('regular'),
         fontSize=10,
         spaceAfter=6,
         alignment=TA_JUSTIFY,
@@ -558,6 +839,7 @@ def generate_analysis_pdf(file_path, record_data, potential_result, risk_result,
     narrative_style = ParagraphStyle(
         'NarrativeText',
         parent=styles['Normal'],
+        fontName=_rf('regular'),
         fontSize=10,
         spaceAfter=8,
         alignment=TA_JUSTIFY,
@@ -567,6 +849,11 @@ def generate_analysis_pdf(file_path, record_data, potential_result, risk_result,
         backColor=INFO_BG,
         borderPadding=10
     )
+    if ar:
+        title_style = ar_style(title_style, align_right=False)
+        section_style = ar_style(section_style)
+        body_style = ar_style(body_style)
+        narrative_style = ar_style(narrative_style)
 
     # Header
     story.append(_create_header(labels, record_data, title_style))
@@ -642,8 +929,9 @@ def generate_analysis_pdf(file_path, record_data, potential_result, risk_result,
 
 def _create_header(labels, record_data, title_style):
     """Create the report header."""
+    title = labels['pdf'].get('report_title', 'Archaeological Analysis Report')
     header_data = [[
-        Paragraph(labels['pdf'].get('report_title', 'Archaeological Analysis Report'), title_style)
+        Paragraph(ar_markup(title) if _ar() else title, title_style)
     ]]
 
     header_table = Table(header_data, colWidths=[USABLE_WIDTH])
@@ -667,8 +955,10 @@ def _create_identification_section(labels, record_data):
     data = [
         [pdf_labels.get('project', 'Project') + ':', str(record_data.get('progetto', 'N/A')),
          pdf_labels.get('ut_number', 'UT No.') + ':', str(record_data.get('nr_ut', 'N/A'))],
-        ['Comune:', str(record_data.get('comune', 'N/A')),
-         'Provincia:', str(record_data.get('provincia', 'N/A'))],
+        # 'municipality'/'province' exist in every language since 15 Dec
+        # 2026 (English and German printed the Italian «Comune», «Provincia»)
+        [pdf_labels.get('municipality', 'Municipality') + ':', str(record_data.get('comune', 'N/A')),
+         pdf_labels.get('province', 'Province') + ':', str(record_data.get('provincia', 'N/A'))],
     ]
 
     # Add definition if available
@@ -680,13 +970,16 @@ def _create_identification_section(labels, record_data):
         ])
 
     col_widths = [USABLE_WIDTH * 0.15, USABLE_WIDTH * 0.35, USABLE_WIDTH * 0.15, USABLE_WIDTH * 0.35]
+    if _ar():
+        return _identification_ar(data, col_widths)
     table = Table(data, colWidths=col_widths)
     table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (0, -1), LABEL_BG),
         ('BACKGROUND', (2, 0), (2, -1), LABEL_BG),
         ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
+        ('FONTNAME', (0, 0), (-1, -1), _rf('regular')),
+        ('FONTNAME', (0, 0), (0, -1), _rf('bold')),
+        ('FONTNAME', (2, 0), (2, -1), _rf('bold')),
         ('FONTSIZE', (0, 0), (-1, -1), 9),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('TOPPADDING', (0, 0), (-1, -1), 6),
@@ -699,13 +992,46 @@ def _create_identification_section(labels, record_data):
     return table
 
 
+def _identification_ar(data, col_widths):
+    """The identification table right to left: label, value, label, value
+    from the right; values wrapped in their cell."""
+    label_style = ParagraphStyle('IdLabelAr', fontName=AR_FONT_BOLD, fontSize=9, leading=12, alignment=TA_RIGHT)
+    value_style = ParagraphStyle('IdValueAr', fontName=AR_FONT, fontSize=9, leading=12, alignment=TA_RIGHT)
+    rows = []
+    for n, row in enumerate(data):
+        spanned = len(data) > 2 and n == len(data) - 1           # definition: value over 3 columns
+        cells = []
+        for i, (cell, width) in enumerate(zip(row, col_widths)):
+            if spanned and i == 1:
+                width = sum(col_widths[1:])
+            style = label_style if i % 2 == 0 else value_style
+            cells.append(_ar_para(cell, style, width - 12) if cell else '')
+        cells = cells[::-1]
+        if spanned:                                       # a span shows its first cell
+            cells[0], cells[2] = cells[2], cells[0]
+        rows.append(cells)
+    table = Table(rows, colWidths=col_widths[::-1])
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (3, 0), (3, -1), LABEL_BG),
+        ('BACKGROUND', (1, 0), (1, -1), LABEL_BG),
+        ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        ('SPAN', (0, -1), (2, -1)) if len(data) > 2 else ('SPAN', (0, 0), (0, 0)),
+    ]))
+    return table
+
+
 def _create_score_section_enhanced(title, result, color, labels, score_type,
                                    section_style, body_style, narrative_style, lang):
     """Create an enhanced score section with narrative text."""
     elements = []
 
     # Section header
-    header_data = [[Paragraph(title, section_style)]]
+    header_data = [[Paragraph(ar_markup(title) if _ar() else title, section_style)]]
     header_table = Table(header_data, colWidths=[USABLE_WIDTH])
     header_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), color),
@@ -725,10 +1051,16 @@ def _create_score_section_enhanced(title, result, color, labels, score_type,
     # Narrative text
     elements.append(Spacer(1, 0.3 * cm))
     narrative = _generate_narrative(result, labels, score_type, lang)
-    if narrative:
-        # Convert markdown-style bold (**text**) to HTML <b>text</b>
+    if narrative and _ar():
+        # Arabic: wrapped line by line by pdf_arabic, so plain text (no bold)
+        width = FRAME_WIDTH - narrative_style.leftIndent - narrative_style.rightIndent
+        elements.append(_ar_para(narrative.replace('**', ''), narrative_style, width))
+        elements.append(Spacer(1, 0.3 * cm))
+    elif narrative:
+        # Convert markdown-style bold (**text**) to HTML <b>text</b>, after
+        # escaping the text (factor names, score)
         import re
-        narrative = re.sub(r'\*\*([^*]+)\*\*', r'<b>\1</b>', narrative)
+        narrative = re.sub(r'\*\*([^*]+)\*\*', r'<b>\1</b>', _xml_escape(narrative))
         elements.append(Paragraph(narrative, narrative_style))
         elements.append(Spacer(1, 0.3 * cm))
 
@@ -737,7 +1069,7 @@ def _create_score_section_enhanced(title, result, color, labels, score_type,
     factor_labels = labels.get(f'{score_type}_factors', {})
 
     factor_data = [[
-        'Fattore' if lang == 'IT' else 'Factor',
+        score_labels.get('factor', 'Factor'),
         score_labels.get('score', 'Score'),
         score_labels.get('weight', 'Weight'),
         score_labels.get('contribution', 'Contribution')
@@ -762,12 +1094,15 @@ def _create_score_section_enhanced(title, result, color, labels, score_type,
     ])
 
     col_widths = [USABLE_WIDTH * 0.40, USABLE_WIDTH * 0.20, USABLE_WIDTH * 0.20, USABLE_WIDTH * 0.20]
+    if _ar():
+        elements.append(_factor_table_ar(factor_data, col_widths))
     factor_table = Table(factor_data, colWidths=col_widths)
     factor_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), LABEL_BG),
         ('BACKGROUND', (0, -1), (-1, -1), LABEL_BG),
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+        ('FONTNAME', (0, 0), (-1, -1), _rf('regular')),
+        ('FONTNAME', (0, 0), (-1, 0), _rf('bold')),
+        ('FONTNAME', (0, -1), (-1, -1), _rf('bold')),
         ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
         ('FONTSIZE', (0, 0), (-1, -1), 9),
         ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
@@ -775,16 +1110,46 @@ def _create_score_section_enhanced(title, result, color, labels, score_type,
         ('TOPPADDING', (0, 0), (-1, -1), 5),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
     ]))
-    elements.append(factor_table)
+    if not _ar():
+        elements.append(factor_table)
 
     # Interpretation from result
     interpretation = result.get('interpretation', '')
-    if interpretation:
+    if interpretation and _ar():
         elements.append(Spacer(1, 0.3 * cm))
-        interp_style = ParagraphStyle('Interpretation', fontSize=9, spaceAfter=6, leading=12)
-        elements.append(Paragraph(f"<i>{interpretation}</i>", interp_style))
+        interp_style = ar_style(ParagraphStyle('Interpretation', fontName=_rf('regular'), fontSize=9,
+                                               spaceAfter=6, leading=12))
+        elements.append(_ar_para(interpretation, interp_style, FRAME_WIDTH))
+    elif interpretation:
+        elements.append(Spacer(1, 0.3 * cm))
+        interp_style = ParagraphStyle('Interpretation', fontName=_rf('regular'), fontSize=9, spaceAfter=6, leading=12)
+        elements.append(Paragraph(f"<i>{_xml_escape(str(interpretation))}</i>", interp_style))
 
     return KeepTogether(elements)
+
+
+def _factor_table_ar(factor_data, col_widths):
+    """Factor table right to left: names and headings in Arabic (DejaVu),
+    the figures in the report font."""
+    rows = [[ar_string(cell) for cell in row][::-1] for row in factor_data]
+    table = Table(rows, colWidths=col_widths[::-1])
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), LABEL_BG),
+        ('BACKGROUND', (0, -1), (-1, -1), LABEL_BG),
+        ('FONTNAME', (0, 0), (-1, -1), _rf('regular')),
+        ('FONTNAME', (-1, 0), (-1, -1), AR_FONT),
+        ('FONTNAME', (0, 0), (-1, 0), AR_FONT_BOLD),
+        ('FONTNAME', (0, -1), (-2, -1), _rf('bold')),
+        ('FONTNAME', (-1, -1), (-1, -1), AR_FONT_BOLD),
+        ('GRID', (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('ALIGN', (0, 0), (-2, -1), 'CENTER'),
+        ('ALIGN', (-1, 0), (-1, -1), 'RIGHT'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+    ]))
+    return table
 
 
 def _generate_narrative(result, labels, score_type, lang):
@@ -819,7 +1184,7 @@ def _create_score_bar(score, color, labels):
         ('BACKGROUND', (0, 0), (-1, -1), colors.lightgrey),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('FONTSIZE', (0, 0), (-1, -1), 14),
-        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica-Bold'),
+        ('FONTNAME', (0, 0), (-1, -1), _rf('bold')),
         ('TEXTCOLOR', (0, 0), (-1, -1), color),
         ('TOPPADDING', (0, 0), (-1, -1), 10),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
@@ -833,7 +1198,7 @@ def _create_map_section(title, image_path, section_style, color):
     elements = []
 
     # Section header
-    header_data = [[Paragraph(title, section_style)]]
+    header_data = [[Paragraph(ar_markup(title) if _ar() else title, section_style)]]
     header_table = Table(header_data, colWidths=[USABLE_WIDTH])
     header_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), color),
@@ -875,8 +1240,8 @@ def _create_map_section(title, image_path, section_style, color):
         ]))
         elements.append(img_table)
     except Exception as e:
-        error_style = ParagraphStyle('Error', fontSize=9, textColor=colors.red)
-        elements.append(Paragraph(f"Error loading image: {str(e)}", error_style))
+        error_style = ParagraphStyle('Error', fontName=_rf('regular'), fontSize=9, textColor=colors.red)
+        elements.append(Paragraph(f"Error loading image: {_xml_escape(str(e))}", error_style))
 
     return KeepTogether(elements)
 
@@ -888,7 +1253,8 @@ def _create_methodology_section(labels, section_style, body_style):
     methodology = labels.get('methodology', {})
 
     # Section header
-    header_data = [[Paragraph(labels['headers'].get('methodology', 'Methodology'), section_style)]]
+    heading = labels['headers'].get('methodology', 'Methodology')
+    header_data = [[Paragraph(ar_markup(heading) if _ar() else heading, section_style)]]
     header_table = Table(header_data, colWidths=[USABLE_WIDTH])
     header_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), SECTION_BG),
@@ -903,19 +1269,32 @@ def _create_methodology_section(labels, section_style, body_style):
     # Methodology text
     elements.append(Spacer(1, 0.2 * cm))
 
+    if _ar():
+        for label_key, text_key in (('potential_label', 'potential_intro'), ('risk_label', 'risk_intro')):
+            if methodology.get(text_key):
+                elements.append(Paragraph('<b>%s</b><br/>%s' % (
+                    ar_text(methodology.get(label_key, '') + ':'),
+                    ar_text(methodology[text_key], FRAME_WIDTH, body_style.fontSize)), body_style))
+        if methodology.get('data_quality_note'):
+            elements.append(Spacer(1, 0.2 * cm))
+            note_style = ParagraphStyle('NoteAr', parent=body_style, fontSize=8, textColor=colors.grey)
+            elements.append(_ar_para('%s: %s' % (methodology.get('note_label', ''), methodology['data_quality_note']),
+                                     note_style, FRAME_WIDTH))
+        return KeepTogether(elements)
+
     potential_intro = methodology.get('potential_intro', '')
     if potential_intro:
-        elements.append(Paragraph(f"<b>Potenziale:</b> {potential_intro}", body_style))
+        elements.append(Paragraph(f"<b>{methodology.get('potential_label', 'Potential')}:</b> {potential_intro}", body_style))
 
     risk_intro = methodology.get('risk_intro', '')
     if risk_intro:
-        elements.append(Paragraph(f"<b>Rischio:</b> {risk_intro}", body_style))
+        elements.append(Paragraph(f"<b>{methodology.get('risk_label', 'Risk')}:</b> {risk_intro}", body_style))
 
     data_note = methodology.get('data_quality_note', '')
     if data_note:
         elements.append(Spacer(1, 0.2 * cm))
         note_style = ParagraphStyle('Note', parent=body_style, fontSize=8, textColor=colors.grey)
-        elements.append(Paragraph(f"<i>Nota: {data_note}</i>", note_style))
+        elements.append(Paragraph(f"<i>{methodology.get('note_label', 'Note')}: {data_note}</i>", note_style))
 
     return KeepTogether(elements)
 
@@ -925,7 +1304,8 @@ def _create_recommendations_section(labels, recommendations, section_style):
     elements = []
 
     # Section header
-    header_data = [[Paragraph(labels['headers'].get('recommendations', 'Recommendations'), section_style)]]
+    heading = labels['headers'].get('recommendations', 'Recommendations')
+    header_data = [[Paragraph(ar_markup(heading) if _ar() else heading, section_style)]]
     header_table = Table(header_data, colWidths=[USABLE_WIDTH])
     header_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, -1), SECTION_BG),
@@ -938,9 +1318,15 @@ def _create_recommendations_section(labels, recommendations, section_style):
     elements.append(header_table)
 
     # Recommendations list
-    rec_style = ParagraphStyle('Recommendation', fontSize=9, spaceAfter=4, leftIndent=10)
+    rec_style = ParagraphStyle('Recommendation', fontName=_rf('regular'), fontSize=9, spaceAfter=4, leftIndent=10)
+    if _ar():
+        rec_style = ar_style(rec_style)
+        rec_style.leftIndent, rec_style.rightIndent = 0, 10
+        for rec in recommendations:
+            elements.append(_ar_para('\u2022 %s' % rec, rec_style, FRAME_WIDTH - 10))
+        return KeepTogether(elements)
     for rec in recommendations:
-        elements.append(Paragraph(f"<bullet>&bull;</bullet> {rec}", rec_style))
+        elements.append(Paragraph(f"<bullet>&bull;</bullet> {_xml_escape(str(rec))}", rec_style))
 
     return KeepTogether(elements)
 
@@ -950,12 +1336,25 @@ def _create_footer(labels):
     pdf_labels = labels.get('pdf', {})
     generated_text = f"{pdf_labels.get('generated_on', 'Generated on')}: {datetime.now().strftime('%Y-%m-%d %H:%M')}"
 
-    footer_data = [[generated_text, 'PyArchInit - UT Analysis Module']]
+    footer_data = [[generated_text, pdf_labels.get('footer', 'PyArchInit - UT Analysis Module')]]
+    if _ar():
+        footer_table = Table([[ar_string(footer_data[0][1]), ar_string(generated_text)]],
+                             colWidths=[USABLE_WIDTH * 0.5, USABLE_WIDTH * 0.5])
+        footer_table.setStyle(TableStyle([
+            ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+            ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+            ('FONTNAME', (0, 0), (-1, -1), AR_FONT),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('TEXTCOLOR', (0, 0), (-1, -1), colors.grey),
+            ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ]))
+        return footer_table
 
     footer_table = Table(footer_data, colWidths=[USABLE_WIDTH * 0.5, USABLE_WIDTH * 0.5])
     footer_table.setStyle(TableStyle([
         ('ALIGN', (0, 0), (0, 0), 'LEFT'),
         ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+        ('FONTNAME', (0, 0), (-1, -1), _rf('regular')),
         ('FONTSIZE', (0, 0), (-1, -1), 8),
         ('TEXTCOLOR', (0, 0), (-1, -1), colors.grey),
         ('TOPPADDING', (0, 0), (-1, -1), 10),

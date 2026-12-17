@@ -231,7 +231,7 @@ Depuis la version **5.14.0-alpha**, le bouton **Envoyer le site vers une salle..
 ### Procedure pas a pas
 
 1. Dans le panneau **StratiGraph Sync**, cliquer sur **Envoyer le site vers une salle...**
-2. **Nœud** : l'adresse du noeud, par exemple `https://noeud.example.org/em`. Elle est memorisee d'une session a l'autre.
+2. **Nœud** : l'adresse du noeud, par exemple `https://noeud.example.org/em`. Elle est memorisee d'une session a l'autre. **Tester le nœud** vérifie l'adresse avant de se connecter : version et type du nœud (de terrain ou institutionnel), s'il parle la même langue que ce pyArchInit (format em.json et modèle de données ; sinon, il faut mettre à jour celui qui est en retard), si l'on peut se connecter et quels services il offre (Catalogue, images…).
 3. **Site** : choisir le site. **Id de la salle** et **Titre de la salle** sont remplis a partir du nom du site et peuvent etre modifies ; l'identifiant de la salle est un seul mot, sans espaces.
 4. Cliquer sur **Se connecter...** : la page de connexion du noeud s'ouvre dans le navigateur. Se connecter avec son compte et revenir dans QGIS : la ligne **Identité** affiche le nom et indique si l'on peut creer des salles. Si le nœud dispose d'un client Keycloak dédié à pyArchInit, son nom se met dans le réglage QGIS `pyArchInit/stratigraph/client_id` ; sinon le client indiqué par le nœud est utilisé.
 5. Facultatif : **Plan seulement** montre ce qui serait envoye sans rien ecrire sur le noeud.
@@ -287,6 +287,19 @@ Les photos, videos, modeles 3D et documents lies aux fiches US voyagent avec le 
 
 > **Fig. 10**: Une photo ajoutee a l'US 3 apres l'envoi du site : la comparaison la trouve et Envoyer les modifications depose le fichier et son lien
 
+### Provenance des médias : auteur, licence, date
+
+Chaque fichier arrive dans la salle avec sa fiche de provenance (profil `em-bucket-dtc/1`) : qui l'a fait, sous quelle licence, quand. Rien ne se remplit média par média : on le règle une fois par site, et le glisser-déposer reste comme toujours.
+
+1. Dans la **fiche Site** (ou la fenêtre de la salle), cliquez sur **Provenance des médias…** et indiquez le **photographe par défaut** (avec l'ORCID, s'il existe) et la **licence** du site, par exemple `CC-BY-4.0`. **Appliquer maintenant aux médias sans valeurs** les écrit tout de suite dans les médias qui n'en ont pas.
+2. À l'envoi, chaque média sans valeurs propres prend celles du site. L'**auteur** et la **date** écrits par l'appareil (EXIF) passent avant ; une photo sans date prend celle de la fiche US, et la fiche le déclare. Les valeurs utilisées sont écrites dans le média : une licence changée plus tard ne change pas celle des fichiers déjà déposés.
+3. Les exceptions (photos d'un collègue, images d'archives) se corrigent dans le **Media Manager** : sélectionnez les miniatures, clic droit, **Provenance des médias…**. Seuls les champs remplis sont écrits. Pour une image téléchargée, indiquez l'URL ou le DOI : elle est déclarée comme « téléchargement ».
+4. Les plans de fouille partent comme dessins de terrain, avec la licence du site et la date du plan (ou de la fiche US).
+
+Si le site n'a pas de licence, **Envoyer le site** le signale avant de partir : sans licence le nœud refuse la fiche, et ces fichiers arrivent sans provenance. **Récupérer de la salle** relit depuis le nœud l'auteur, la licence et la date des nouveaux médias et les écrit dans la base. Sur un nœud avec s3dgraphy 1.6.0.dev195 ou plus récent, l'auteur sans ORCID est enregistré par son nom ; sur un nœud plus ancien il reste un nom dans la note du lot.
+
+**Corriger la provenance sur le nœud** (fenêtre de la salle, après connexion) : ce que le nœud a déjà reçu ne change pas si vous renvoyez le même fichier. Si vous changez dans la base la licence ou l'auteur d'un média déjà déposé, ou ajoutez un ORCID, ce bouton compare la base avec le nœud, montre média par média ce qui changerait et, si vous confirmez, envoie un acte d'attribution signé par vous à la date du jour. Seuls les champs remplis sont corrigés : un champ vide ne retire rien sur le nœud. Sur un nœud antérieur à dev195, un auteur sans ORCID ne peut pas être corrigé, et la fenêtre le signale.
+
 ### Synchronisation avec mémoire
 
 Après la première **Récupérer de la salle** (ou le premier **Envoyer le site**), pyArchInit se souvient de la salle telle qu'elle était à ce moment : la *base* commune, enregistrée dans le dossier `stratigraph_rooms` du home de pyArchInit, une par base de données, site et salle. Dès lors :
@@ -309,7 +322,7 @@ Les unités que la récupération laisse de côté à dessein (les continuités 
 
 Le bouton **Ce qui a changé dans la salle** (fenêtre de la salle, après connexion) montre les modifications arrivées dans la salle **après ton dernier « Envoyer le site » ou « Récupérer de la salle »**, écrites comme on lit une fiche :
 
-- en haut, combien de **modifications**, sur combien d'**unités**, par combien de **personnes**, et qui a écrit (toi, ou l'ORCID d'un collègue) avec l'heure de la dernière modification ;
+- en haut, combien de **modifications**, sur combien d'**unités**, par combien de **personnes**, et qui a écrit (toi, ou le nom d'un collègue si le nœud le connaît, sinon son ORCID) avec l'heure de la dernière modification ;
 - **une carte par unité** (US 2 · zone 1) : pour chaque champ le nom de la fiche US, l'**ancienne valeur barrée → la nouvelle en gras**, qui et quand ; les relations comme voix de la fiche (« ＋ US 6 couvre US 8 ») ; les photos ajoutées ; les nouvelles unités ;
 - pour chaque modification un état en couleur : **À télécharger** (l'ancienne valeur est encore ici), **Déjà dans ta base**, **Modifié aussi par toi** (une troisième valeur est ici, montrée dessous : « chez toi maintenant : … »).
 
@@ -318,6 +331,30 @@ La fenêtre lit seulement : elle n'écrit rien, ni ici ni sur le nœud. Pour ame
 ![Ce qui a changé dans la salle](images/32_stratigraph_sync/11_room_changes.png)
 
 > **Fig. 12**: La fenêtre « Ce qui a changé dans la salle » : trois unités, un conflit sur la couleur, une relation ajoutée
+
+### Résultat de l'envoi, fiche par fiche
+
+Après **Envoyer le site** ou **Envoyer les modifications**, le journal indique combien d'opérations la salle a prises. Si quelque chose ne s'est pas passé comme prévu, le tableau **Résultat de l'envoi, fiche par fiche** s'ouvre à part : chaque ligne donne la fiche (US 12), quoi (un champ, une relation, une nouvelle fiche), le résultat et pourquoi. Par exemple : *la salle a une valeur plus récente*, *la fiche n'est plus dans la salle*, *langue non valide*, *ton profil ne peut pas écrire cela dans la salle*. Il montre aussi les champs où **ta valeur a remplacé celle d'un collègue**, avec qui, quand et la valeur qui n'est plus là. Les opérations que la salle avait déjà sont seulement comptées. **Copier le tableau** le met dans le presse-papiers, à coller dans un tableur ou un message.
+
+Ce que la salle n'a pas accepté reste une modification locale : elle réapparaît au prochain **Comparer avec la salle**.
+
+### Sans réseau ou avec l'accès expiré
+
+Le travail est toujours dans la base de données ; la salle n'est que sa destination. Si le nœud ne répond pas (pas de réseau, nœud éteint), la fenêtre le dit, garde l'accès et marque la salle **en attente** : l'enregistrement continue. Si le nœud n'accepte plus l'accès, la fenêtre ferme la session et demande de se reconnecter. Dans les deux cas rien n'est perdu et rien n'est à refaire : quand le réseau revient, **Comparer avec la salle** retrouve les modifications à envoyer.
+
+Le panneau StratiGraph liste sous son bouton les salles en attente et, quand la connexion revient, l'écrit dans le journal d'activité. La marque disparaît au premier échange réussi avec la salle.
+
+### Chercher dans le Catalogue du nœud
+
+Le **Catalogue** est la liste des études publiées sur un nœud StratiGraph. Dans la fenêtre de la salle, **Chercher dans le Catalogue…** ouvre une fenêtre qui cherche déjà le nom du site ; on peut changer le texte (titres, auteurs et lieux), la licence, le type (site ou paysage) et la vue (liste ou **par jumeau numérique** : une campagne à côté de l'autre sur le même monument). Pour chaque étude le tableau montre code, titre, lieu, dates, auteurs avec ORCID, licence et **qui la voit**.
+
+- **Lire dans le navigateur** ouvre l'étude comme un récit, sur la page du Catalogue.
+- **Télécharger em.json…** enregistre l'étude, le fichier qu'ouvrent EMStudio, EM Tools et pyArchInit.
+- **Importer dans pyArchInit…** la télécharge et ouvre l'import em.json de pyArchInit sur ce fichier, avec le nom du site déjà proposé : **Anteprima** (aperçu), puis **Applica** (appliquer). Photos et modèles 3D restent sur le nœud.
+
+**Jumeaux numériques** interroge le registre du Catalogue : existe-t-il déjà un jumeau numérique de ce que tu fouilles ? Le registre suggère, il n'oblige jamais, et dit quels registres il a interrogés. Après la connexion, la fenêtre de la salle le demande d'elle-même et, si le Catalogue connaît un jumeau qui ressemble au site, l'écrit dans le journal.
+
+Qui voit quoi, c'est le Catalogue qui le décide. Sans connexion on ne voit que les études publiques ; après **Se connecter** dans la fenêtre de la salle on voit aussi les fiches des études restreintes, mais le contenu d'une étude non publique ne s'ouvre qu'à ceux qui ont un rôle dans sa salle. La fenêtre dit dans quel cas on est.
 
 ### Géométries : site, sondages, zones et creusements
 

@@ -231,7 +231,7 @@ Dalla versione **5.14.0-alpha** il pulsante **Invia il sito a una stanza...** po
 ### Procedura passo per passo
 
 1. Nel pannello **StratiGraph Sync** premere **Invia il sito a una stanza...**
-2. **Nodo**: l'indirizzo del nodo, per esempio `https://nodo.example.org/em`. Viene ricordato tra una sessione e l'altra.
+2. **Nodo**: l'indirizzo del nodo, per esempio `https://nodo.example.org/em`. Viene ricordato tra una sessione e l'altra. **Prova il nodo** controlla l'indirizzo prima di accedere: dice la versione e il tipo del nodo (di cantiere o istituzionale), se parla la stessa lingua di questo pyArchInit (formato em.json e datamodel; se no, chi è indietro va aggiornato), se si può accedere e quali servizi offre (Catalogo, immagini…).
 3. **Sito**: scegliere il sito. **Id della stanza** e **Titolo della stanza** si compilano dal nome del sito e si possono cambiare; l'id della stanza e una sola parola, senza spazi.
 4. Premere **Accedi...**: si apre nel browser la pagina di accesso del nodo. Accedere con il proprio account e tornare in QGIS: la riga **Identità** mostra il nome e se si possono creare stanze. Se il nodo ha un client Keycloak dedicato a pyArchInit, il suo nome va nell'impostazione `pyArchInit/stratigraph/client_id` di QGIS; altrimenti si usa il client che il nodo indica.
 5. Facoltativo: **Solo piano** mostra cosa verrebbe inviato senza scrivere niente sul nodo.
@@ -287,6 +287,19 @@ Le foto, i video, i modelli 3D e i documenti collegati alle schede US viaggiano 
 
 > **Fig. 10**: Una foto aggiunta alla US 3 dopo l'invio del sito: il confronto la trova e Invia le modifiche carica il file e il suo collegamento
 
+### Provenienza dei media: autore, licenza, data
+
+Ogni file arriva nella stanza con la sua scheda di provenienza (profilo `em-bucket-dtc/1`): chi l'ha fatto, con quale licenza, quando. Non si compila media per media: si imposta una volta per sito, e il drag and drop resta quello di sempre.
+
+1. Nella **scheda Sito** (o nella finestra della stanza) premi **Provenienza dei media…** e indica il **fotografo predefinito** (con l'ORCID, se c'è) e la **licenza** del sito, per esempio `CC-BY-4.0`. **Applica ora ai media senza valori** li scrive subito nei media che non ne hanno.
+2. All'invio ogni media senza valori propri prende quelli del sito. L'**autore** e la **data** scritti dalla fotocamera (EXIF) hanno la precedenza; se una foto non ha data si usa la data della scheda US, e la scheda lo dichiara. I valori usati vengono scritti nel media, così una licenza cambiata dopo non cambia quella dei file già depositati.
+3. Le eccezioni (foto di un collega, immagini d'archivio) si correggono dal **Media Manager**: seleziona le miniature, tasto destro, **Provenienza dei media…**. Vengono scritti solo i campi compilati. Per un'immagine scaricata indica l'URL o il DOI: viene dichiarata come «download».
+4. Le piante di scavo partono come disegni di scavo, con la licenza del sito e la data della pianta (o della scheda US).
+
+Se il sito non ha una licenza, **Invia il sito** lo dice prima di partire: senza licenza il nodo non accetta la scheda, e quei file arrivano senza provenienza. **Porta dalla stanza** rilegge dal nodo autore, licenza e data dei media nuovi e li scrive nel database. Su un nodo con s3dgraphy 1.6.0.dev195 o successiva l'autore senza ORCID viene registrato per nome; su un nodo più vecchio resta come nome nella nota del lotto.
+
+**Correggi provenienza sul nodo** (finestra della stanza, dopo l'accesso): quello che il nodo ha già ricevuto non cambia se invii di nuovo lo stesso file. Se nel database cambi la licenza o l'autore di un media già depositato, o aggiungi un ORCID, questo pulsante confronta il database con il nodo, mostra media per media cosa cambierebbe e, se confermi, manda un atto di attribuzione firmato da te con la data di oggi. Si correggono solo i campi compilati: un campo vuoto non cancella nulla nel nodo. Su un nodo più vecchio di dev195 un autore senza ORCID non si può correggere, e la finestra lo dice.
+
 ### Sincronizzazione con memoria
 
 Dopo il primo **Porta dalla stanza** (o il primo **Invia il sito**) pyArchInit ricorda la stanza com'era in quel momento: è la *base* comune, salvata nella cartella `stratigraph_rooms` della home di pyArchInit, una per database, sito e stanza. Da allora:
@@ -309,7 +322,7 @@ Le unità che il pull non porta di proposito (le continuità CON generate e i lo
 
 Il pulsante **Cosa è cambiato nella stanza** (finestra della stanza, dopo l'accesso) mostra le modifiche arrivate nella stanza **dopo il tuo ultimo «Invia il sito» o «Porta dalla stanza»**, scritte come in una scheda:
 
-- in alto quante **modifiche**, su quante **unità**, da quante **persone**, e chi ha scritto (tu, oppure l'ORCID di un collega) con l'ora dell'ultima modifica;
+- in alto quante **modifiche**, su quante **unità**, da quante **persone**, e chi ha scritto (tu, oppure il nome di un collega se il nodo lo conosce, altrimenti il suo ORCID) con l'ora dell'ultima modifica;
 - una **scheda per unità** (US 2 · area 1): per ogni campo il nome della scheda US, il **valore di prima barrato → il valore nuovo in grassetto**, chi e quando; i rapporti come voci della scheda («＋ US 6 copre US 8»); le foto aggiunte; le unità nuove;
 - per ogni modifica uno stato a colori: **Da scaricare** (qui c'è ancora il valore di prima), **Già nel tuo database**, **Cambiato anche da te** (qui c'è un terzo valore, mostrato sotto: «da te ora: …»).
 
@@ -318,6 +331,30 @@ La finestra legge soltanto: non scrive niente né qui né sul nodo. Per portare 
 ![Cosa è cambiato nella stanza](images/32_stratigraph_sync/11_room_changes.png)
 
 > **Fig. 12**: La finestra «Cosa è cambiato nella stanza»: tre unità, un conflitto sul colore, un rapporto aggiunto
+
+### Esito dell'invio, scheda per scheda
+
+Dopo **Invia il sito** o **Invia le modifiche** il registro dice quante operazioni la stanza ha preso. Se qualcosa non è andato come previsto, si apre a parte la tabella **Esito dell'invio, scheda per scheda**: per ogni riga la scheda (US 12), cosa (un campo, un rapporto, una scheda nuova), l'esito e il perché. Per esempio: *nella stanza c'è un valore più recente*, *la scheda non c'è più nella stanza*, *lingua non valida*, *il tuo profilo non può scrivere questo nella stanza*. Compaiono anche i campi in cui **il tuo valore ha sostituito quello di un collega**, con chi, quando e il valore che non c'è più. Le operazioni che la stanza aveva già sono solo contate. **Copia la tabella** la mette negli appunti, da incollare in un foglio o in un messaggio.
+
+Ciò che la stanza non ha accettato resta una modifica locale: ricompare al prossimo **Confronta con la stanza**.
+
+### Senza rete o con l'accesso scaduto
+
+Il lavoro è sempre nel database; la stanza è solo dove va. Se il nodo non risponde (niente rete, nodo spento), la finestra lo dice, tiene l'accesso e segna la stanza **in attesa**: si continua a schedare. Se il nodo non accetta più l'accesso, la finestra chiude la sessione e chiede di accedere di nuovo. In tutti e due i casi non si perde niente e non c'è niente da rifare: quando la rete torna, **Confronta con la stanza** ritrova le modifiche da inviare.
+
+Il pannello StratiGraph elenca sotto il pulsante le stanze in attesa e, quando la connessione torna, lo scrive nel registro delle attività. Il segno sparisce al primo scambio riuscito con la stanza.
+
+### Cercare nel Catalogo del nodo
+
+Il **Catalogo** è l'elenco degli studi pubblicati su un nodo StratiGraph. Nella finestra della stanza, **Cerca nel Catalogo…** apre una finestra che cerca già il nome del sito; si possono cambiare il testo (titoli, autori e luoghi), la licenza, il tipo (sito o paesaggio) e la vista (elenco o **per gemello digitale**, cioè una campagna accanto all'altra sullo stesso monumento). Per ogni studio la tabella mostra codice, titolo, luogo, date, autori con ORCID, licenza e **chi lo vede**.
+
+- **Leggi nel browser** apre lo studio come racconto, nella pagina del Catalogo.
+- **Scarica em.json…** salva lo studio, il file che EMStudio, EM Tools e pyArchInit sanno aprire.
+- **Importa in pyArchInit…** lo scarica e apre l'importazione em.json di pyArchInit su quel file, con il nome del sito già proposto: **Anteprima**, poi **Applica**. Foto e modelli 3D restano sul nodo.
+
+**Gemelli digitali** interroga il registro del Catalogo: c'è già un gemello digitale per quello che stai scavando? Il registro suggerisce, non obbliga, e dice quali registri ha interrogato. Dopo l'accesso, la finestra della stanza lo chiede da sé e, se il Catalogo conosce un gemello simile al sito, lo scrive nel registro.
+
+Chi vede cosa lo decide il Catalogo. Senza accesso si vedono solo gli studi pubblici; dopo **Accedi** nella finestra della stanza si vedono anche le schede degli studi riservati, ma il contenuto di uno studio non pubblico si apre solo a chi ha un ruolo nella sua stanza. La finestra dice quale dei due casi è.
 
 ### Geometrie: sito, saggi, aree e tagli
 
@@ -385,7 +422,7 @@ L'intervallo di controllo della connettivita predefinito e di **30 secondi**. An
 - Assicurarsi di utilizzare PyArchInit versione **5.0.2-alpha** o successiva
 - Verificare che il pulsante StratiGraph Sync sia visibile nella barra degli strumenti
 - Provare a disattivare e riattivare il pulsante
-- Controllare **Sketchy** -> **Pannelli** in QGIS per vedere se il dock widget e elencato
+- Controllare **Visualizza** -> **Pannelli** in QGIS per vedere se il dock widget e elencato
 
 ### L'indicatore di connessione mostra sempre "Offline"
 

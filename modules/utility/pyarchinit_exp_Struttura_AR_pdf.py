@@ -18,6 +18,7 @@ import os
 import ast
 from datetime import date
 
+from .pdf_page_label import page_label, lang_canvas, label_font
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -30,17 +31,368 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
 from reportlab.pdfbase.ttfonts import TTFont
 
-# Register fonts
+# Register fonts. Cambria has the Polish, Romanian, Greek… letters that
+# Helvetica lacks (ą ę ł ń ś ź ż, ș ț, α β γ); Helvetica only as a fallback.
 try:
     pdfmetrics.registerFont(TTFont('Cambria', 'Cambria.ttc'))
-    pdfmetrics.registerFont(TTFont('cambriab', 'cambriab.ttf'))
-except:
+except Exception:
     pass
+try:
+    pdfmetrics.registerFont(TTFont('cambriab', 'cambriab.ttf'))
+except Exception:
+    pass
+_REGISTERED = set(pdfmetrics.getRegisteredFontNames())
+FONT = 'Cambria' if 'Cambria' in _REGISTERED else 'Helvetica'
+FONT_BOLD = 'cambriab' if 'cambriab' in _REGISTERED else ('Cambria' if FONT == 'Cambria' else 'Helvetica-Bold')
 
 from ..db.pyarchinit_conn_strings import Connection
-from ..db.pyarchinit_db_manager import Pyarchinit_db_management
-from ..db.pyarchinit_utility import Utility
 from .pyarchinit_OS_utility import *
+from .pdf_arabic import arabic_ready, ar_markup, ar_text, ar_style, AR_FONT, AR_FONT_BOLD
+from xml.sax.saxutils import unescape as _unescape
+
+
+# Labels of the AR sheet, per language.
+AR_LABELS = {
+    'it': {
+        'title': 'SCHEDA STRUTTURA',
+        'site': 'Sito', 'code': 'Sigla/N.', 'category': 'Categoria',
+        'typology': 'Tipologia', 'definition': 'Definizione',
+        'description': 'Descrizione', 'interpretation': 'Interpretazione',
+        'period_start': 'Periodo iniz.', 'phase_start': 'Fase iniz.',
+        'period_end': 'Periodo fin.', 'phase_end': 'Fase fin.',
+        'extended_dating': 'Datazione estesa', 'materials': 'Materiali impiegati',
+        'structural_elem': 'Elementi strutturali', 'relations': 'Rapporti struttura',
+        'measurements': 'Misurazioni', 'elevation': 'Quote',
+        'elev_min': 'Quota min', 'elev_max': 'Quota max',
+        'compiler': 'Compilatore', 'date': 'Data compilazione',
+        'conservation': 'Stato conservazione', 'topographic_rel': 'Relazione topografica',
+        'entrance_facade': 'Prospetto ingresso', 'entrance_orient': 'Orient. ingresso',
+        'articulation': 'Articolazione', 'n_rooms': 'N. ambienti',
+        'room_orient': 'Orient. ambienti', 'planimetric_dev': 'Sviluppo planimetrico',
+        'constituent_elem': 'Elementi costitutivi', 'decorative_motif': 'Motivo decorativo',
+        'arch_potential': 'Potenzialità archeologica', 'artifacts': 'Manufatti',
+        'dating_elements': 'Elementi datanti', 'functional_phases': 'Fasi funzionali',
+        'periodization': 'PERIODIZZAZIONE', 'initial': 'INIZIALE', 'final': 'FINALE',
+        'identification': 'DATI IDENTIFICATIVI', 'classification': 'CLASSIFICAZIONE',
+        'spatial_data': 'DATI SPAZIALI', 'chronology': 'CRONOLOGIA',
+        'components': 'COMPONENTI E MATERIALI', 'archaeological': 'DATI ARCHEOLOGICI',
+    },
+    'en': {
+        'title': 'STRUCTURE FORM',
+        'site': 'Site', 'code': 'Code/Nr.', 'category': 'Category',
+        'typology': 'Typology', 'definition': 'Definition',
+        'description': 'Description', 'interpretation': 'Interpretation',
+        'period_start': 'Start Period', 'phase_start': 'Start Phase',
+        'period_end': 'End Period', 'phase_end': 'End Phase',
+        'extended_dating': 'Extended Dating', 'materials': 'Materials Used',
+        'structural_elem': 'Structural Elements', 'relations': 'Structure Relations',
+        'measurements': 'Measurements', 'elevation': 'Elevations',
+        'elev_min': 'Min Elev.', 'elev_max': 'Max Elev.',
+        'compiler': 'Compiler', 'date': 'Compilation Date',
+        'conservation': 'Conservation State', 'topographic_rel': 'Topographic Relation',
+        'entrance_facade': 'Entrance Facade', 'entrance_orient': 'Entrance Orient.',
+        'articulation': 'Articulation', 'n_rooms': 'Nr. Rooms',
+        'room_orient': 'Room Orient.', 'planimetric_dev': 'Planimetric Development',
+        'constituent_elem': 'Constituent Elements', 'decorative_motif': 'Decorative Motif',
+        'arch_potential': 'Archaeological Potential', 'artifacts': 'Artifacts',
+        'dating_elements': 'Dating Elements', 'functional_phases': 'Functional Phases',
+        'periodization': 'PERIODIZATION', 'initial': 'STARTING', 'final': 'FINAL',
+        'identification': 'IDENTIFICATION DATA', 'classification': 'CLASSIFICATION',
+        'spatial_data': 'SPATIAL DATA', 'chronology': 'CHRONOLOGY',
+        'components': 'COMPONENTS AND MATERIALS', 'archaeological': 'ARCHAEOLOGICAL DATA',
+    },
+    'de': {
+        'title': 'STRUKTURFORMULAR',
+        'site': 'Fundort', 'code': 'Code/Nr.', 'category': 'Kategorie',
+        'typology': 'Typologie', 'definition': 'Definition',
+        'description': 'Beschreibung', 'interpretation': 'Interpretation',
+        'period_start': 'Anfangszeit', 'phase_start': 'Anfangsphase',
+        'period_end': 'Endzeit', 'phase_end': 'Endphase',
+        'extended_dating': 'Erweiterte Datierung', 'materials': 'Verwendete Materialien',
+        'structural_elem': 'Strukturelemente', 'relations': 'Strukturbeziehungen',
+        'measurements': 'Messungen', 'elevation': 'Höhen',
+        'elev_min': 'Min Höhe', 'elev_max': 'Max Höhe',
+        'compiler': 'Bearbeiter', 'date': 'Bearbeitungsdatum',
+        'conservation': 'Erhaltungszustand', 'topographic_rel': 'Topographische Beziehung',
+        'entrance_facade': 'Eingangsfassade', 'entrance_orient': 'Eingangsausrichtung',
+        'articulation': 'Gliederung', 'n_rooms': 'Anzahl Räume',
+        'room_orient': 'Raumorientierung', 'planimetric_dev': 'Planimetrische Entwicklung',
+        'constituent_elem': 'Bestandteile', 'decorative_motif': 'Dekoratives Motiv',
+        'arch_potential': 'Archäologisches Potenzial', 'artifacts': 'Artefakte',
+        'dating_elements': 'Datierende Elemente', 'functional_phases': 'Funktionsphasen',
+        'periodization': 'PERIODISIERUNG', 'initial': 'ANFANG', 'final': 'ENDE',
+        'identification': 'IDENTIFIKATIONSDATEN', 'classification': 'KLASSIFIKATION',
+        'spatial_data': 'RÄUMLICHE DATEN', 'chronology': 'CHRONOLOGIE',
+        'components': 'KOMPONENTEN UND MATERIALIEN', 'archaeological': 'ARCHÄOLOGISCHE DATEN',
+    }
+}
+
+# Labels added on 14 Dec 2026: fr/es/ca/pl (before, fr/es/ca got the Italian
+# sheet and pl the English one), and the bits that were Italian in every
+# language (measurement header, «Quota», notes, footer, missing image).
+AR_LABELS['fr'] = {
+    'title': 'FICHE STRUCTURE',
+    'site': 'Site', 'code': 'Sigle/N°', 'category': 'Catégorie',
+    'typology': 'Typologie', 'definition': 'Définition',
+    'description': 'Description', 'interpretation': 'Interprétation',
+    'period_start': 'Période init.', 'phase_start': 'Phase init.',
+    'period_end': 'Période fin.', 'phase_end': 'Phase fin.',
+    'extended_dating': 'Datation étendue', 'materials': 'Matériaux employés',
+    'structural_elem': 'Éléments structurels', 'relations': 'Rapports structure',
+    'measurements': 'Mesures', 'elevation': 'Altitudes',
+    'elev_min': 'Alt. min', 'elev_max': 'Alt. max',
+    'compiler': 'Rédacteur', 'date': 'Date de rédaction',
+    'conservation': 'État de conservation', 'topographic_rel': 'Relation topographique',
+    'entrance_facade': "Façade d'entrée", 'entrance_orient': 'Orient. entrée',
+    'articulation': 'Articulation', 'n_rooms': 'Nbre de pièces',
+    'room_orient': 'Orient. pièces', 'planimetric_dev': 'Développement planimétrique',
+    'constituent_elem': 'Éléments constitutifs', 'decorative_motif': 'Motif décoratif',
+    'arch_potential': 'Potentiel archéologique', 'artifacts': 'Mobilier',
+    'dating_elements': 'Éléments datants', 'functional_phases': 'Phases fonctionnelles',
+    'periodization': 'PÉRIODISATION', 'initial': 'INITIALE', 'final': 'FINALE',
+    'identification': "DONNÉES D'IDENTIFICATION", 'classification': 'CLASSIFICATION',
+    'spatial_data': 'DONNÉES SPATIALES', 'chronology': 'CHRONOLOGIE',
+    'components': 'COMPOSANTS ET MATÉRIAUX', 'archaeological': 'DONNÉES ARCHÉOLOGIQUES',
+}
+AR_LABELS['es'] = {
+    'title': 'FICHA ESTRUCTURA',
+    'site': 'Sitio', 'code': 'Sigla/N.º', 'category': 'Categoría',
+    'typology': 'Tipología', 'definition': 'Definición',
+    'description': 'Descripción', 'interpretation': 'Interpretación',
+    'period_start': 'Período inic.', 'phase_start': 'Fase inic.',
+    'period_end': 'Período fin.', 'phase_end': 'Fase fin.',
+    'extended_dating': 'Datación extendida', 'materials': 'Materiales empleados',
+    'structural_elem': 'Elementos estructurales', 'relations': 'Relaciones estructura',
+    'measurements': 'Medidas', 'elevation': 'Cotas',
+    'elev_min': 'Cota mín.', 'elev_max': 'Cota máx.',
+    'compiler': 'Autor', 'date': 'Fecha de registro',
+    'conservation': 'Estado de conservación', 'topographic_rel': 'Relación topográfica',
+    'entrance_facade': 'Fachada de entrada', 'entrance_orient': 'Orient. entrada',
+    'articulation': 'Articulación', 'n_rooms': 'N.º ambientes',
+    'room_orient': 'Orient. ambientes', 'planimetric_dev': 'Desarrollo planimétrico',
+    'constituent_elem': 'Elementos constitutivos', 'decorative_motif': 'Motivo decorativo',
+    'arch_potential': 'Potencial arqueológico', 'artifacts': 'Artefactos',
+    'dating_elements': 'Elementos datantes', 'functional_phases': 'Fases funcionales',
+    'periodization': 'PERIODIZACIÓN', 'initial': 'INICIAL', 'final': 'FINAL',
+    'identification': 'DATOS DE IDENTIFICACIÓN', 'classification': 'CLASIFICACIÓN',
+    'spatial_data': 'DATOS ESPACIALES', 'chronology': 'CRONOLOGÍA',
+    'components': 'COMPONENTES Y MATERIALES', 'archaeological': 'DATOS ARQUEOLÓGICOS',
+}
+AR_LABELS['ca'] = {
+    'title': 'FITXA ESTRUCTURA',
+    'site': 'Jaciment', 'code': 'Sigla/Núm.', 'category': 'Categoria',
+    'typology': 'Tipologia', 'definition': 'Definició',
+    'description': 'Descripció', 'interpretation': 'Interpretació',
+    'period_start': 'Període inic.', 'phase_start': 'Fase inic.',
+    'period_end': 'Període fin.', 'phase_end': 'Fase fin.',
+    'extended_dating': 'Datació estesa', 'materials': 'Materials emprats',
+    'structural_elem': 'Elements estructurals', 'relations': 'Relacions estructura',
+    'measurements': 'Mesures', 'elevation': 'Cotes',
+    'elev_min': 'Cota mín.', 'elev_max': 'Cota màx.',
+    'compiler': 'Autor', 'date': 'Data de registre',
+    'conservation': 'Estat de conservació', 'topographic_rel': 'Relació topogràfica',
+    'entrance_facade': "Façana d'entrada", 'entrance_orient': 'Orient. entrada',
+    'articulation': 'Articulació', 'n_rooms': 'Núm. ambients',
+    'room_orient': 'Orient. ambients', 'planimetric_dev': 'Desenvolupament planimètric',
+    'constituent_elem': 'Elements constitutius', 'decorative_motif': 'Motiu decoratiu',
+    'arch_potential': 'Potencial arqueològic', 'artifacts': 'Artefactes',
+    'dating_elements': 'Elements datants', 'functional_phases': 'Fases funcionals',
+    'periodization': 'PERIODITZACIÓ', 'initial': 'INICIAL', 'final': 'FINAL',
+    'identification': "DADES D'IDENTIFICACIÓ", 'classification': 'CLASSIFICACIÓ',
+    'spatial_data': 'DADES ESPACIALS', 'chronology': 'CRONOLOGIA',
+    'components': 'COMPONENTS I MATERIALS', 'archaeological': 'DADES ARQUEOLÒGIQUES',
+}
+AR_LABELS['pl'] = {
+    'title': 'KARTA STRUKTURY',
+    'site': 'Stanowisko', 'code': 'Kod/Nr', 'category': 'Kategoria',
+    'typology': 'Typologia', 'definition': 'Definicja',
+    'description': 'Opis', 'interpretation': 'Interpretacja',
+    'period_start': 'Okres pocz.', 'phase_start': 'Faza pocz.',
+    'period_end': 'Okres końc.', 'phase_end': 'Faza końc.',
+    'extended_dating': 'Datowanie rozszerzone', 'materials': 'Użyte materiały',
+    'structural_elem': 'Elementy konstrukcyjne', 'relations': 'Relacje struktury',
+    'measurements': 'Pomiary', 'elevation': 'Wysokości',
+    'elev_min': 'Wys. min.', 'elev_max': 'Wys. maks.',
+    'compiler': 'Autor karty', 'date': 'Data wypełnienia',
+    'conservation': 'Stan zachowania', 'topographic_rel': 'Relacja topograficzna',
+    'entrance_facade': 'Fasada wejścia', 'entrance_orient': 'Orient. wejścia',
+    'articulation': 'Podział', 'n_rooms': 'Liczba pomieszczeń',
+    'room_orient': 'Orient. pomieszczeń', 'planimetric_dev': 'Rozwój planimetryczny',
+    'constituent_elem': 'Elementy składowe', 'decorative_motif': 'Motyw dekoracyjny',
+    'arch_potential': 'Potencjał archeologiczny', 'artifacts': 'Artefakty',
+    'dating_elements': 'Elementy datujące', 'functional_phases': 'Fazy funkcjonalne',
+    'periodization': 'PERIODYZACJA', 'initial': 'POCZĄTEK', 'final': 'KONIEC',
+    'identification': 'DANE IDENTYFIKACYJNE', 'classification': 'KLASYFIKACJA',
+    'spatial_data': 'DANE PRZESTRZENNE', 'chronology': 'CHRONOLOGIA',
+    'components': 'KOMPONENTY I MATERIAŁY', 'archaeological': 'DANE ARCHEOLOGICZNE',
+}
+# Arabic (15 Dec 2026): used only when pdf_arabic can draw Arabic
+# (arabic_ready()); otherwise the Arabic UI keeps the English sheet.
+AR_LABELS['ar'] = {
+    'title': 'بطاقة البنية',
+    'site': 'الموقع', 'code': 'الرمز/الرقم', 'category': 'الفئة',
+    'typology': 'النمط', 'definition': 'التعريف',
+    'description': 'الوصف', 'interpretation': 'التفسير',
+    'period_start': 'الفترة الابتدائية', 'phase_start': 'المرحلة الابتدائية',
+    'period_end': 'الفترة النهائية', 'phase_end': 'المرحلة النهائية',
+    'extended_dating': 'التأريخ الموسّع', 'materials': 'المواد المستخدمة',
+    'structural_elem': 'العناصر الإنشائية', 'relations': 'علاقات البنية',
+    'measurements': 'القياسات', 'elevation': 'المناسيب',
+    'elev_min': 'أدنى منسوب', 'elev_max': 'أعلى منسوب',
+    'compiler': 'المُعِدّ', 'date': 'تاريخ الإعداد',
+    'conservation': 'حالة الحفظ', 'topographic_rel': 'العلاقة الطبوغرافية',
+    'entrance_facade': 'واجهة المدخل', 'entrance_orient': 'اتجاه المدخل',
+    'articulation': 'التقسيم الداخلي', 'n_rooms': 'عدد الغرف',
+    'room_orient': 'اتجاه الغرف', 'planimetric_dev': 'تطور المخطط الأفقي',
+    'constituent_elem': 'العناصر المكوِّنة', 'decorative_motif': 'الموضوع الزخرفي',
+    'arch_potential': 'الإمكانات الأثرية', 'artifacts': 'المصنوعات الأثرية',
+    'dating_elements': 'العناصر المؤرِّخة', 'functional_phases': 'المراحل الوظيفية',
+    'periodization': 'التحقيب', 'initial': 'البداية', 'final': 'النهاية',
+    'identification': 'بيانات التعريف', 'classification': 'التصنيف',
+    'spatial_data': 'البيانات المكانية', 'chronology': 'التسلسل الزمني',
+    'components': 'المكونات والمواد', 'archaeological': 'البيانات الأثرية',
+}
+# ro/pt/el added on 15 Dec 2026 (before, these three got the English sheet).
+AR_LABELS['ro'] = {
+    'title': 'FIȘĂ STRUCTURĂ',
+    'site': 'Sit', 'code': 'Cod/Nr.', 'category': 'Categorie',
+    'typology': 'Tipologie', 'definition': 'Definiție',
+    'description': 'Descriere', 'interpretation': 'Interpretare',
+    'period_start': 'Perioadă inițială', 'phase_start': 'Fază inițială',
+    'period_end': 'Perioadă finală', 'phase_end': 'Fază finală',
+    'extended_dating': 'Datare extinsă', 'materials': 'Materiale folosite',
+    'structural_elem': 'Elemente structurale', 'relations': 'Relațiile structurii',
+    'measurements': 'Măsurători', 'elevation': 'Cote',
+    'elev_min': 'Cotă min.', 'elev_max': 'Cotă max.',
+    'compiler': 'Autorul fișei', 'date': 'Data completării',
+    'conservation': 'Stare de conservare', 'topographic_rel': 'Relație topografică',
+    'entrance_facade': 'Fațada intrării', 'entrance_orient': 'Orient. intrare',
+    'articulation': 'Articulare', 'n_rooms': 'Nr. încăperi',
+    'room_orient': 'Orient. încăperi', 'planimetric_dev': 'Dezvoltare planimetrică',
+    'constituent_elem': 'Elemente constitutive', 'decorative_motif': 'Motiv decorativ',
+    'arch_potential': 'Potențial arheologic', 'artifacts': 'Artefacte',
+    'dating_elements': 'Elemente de datare', 'functional_phases': 'Faze funcționale',
+    'periodization': 'PERIODIZARE', 'initial': 'INIȚIALĂ', 'final': 'FINALĂ',
+    'identification': 'DATE DE IDENTIFICARE', 'classification': 'CLASIFICARE',
+    'spatial_data': 'DATE SPAȚIALE', 'chronology': 'CRONOLOGIE',
+    'components': 'COMPONENTE ȘI MATERIALE', 'archaeological': 'DATE ARHEOLOGICE',
+}
+AR_LABELS['pt'] = {
+    'title': 'FICHA DE ESTRUTURA',
+    'site': 'Sítio', 'code': 'Sigla/N.º', 'category': 'Categoria',
+    'typology': 'Tipologia', 'definition': 'Definição',
+    'description': 'Descrição', 'interpretation': 'Interpretação',
+    'period_start': 'Período inicial', 'phase_start': 'Fase inicial',
+    'period_end': 'Período final', 'phase_end': 'Fase final',
+    'extended_dating': 'Datação alargada', 'materials': 'Materiais utilizados',
+    'structural_elem': 'Elementos estruturais', 'relations': 'Relações da estrutura',
+    'measurements': 'Medições', 'elevation': 'Cotas',
+    'elev_min': 'Cota mín.', 'elev_max': 'Cota máx.',
+    'compiler': 'Autor da ficha', 'date': 'Data de preenchimento',
+    'conservation': 'Estado de conservação', 'topographic_rel': 'Relação topográfica',
+    'entrance_facade': 'Fachada de entrada', 'entrance_orient': 'Orient. entrada',
+    'articulation': 'Articulação', 'n_rooms': 'N.º de compartimentos',
+    'room_orient': 'Orient. compartimentos', 'planimetric_dev': 'Desenvolvimento planimétrico',
+    'constituent_elem': 'Elementos constituintes', 'decorative_motif': 'Motivo decorativo',
+    'arch_potential': 'Potencial arqueológico', 'artifacts': 'Artefactos',
+    'dating_elements': 'Elementos de datação', 'functional_phases': 'Fases funcionais',
+    'periodization': 'PERIODIZAÇÃO', 'initial': 'INICIAL', 'final': 'FINAL',
+    'identification': 'DADOS DE IDENTIFICAÇÃO', 'classification': 'CLASSIFICAÇÃO',
+    'spatial_data': 'DADOS ESPACIAIS', 'chronology': 'CRONOLOGIA',
+    'components': 'COMPONENTES E MATERIAIS', 'archaeological': 'DADOS ARQUEOLÓGICOS',
+}
+AR_LABELS['el'] = {
+    'title': 'ΔΕΛΤΙΟ ΔΟΜΗΣ',
+    'site': 'Θέση', 'code': 'Κωδ./Αρ.', 'category': 'Κατηγορία',
+    'typology': 'Τυπολογία', 'definition': 'Ορισμός',
+    'description': 'Περιγραφή', 'interpretation': 'Ερμηνεία',
+    'period_start': 'Αρχική περίοδος', 'phase_start': 'Αρχική φάση',
+    'period_end': 'Τελική περίοδος', 'phase_end': 'Τελική φάση',
+    'extended_dating': 'Εκτεταμένη χρονολόγηση', 'materials': 'Χρησιμοποιούμενα υλικά',
+    'structural_elem': 'Δομικά στοιχεία', 'relations': 'Σχέσεις δομής',
+    'measurements': 'Μετρήσεις', 'elevation': 'Υψόμετρα',
+    'elev_min': 'Ελάχ. υψόμ.', 'elev_max': 'Μέγ. υψόμ.',
+    'compiler': 'Συντάκτης', 'date': 'Ημερομηνία σύνταξης',
+    'conservation': 'Κατάσταση διατήρησης', 'topographic_rel': 'Τοπογραφική σχέση',
+    'entrance_facade': 'Πρόσοψη εισόδου', 'entrance_orient': 'Προσαν. εισόδου',
+    'articulation': 'Διάρθρωση', 'n_rooms': 'Αρ. χώρων',
+    'room_orient': 'Προσαν. χώρων', 'planimetric_dev': 'Ανάπτυξη κάτοψης',
+    'constituent_elem': 'Συστατικά στοιχεία', 'decorative_motif': 'Διακοσμητικό μοτίβο',
+    'arch_potential': 'Αρχαιολογικό δυναμικό', 'artifacts': 'Ευρήματα',
+    'dating_elements': 'Χρονολογικά τεκμήρια', 'functional_phases': 'Λειτουργικές φάσεις',
+    'periodization': 'ΠΕΡΙΟΔΟΛΟΓΗΣΗ', 'initial': 'ΑΡΧΙΚΗ', 'final': 'ΤΕΛΙΚΗ',
+    'identification': 'ΣΤΟΙΧΕΙΑ ΤΑΥΤΟΠΟΙΗΣΗΣ', 'classification': 'ΚΑΤΑΤΑΞΗ',
+    'spatial_data': 'ΧΩΡΙΚΑ ΔΕΔΟΜΕΝΑ', 'chronology': 'ΧΡΟΝΟΛΟΓΙΑ',
+    'components': 'ΣΥΣΤΑΤΙΚΑ ΚΑΙ ΥΛΙΚΑ', 'archaeological': 'ΑΡΧΑΙΟΛΟΓΙΚΑ ΔΕΔΟΜΕΝΑ',
+}
+_AR_EXTRA = {   # m_type, m_unit, m_value, elev, notes, footer, no_image, file name
+    'it': ('Tipo misura', 'Unità', 'Valore', 'Quota', 'NOTE', 'Scheda generata da PyArchInit',
+           'Immagine<br/>non<br/>disponibile', 'Scheda_Struttura_AR.pdf'),
+    'en': ('Measure type', 'Unit', 'Value', 'Elevation', 'NOTES', 'Form generated by PyArchInit',
+           'Image<br/>not<br/>available', 'Structure_Form_AR.pdf'),
+    'de': ('Messart', 'Einheit', 'Wert', 'Höhe', 'ANMERKUNGEN', 'Formular erstellt mit PyArchInit',
+           'Bild<br/>nicht<br/>verfügbar', 'Strukturformular_AR.pdf'),
+    'fr': ('Type de mesure', 'Unité', 'Valeur', 'Altitude', 'NOTES', 'Fiche générée par PyArchInit',
+           'Image<br/>non<br/>disponible', 'Fiche_Structure_AR.pdf'),
+    'es': ('Tipo de medida', 'Unidad', 'Valor', 'Cota', 'NOTAS', 'Ficha generada por PyArchInit',
+           'Imagen<br/>no<br/>disponible', 'Ficha_Estructura_AR.pdf'),
+    'ca': ('Tipus de mesura', 'Unitat', 'Valor', 'Cota', 'NOTES', 'Fitxa generada per PyArchInit',
+           'Imatge<br/>no<br/>disponible', 'Fitxa_Estructura_AR.pdf'),
+    'pl': ('Rodzaj pomiaru', 'Jednostka', 'Wartość', 'Wysokość', 'UWAGI', 'Karta wygenerowana przez PyArchInit',
+           'Brak<br/>zdjęcia', 'Karta_Struktury_AR.pdf'),
+    'ro': ('Tip măsurătoare', 'Unitate', 'Valoare', 'Cotă', 'NOTE', 'Fișă generată de PyArchInit',
+           'Imagine<br/>indisponibilă', 'Fisa_Structura_AR.pdf'),
+    'pt': ('Tipo de medida', 'Unidade', 'Valor', 'Cota', 'NOTAS', 'Ficha gerada pelo PyArchInit',
+           'Imagem<br/>não<br/>disponível', 'Ficha_Estrutura_AR.pdf'),
+    'el': ('Τύπος μέτρησης', 'Μονάδα', 'Τιμή', 'Υψόμετρο', 'ΣΗΜΕΙΩΣΕΙΣ', 'Δελτίο από το PyArchInit',
+           'Μη<br/>διαθέσιμη<br/>εικόνα', 'Deltio_Domis_AR.pdf'),
+    'ar': ('نوع القياس', 'الوحدة', 'القيمة', 'المنسوب', 'ملاحظات', 'بطاقة أنشأها PyArchInit',
+           'الصورة<br/>غير<br/>متوفرة', 'Bitaqa_Buniya_AR.pdf'),
+}
+for _lang, _extra in _AR_EXTRA.items():
+    AR_LABELS[_lang].update(zip(('m_type', 'm_unit', 'm_value', 'elev', 'notes', 'footer',
+                                 'no_image', 'file'), _extra))
+
+
+def _labels(lang):
+    """Labels of the AR sheet in *lang* drawn in Cambria; English for a
+    language without its own and for ar (the Arabic labels need pdf_arabic:
+    see ``_sheet_labels``)."""
+    lang = str(lang or 'en')[:2].lower()
+    return AR_LABELS['en'] if lang == 'ar' else AR_LABELS.get(lang, AR_LABELS['en'])
+
+
+def _sheet_lang(lang):
+    """Language of the sheet really drawn for the UI language *lang*:
+    'ar' only when Arabic can be drawn, else the language _labels gives."""
+    lang = str(lang or 'en')[:2].lower()
+    if lang == 'ar' and arabic_ready():
+        return 'ar'
+    L = _labels(lang)
+    return next(k for k, v in AR_LABELS.items() if v is L)
+
+
+def _sheet_labels(lang):
+    return AR_LABELS[_sheet_lang(lang)]
+
+
+def _mirror(data, widths, commands):
+    """The same table drawn right to left: cells and widths reversed, column
+    ranges of the style commands moved, LEFT/RIGHT swapped."""
+    n = len(widths)
+    swap = {'LEFT': 'RIGHT', 'RIGHT': 'LEFT', 'LEFTPADDING': 'RIGHTPADDING', 'RIGHTPADDING': 'LEFTPADDING'}
+    rows = [list(row)[::-1] for row in data]
+    out = []
+    for cmd in commands:
+        name, (c0, r0), (c1, r1) = cmd[0], cmd[1], cmd[2]
+        c0, c1 = (c0 + n if c0 < 0 else c0), (c1 + n if c1 < 0 else c1)
+        rest = tuple(swap.get(x, x) if isinstance(x, str) else x for x in cmd[3:])
+        out.append((swap.get(name, name), (n - 1 - c1, r0), (n - 1 - c0, r1)) + rest)
+        if name == 'SPAN' and c1 > c0:
+            # a spanned cell shows the content of its first cell: move it there
+            row = rows[r0 + len(rows) if r0 < 0 else r0]
+            row[n - 1 - c1], row[n - 1 - c0] = row[n - 1 - c0], row[n - 1 - c1]
+    return rows, list(widths)[::-1], out
 
 
 class NumberedCanvas_Struttura_AR(canvas.Canvas):
@@ -61,9 +413,13 @@ class NumberedCanvas_Struttura_AR(canvas.Canvas):
         canvas.Canvas.save(self)
 
     def draw_page_number(self, page_count):
-        self.setFont("Helvetica", 8)
-        self.drawRightString(200 * mm, 10 * mm,
-                             "Pag. %d di %d" % (self._pageNumber, page_count))
+        lang = getattr(self, 'pdf_lang', None)    # the sheet's language (lang_canvas)
+        lang = str(lang)[:2].lower() if lang else None
+        self.setFont(label_font(lang, FONT), 8)
+        # below the 0.8 cm bottom margin: at 10 mm the label sat inside the
+        # frame and touched the last box of a full page (15 Dec 2026)
+        self.drawRightString(200 * mm, 4 * mm,
+                             page_label(self._pageNumber, page_count, lang))
 
 
 class single_Struttura_AR_pdf_sheet:
@@ -114,15 +470,24 @@ class single_Struttura_AR_pdf_sheet:
         self.id_struttura = data[36] if len(data) > 36 else None
         if self.id_struttura is None and hasattr(data, 'id_struttura'):
             self.id_struttura = data.id_struttura
+        # a blank sheet to fill in by hand (pdf_blank_export)
+        self._blank = bool(getattr(data, 'blank', False))
 
     def datestrfdate(self):
+        if getattr(self, '_blank', False):
+            return ''
         now = date.today()
         return now.strftime("%d-%m-%Y")
 
     def safe_str(self, val):
+        """The value as Paragraph text: '' for None/'None'/'[]', and '&', '<',
+        '>' escaped (before, «<grób>» or «< 5 cm» vanished from the sheet)."""
         if val is None or str(val) == 'None' or str(val) == '[]':
             return ''
-        return str(val)
+        return str(val).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+    def _join(self, items):
+        return self.safe_str(', '.join(items))
 
     def parse_table_data(self, data_str):
         try:
@@ -134,6 +499,9 @@ class single_Struttura_AR_pdf_sheet:
 
     def get_first_image(self):
         try:
+            # imported here: only the image lookup needs the database layer
+            from ..db.pyarchinit_db_manager import Pyarchinit_db_management
+            from ..db.pyarchinit_utility import Utility
             conn = Connection()
             thumb_path = conn.thumb_path()
             thumb_resize = conn.thumb_resize()
@@ -167,9 +535,16 @@ class single_Struttura_AR_pdf_sheet:
         return None
 
     def _create_placeholder_image(self, width=5*cm, height=5*cm):
+        if getattr(self, '_blank', False):
+            text, style = '', ParagraphStyle('placeholder', fontName=FONT, fontSize=9, alignment=TA_CENTER)
+        elif getattr(self, '_lang', 'it') == 'ar':
+            text = ar_markup(AR_LABELS['ar']['no_image'])
+            style = ParagraphStyle('placeholder_ar', fontName=AR_FONT, fontSize=9, alignment=TA_CENTER)
+        else:
+            text = "<i>%s</i>" % _labels(getattr(self, '_lang', 'it'))['no_image']
+            style = ParagraphStyle('placeholder', fontName=FONT, fontSize=9, alignment=TA_CENTER)
         placeholder = Table([
-            [Paragraph("<i>Immagine<br/>non<br/>disponibile</i>",
-                      ParagraphStyle('placeholder', fontSize=9, alignment=TA_CENTER))]
+            [Paragraph(text, style)]
         ], colWidths=[width], rowHeights=[height])
         placeholder.setStyle(TableStyle([
             ('BOX', (0, 0), (-1, -1), 0.5, colors.grey),
@@ -188,90 +563,83 @@ class single_Struttura_AR_pdf_sheet:
     def create_sheet_de(self):
         return self._create_sheet_layout('de')
 
-    def _create_sheet_layout(self, lang='it'):
-        labels = {
-            'it': {
-                'title': 'SCHEDA STRUTTURA',
-                'site': 'Sito', 'code': 'Sigla/N.', 'category': 'Categoria',
-                'typology': 'Tipologia', 'definition': 'Definizione',
-                'description': 'Descrizione', 'interpretation': 'Interpretazione',
-                'period_start': 'Periodo iniz.', 'phase_start': 'Fase iniz.',
-                'period_end': 'Periodo fin.', 'phase_end': 'Fase fin.',
-                'extended_dating': 'Datazione estesa', 'materials': 'Materiali impiegati',
-                'structural_elem': 'Elementi strutturali', 'relations': 'Rapporti struttura',
-                'measurements': 'Misurazioni', 'elevation': 'Quote',
-                'elev_min': 'Quota min', 'elev_max': 'Quota max',
-                'compiler': 'Compilatore', 'date': 'Data compilazione',
-                'conservation': 'Stato conservazione', 'topographic_rel': 'Relazione topografica',
-                'entrance_facade': 'Prospetto ingresso', 'entrance_orient': 'Orient. ingresso',
-                'articulation': 'Articolazione', 'n_rooms': 'N. ambienti',
-                'room_orient': 'Orient. ambienti', 'planimetric_dev': 'Sviluppo planimetrico',
-                'constituent_elem': 'Elementi costitutivi', 'decorative_motif': 'Motivo decorativo',
-                'arch_potential': 'Potenzialità archeologica', 'artifacts': 'Manufatti',
-                'dating_elements': 'Elementi datanti', 'functional_phases': 'Fasi funzionali',
-                'periodization': 'PERIODIZZAZIONE', 'initial': 'INIZIALE', 'final': 'FINALE',
-                'identification': 'DATI IDENTIFICATIVI', 'classification': 'CLASSIFICAZIONE',
-                'spatial_data': 'DATI SPAZIALI', 'chronology': 'CRONOLOGIA',
-                'components': 'COMPONENTI E MATERIALI', 'archaeological': 'DATI ARCHEOLOGICI',
-            },
-            'en': {
-                'title': 'STRUCTURE FORM',
-                'site': 'Site', 'code': 'Code/Nr.', 'category': 'Category',
-                'typology': 'Typology', 'definition': 'Definition',
-                'description': 'Description', 'interpretation': 'Interpretation',
-                'period_start': 'Start Period', 'phase_start': 'Start Phase',
-                'period_end': 'End Period', 'phase_end': 'End Phase',
-                'extended_dating': 'Extended Dating', 'materials': 'Materials Used',
-                'structural_elem': 'Structural Elements', 'relations': 'Structure Relations',
-                'measurements': 'Measurements', 'elevation': 'Elevations',
-                'elev_min': 'Min Elev.', 'elev_max': 'Max Elev.',
-                'compiler': 'Compiler', 'date': 'Compilation Date',
-                'conservation': 'Conservation State', 'topographic_rel': 'Topographic Relation',
-                'entrance_facade': 'Entrance Facade', 'entrance_orient': 'Entrance Orient.',
-                'articulation': 'Articulation', 'n_rooms': 'Nr. Rooms',
-                'room_orient': 'Room Orient.', 'planimetric_dev': 'Planimetric Development',
-                'constituent_elem': 'Constituent Elements', 'decorative_motif': 'Decorative Motif',
-                'arch_potential': 'Archaeological Potential', 'artifacts': 'Artifacts',
-                'dating_elements': 'Dating Elements', 'functional_phases': 'Functional Phases',
-                'periodization': 'PERIODIZATION', 'initial': 'STARTING', 'final': 'FINAL',
-                'identification': 'IDENTIFICATION DATA', 'classification': 'CLASSIFICATION',
-                'spatial_data': 'SPATIAL DATA', 'chronology': 'CHRONOLOGY',
-                'components': 'COMPONENTS AND MATERIALS', 'archaeological': 'ARCHAEOLOGICAL DATA',
-            },
-            'de': {
-                'title': 'STRUKTURFORMULAR',
-                'site': 'Fundort', 'code': 'Code/Nr.', 'category': 'Kategorie',
-                'typology': 'Typologie', 'definition': 'Definition',
-                'description': 'Beschreibung', 'interpretation': 'Interpretation',
-                'period_start': 'Anfangszeit', 'phase_start': 'Anfangsphase',
-                'period_end': 'Endzeit', 'phase_end': 'Endphase',
-                'extended_dating': 'Erweiterte Datierung', 'materials': 'Verwendete Materialien',
-                'structural_elem': 'Strukturelemente', 'relations': 'Strukturbeziehungen',
-                'measurements': 'Messungen', 'elevation': 'Höhen',
-                'elev_min': 'Min Höhe', 'elev_max': 'Max Höhe',
-                'compiler': 'Bearbeiter', 'date': 'Bearbeitungsdatum',
-                'conservation': 'Erhaltungszustand', 'topographic_rel': 'Topographische Beziehung',
-                'entrance_facade': 'Eingangsfassade', 'entrance_orient': 'Eingangsausrichtung',
-                'articulation': 'Gliederung', 'n_rooms': 'Anzahl Räume',
-                'room_orient': 'Raumorientierung', 'planimetric_dev': 'Planimetrische Entwicklung',
-                'constituent_elem': 'Bestandteile', 'decorative_motif': 'Dekoratives Motiv',
-                'arch_potential': 'Archäologisches Potenzial', 'artifacts': 'Artefakte',
-                'dating_elements': 'Datierende Elemente', 'functional_phases': 'Funktionsphasen',
-                'periodization': 'PERIODISIERUNG', 'initial': 'ANFANG', 'final': 'ENDE',
-                'identification': 'IDENTIFIKATIONSDATEN', 'classification': 'KLASSIFIKATION',
-                'spatial_data': 'RÄUMLICHE DATEN', 'chronology': 'CHRONOLOGIE',
-                'components': 'KOMPONENTEN UND MATERIALIEN', 'archaeological': 'ARCHÄOLOGISCHE DATEN',
-            }
-        }
+    def create_sheet_lang(self, lang):
+        """The sheet in *lang*: it/en/de/fr/es/ca/ro/pt/el/pl, ar when Arabic
+        can be drawn, English for the others."""
+        return self._create_sheet_layout(_sheet_lang(lang))
 
-        L = labels.get(lang, labels['it'])
+    def _create_sheet_layout(self, lang='it'):
+        ar = lang == 'ar' and arabic_ready()
+        self._lang = 'ar' if ar else lang
+        L = AR_LABELS['ar'] if ar else _labels(lang)
+        # a blank sheet (pdf_blank_export) shows nothing for an empty value
+        dash = '' if self._blank else '-'
 
         # Styles
-        styTitle = ParagraphStyle('title', fontSize=14, fontName='Helvetica-Bold', alignment=TA_CENTER, leading=16, spaceAfter=6)
-        stySection = ParagraphStyle('section', fontSize=10, fontName='Helvetica-Bold', alignment=TA_LEFT, leading=12, spaceBefore=8, spaceAfter=4, backColor=colors.Color(0.85, 0.85, 0.85))
-        styLabel = ParagraphStyle('label', fontSize=7, fontName='Helvetica-Bold', alignment=TA_LEFT, leading=9)
-        styValue = ParagraphStyle('value', fontSize=8, fontName='Helvetica', alignment=TA_LEFT, wordWrap='CJK', leading=10)
-        styDesc = ParagraphStyle('desc', fontSize=8, fontName='Helvetica', alignment=TA_JUSTIFY, wordWrap='CJK', leading=10)
+        styTitle = ParagraphStyle('title', fontSize=14, fontName=FONT_BOLD, alignment=TA_CENTER, leading=16, spaceAfter=6)
+        stySection = ParagraphStyle('section', fontSize=10, fontName=FONT_BOLD, alignment=TA_LEFT, leading=12, spaceBefore=8, spaceAfter=4, backColor=colors.Color(0.85, 0.85, 0.85))
+        styLabel = ParagraphStyle('label', fontSize=7, fontName=FONT_BOLD, alignment=TA_LEFT, leading=9)
+        styValue = ParagraphStyle('value', fontSize=8, fontName=FONT, alignment=TA_LEFT, wordWrap='CJK', leading=10)
+        styDesc = ParagraphStyle('desc', fontSize=8, fontName=FONT, alignment=TA_JUSTIFY, wordWrap='CJK', leading=10)
+        if ar:
+            # Arabic: DejaVu, right-aligned, no CJK wrapping (it would split
+            # the shaped words); values are wrapped by pdf_arabic.ar_text.
+            styTitle = ar_style(styTitle, align_right=False)
+            stySection = ar_style(stySection)
+            styLabel = ar_style(styLabel)
+            styValue = ar_style(styValue)
+            styValue.wordWrap = None
+            styDesc = ar_style(styDesc)
+            styDesc.wordWrap = None
+
+        class _Cell:
+            """A label or value paragraph made once its column width is known."""
+            def __init__(self, text, style, label):
+                self.text, self.style, self.label = text, style, label
+
+            def make(self, width):
+                if not ar:
+                    return Paragraph(("<b>%s</b>" % self.text) if self.label else self.text, self.style)
+                size = self.style.fontSize
+                if self.label:
+                    return Paragraph("<b>%s</b>" % ar_text(self.text, width, size, font=AR_FONT_BOLD), self.style)
+                return Paragraph(ar_text(_unescape(self.text), width, size), self.style)
+
+        def lab(text):
+            return _Cell(text, styLabel, True)
+
+        def val(text, style=styValue):
+            return _Cell(text, style, False)
+
+        def section(text):
+            if ar:
+                return Paragraph(ar_text(text), stySection)
+            return Paragraph(f"  {text}", stySection)
+
+        def table(data, widths, commands, row_heights=None, pad=6):
+            """Table of label/value cells; right to left for Arabic."""
+            if ar:
+                data, widths, commands = _mirror(data, widths, commands)
+            spans = {}
+            for cmd in commands:
+                if cmd[0] == 'SPAN':
+                    (c0, r0), (c1, r1) = cmd[1], cmd[2]
+                    spans[(c0, r0)] = c1
+            rows = []
+            for r, row in enumerate(data):
+                cells = []
+                for c, cell in enumerate(row):
+                    if isinstance(cell, _Cell):
+                        width = sum(widths[c:spans.get((c, r), c) + 1]) - 2 * pad
+                        cell = cell.make(width)
+                    cells.append(cell)
+                rows.append(cells)
+            if row_heights is None:
+                t = Table(rows, colWidths=widths)
+            else:
+                t = Table(rows, colWidths=widths, rowHeights=row_heights)
+            t.setStyle(TableStyle(commands))
+            return t
 
         elements = []
 
@@ -294,55 +662,49 @@ class single_Struttura_AR_pdf_sheet:
 
         # =================== PAGE 1 ===================
         # Header
-        header_content = [[Paragraph(f"<b>{L['title']}</b>", styTitle), logo if logo else '']]
-        header = Table(header_content, colWidths=[14*cm, 4.5*cm])
-        header.setStyle(TableStyle([
+        title = ar_markup("<b>%s</b>" % L['title']) if ar else f"<b>{L['title']}</b>"
+        elements.append(table([[Paragraph(title, styTitle), logo if logo else '']], [14*cm, 4.5*cm], [
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
             ('BOX', (0, 0), (-1, -1), 1.5, colors.black),
             ('BACKGROUND', (0, 0), (-1, -1), colors.Color(0.95, 0.95, 0.95)),
         ]))
-        elements.append(header)
         elements.append(Spacer(0, 0.4*cm))
 
         # Section: IDENTIFICATION DATA
-        elements.append(Paragraph(f"  {L['identification']}", stySection))
+        elements.append(section(L['identification']))
         id_data = [
-            [Paragraph(f"<b>{L['site']}</b>", styLabel), Paragraph(self.safe_str(self.sito), styValue),
-             Paragraph(f"<b>{L['code']}</b>", styLabel), Paragraph(f"{self.safe_str(self.sigla_struttura)} {self.safe_str(self.numero_struttura)}", styValue)],
-            [Paragraph(f"<b>{L['compiler']}</b>", styLabel), Paragraph(self.safe_str(self.nome_compilatore), styValue),
-             Paragraph(f"<b>{L['date']}</b>", styLabel), Paragraph(self.safe_str(self.data_compilazione) or self.datestrfdate(), styValue)],
+            [lab(L['site']), val(self.safe_str(self.sito)),
+             lab(L['code']), val(f"{self.safe_str(self.sigla_struttura)} {self.safe_str(self.numero_struttura)}")],
+            [lab(L['compiler']), val(self.safe_str(self.nome_compilatore)),
+             lab(L['date']), val(self.safe_str(self.data_compilazione) or self.datestrfdate())],
         ]
-        id_table = Table(id_data, colWidths=[2.5*cm, 6.5*cm, 2.5*cm, 7*cm], rowHeights=[0.8*cm, 0.8*cm])
-        id_table.setStyle(TableStyle([
+        elements.append(table(id_data, [2.5*cm, 6.5*cm, 2.5*cm, 7*cm], [
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.92, 0.92, 0.92)),
             ('BACKGROUND', (2, 0), (2, -1), colors.Color(0.92, 0.92, 0.92)),
-        ]))
-        elements.append(id_table)
+        ], [0.8*cm, 0.8*cm]))
         elements.append(Spacer(0, 0.4*cm))
 
         # Section: CLASSIFICATION
-        elements.append(Paragraph(f"  {L['classification']}", stySection))
+        elements.append(section(L['classification']))
         class_data = [
-            [Paragraph(f"<b>{L['category']}</b>", styLabel), Paragraph(self.safe_str(self.categoria_struttura), styValue),
-             Paragraph(f"<b>{L['typology']}</b>", styLabel), Paragraph(self.safe_str(self.tipologia_struttura), styValue)],
-            [Paragraph(f"<b>{L['definition']}</b>", styLabel), Paragraph(self.safe_str(self.definizione_struttura), styValue), '', ''],
+            [lab(L['category']), val(self.safe_str(self.categoria_struttura)),
+             lab(L['typology']), val(self.safe_str(self.tipologia_struttura))],
+            [lab(L['definition']), val(self.safe_str(self.definizione_struttura)), '', ''],
         ]
-        class_table = Table(class_data, colWidths=[2.5*cm, 6.5*cm, 2.5*cm, 7*cm], rowHeights=[0.8*cm, 0.8*cm])
-        class_table.setStyle(TableStyle([
+        elements.append(table(class_data, [2.5*cm, 6.5*cm, 2.5*cm, 7*cm], [
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('SPAN', (1, 1), (3, 1)),
             ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.92, 0.92, 0.92)),
             ('BACKGROUND', (2, 0), (2, 0), colors.Color(0.92, 0.92, 0.92)),
-        ]))
-        elements.append(class_table)
+        ], [0.8*cm, 0.8*cm]))
         elements.append(Spacer(0, 0.4*cm))
 
         # Image and Conservation section
-        image_path = self.get_first_image()
+        image_path = None if self._blank else self.get_first_image()
         if image_path and os.path.exists(image_path):
             try:
                 img = Image(image_path)
@@ -359,23 +721,21 @@ class single_Struttura_AR_pdf_sheet:
 
         # Conservation data
         stato_cons = self.parse_table_data(self.stato_conservazione)
-        stato_str = ', '.join([f"{s[0]}: {s[1]}" for s in stato_cons if isinstance(s, (list, tuple)) and len(s) >= 2]) if stato_cons else ''
+        stato_str = self._join([f"{s[0]}: {s[1]}" for s in stato_cons if isinstance(s, (list, tuple)) and len(s) >= 2]) if stato_cons else ''
 
         left_info = [
-            [Paragraph(f"<b>{L['conservation']}</b>", styLabel)],
-            [Paragraph(stato_str or '-', styValue)],
+            [lab(L['conservation'])],
+            [val(stato_str or dash)],
             [Spacer(0, 0.2*cm)],
-            [Paragraph(f"<b>{L['topographic_rel']}</b>", styLabel)],
-            [Paragraph(self.safe_str(self.relazione_topografica) or '-', styValue)],
+            [lab(L['topographic_rel'])],
+            [val(self.safe_str(self.relazione_topografica) or dash)],
             [Spacer(0, 0.2*cm)],
-            [Paragraph(f"<b>{L['arch_potential']}</b>", styLabel)],
-            [Paragraph(self.safe_str(self.potenzialita_archeologica) or '-', styValue)],
+            [lab(L['arch_potential'])],
+            [val(self.safe_str(self.potenzialita_archeologica) or dash)],
         ]
-        left_table = Table(left_info, colWidths=[12*cm])
-        left_table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP')]))
+        left_table = table(left_info, [12*cm], [('VALIGN', (0, 0), (-1, -1), 'TOP')])
 
-        img_section = Table([[left_table, image_elem]], colWidths=[12*cm, 6.5*cm])
-        img_section.setStyle(TableStyle([
+        elements.append(table([[left_table, image_elem]], [12*cm, 6.5*cm], [
             ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('ALIGN', (1, 0), (1, 0), 'CENTER'),
@@ -384,239 +744,197 @@ class single_Struttura_AR_pdf_sheet:
             ('TOPPADDING', (0, 0), (-1, -1), 6),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
         ]))
-        elements.append(img_section)
         elements.append(Spacer(0, 0.3*cm))
 
         # Section: SPATIAL DATA
-        elements.append(Paragraph(f"  {L['spatial_data']}", stySection))
+        elements.append(section(L['spatial_data']))
 
         # Prospetto ingresso
         prosp_ing = self.parse_table_data(self.prospetto_ingresso)
-        prosp_str = ', '.join([f"{p[0]}: {p[1]}" for p in prosp_ing if isinstance(p, (list, tuple)) and len(p) >= 2]) if prosp_ing else ''
+        prosp_str = self._join([f"{p[0]}: {p[1]}" for p in prosp_ing if isinstance(p, (list, tuple)) and len(p) >= 2]) if prosp_ing else ''
 
         # Orientamento ambienti
         orient_amb = self.parse_table_data(self.orientamento_ambienti)
-        orient_str = ', '.join([f"{o[0]}: {o[1]}" for o in orient_amb if isinstance(o, (list, tuple)) and len(o) >= 2]) if orient_amb else ''
+        orient_str = self._join([f"{o[0]}: {o[1]}" for o in orient_amb if isinstance(o, (list, tuple)) and len(o) >= 2]) if orient_amb else ''
 
         spatial_data = [
-            [Paragraph(f"<b>{L['articulation']}</b>", styLabel), Paragraph(self.safe_str(self.articolazione), styValue),
-             Paragraph(f"<b>{L['n_rooms']}</b>", styLabel), Paragraph(self.safe_str(self.n_ambienti), styValue)],
-            [Paragraph(f"<b>{L['entrance_orient']}</b>", styLabel), Paragraph(self.safe_str(self.orientamento_ingresso), styValue),
-             Paragraph(f"<b>{L['planimetric_dev']}</b>", styLabel), Paragraph(self.safe_str(self.sviluppo_planimetrico), styValue)],
-            [Paragraph(f"<b>{L['entrance_facade']}</b>", styLabel), Paragraph(prosp_str or '-', styValue), '', ''],
-            [Paragraph(f"<b>{L['room_orient']}</b>", styLabel), Paragraph(orient_str or '-', styValue), '', ''],
+            [lab(L['articulation']), val(self.safe_str(self.articolazione)),
+             lab(L['n_rooms']), val(self.safe_str(self.n_ambienti))],
+            [lab(L['entrance_orient']), val(self.safe_str(self.orientamento_ingresso)),
+             lab(L['planimetric_dev']), val(self.safe_str(self.sviluppo_planimetrico))],
+            [lab(L['entrance_facade']), val(prosp_str or dash), '', ''],
+            [lab(L['room_orient']), val(orient_str or dash), '', ''],
         ]
-        spatial_table = Table(spatial_data, colWidths=[2.5*cm, 6.5*cm, 2.5*cm, 7*cm], rowHeights=[0.9*cm, 0.9*cm, 0.9*cm, 0.9*cm])
-        spatial_table.setStyle(TableStyle([
+        elements.append(table(spatial_data, [2.5*cm, 6.5*cm, 2.5*cm, 7*cm], [
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('SPAN', (1, 2), (3, 2)),
             ('SPAN', (1, 3), (3, 3)),
             ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.92, 0.92, 0.92)),
             ('BACKGROUND', (2, 0), (2, 1), colors.Color(0.92, 0.92, 0.92)),
-        ]))
-        elements.append(spatial_table)
+        ], [0.9*cm, 0.9*cm, 0.9*cm, 0.9*cm]))
         elements.append(Spacer(0, 0.4*cm))
 
         # Elementi costitutivi
         elem_cost = self.parse_table_data(self.elementi_costitutivi)
-        elem_str = ', '.join([f"{e[0]} ({e[1]})" for e in elem_cost if isinstance(e, (list, tuple)) and len(e) >= 2]) if elem_cost else ''
+        elem_str = self._join([f"{e[0]} ({e[1]})" for e in elem_cost if isinstance(e, (list, tuple)) and len(e) >= 2]) if elem_cost else ''
 
-        const_data = [[Paragraph(f"<b>{L['constituent_elem']}</b>", styLabel), Paragraph(elem_str or '-', styValue)]]
-        const_table = Table(const_data, colWidths=[3.5*cm, 15*cm], rowHeights=[1.5*cm])
-        const_table.setStyle(TableStyle([
+        elements.append(table([[lab(L['constituent_elem']), val(elem_str or dash)]], [3.5*cm, 15*cm], [
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('BACKGROUND', (0, 0), (0, 0), colors.Color(0.92, 0.92, 0.92)),
-        ]))
-        elements.append(const_table)
+        ], [1.5*cm]))
 
         elements.append(PageBreak())
 
         # =================== PAGE 2 ===================
         # Section: DESCRIPTION
-        elements.append(Paragraph(f"  {L['description']}", stySection))
-        desc_table = Table([[Paragraph(self.safe_str(self.descrizione) or '-', styDesc)]],
-                          colWidths=[18.5*cm], rowHeights=[9*cm])
-        desc_table.setStyle(TableStyle([
+        elements.append(section(L['description']))
+        elements.append(table([[val(self.safe_str(self.descrizione) or dash, styDesc)]], [18.5*cm], [
             ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('LEFTPADDING', (0, 0), (-1, -1), 6),
             ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ]))
-        elements.append(desc_table)
+        ], [9*cm]))
         elements.append(Spacer(0, 0.4*cm))
 
         # Section: INTERPRETATION
-        elements.append(Paragraph(f"  {L['interpretation']}", stySection))
-        interp_table = Table([[Paragraph(self.safe_str(self.interpretazione) or '-', styDesc)]],
-                            colWidths=[18.5*cm], rowHeights=[8*cm])
-        interp_table.setStyle(TableStyle([
+        elements.append(section(L['interpretation']))
+        elements.append(table([[val(self.safe_str(self.interpretazione) or dash, styDesc)]], [18.5*cm], [
             ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('LEFTPADDING', (0, 0), (-1, -1), 6),
             ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ]))
-        elements.append(interp_table)
+        ], [8*cm]))
         elements.append(Spacer(0, 0.4*cm))
 
         # Section: CHRONOLOGY
-        elements.append(Paragraph(f"  {L['chronology']}", stySection))
+        elements.append(section(L['chronology']))
         per_init = self.safe_str(self.periodo_iniziale) if str(self.periodo_iniziale) != 'None' else ''
         fas_init = self.safe_str(self.fase_iniziale) if str(self.fase_iniziale) != 'None' else ''
         per_fin = self.safe_str(self.periodo_finale) if str(self.periodo_finale) != 'None' else ''
         fas_fin = self.safe_str(self.fase_finale) if str(self.fase_finale) != 'None' else ''
 
         period_data = [
-            [Paragraph(f"<b>{L['initial']}</b>", styLabel),
-             Paragraph(f"<b>{L['period_start']}</b>", styLabel), Paragraph(per_init or '-', styValue),
-             Paragraph(f"<b>{L['phase_start']}</b>", styLabel), Paragraph(fas_init or '-', styValue)],
-            [Paragraph(f"<b>{L['final']}</b>", styLabel),
-             Paragraph(f"<b>{L['period_end']}</b>", styLabel), Paragraph(per_fin or '-', styValue),
-             Paragraph(f"<b>{L['phase_end']}</b>", styLabel), Paragraph(fas_fin or '-', styValue)],
-            [Paragraph(f"<b>{L['extended_dating']}</b>", styLabel), Paragraph(self.safe_str(self.datazione_estesa) or '-', styValue), '', '', ''],
+            [lab(L['initial']),
+             lab(L['period_start']), val(per_init or dash),
+             lab(L['phase_start']), val(fas_init or dash)],
+            [lab(L['final']),
+             lab(L['period_end']), val(per_fin or dash),
+             lab(L['phase_end']), val(fas_fin or dash)],
+            [lab(L['extended_dating']), val(self.safe_str(self.datazione_estesa) or dash), '', '', ''],
         ]
-        period_table = Table(period_data, colWidths=[2.5*cm, 2.5*cm, 5*cm, 2.5*cm, 6*cm], rowHeights=[0.9*cm, 0.9*cm, 0.9*cm])
-        period_table.setStyle(TableStyle([
+        elements.append(table(period_data, [2.5*cm, 2.5*cm, 5*cm, 2.5*cm, 6*cm], [
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('SPAN', (1, 2), (4, 2)),
             ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.92, 0.92, 0.92)),
             ('BACKGROUND', (1, 0), (1, 1), colors.Color(0.95, 0.95, 0.95)),
             ('BACKGROUND', (3, 0), (3, 1), colors.Color(0.95, 0.95, 0.95)),
-        ]))
-        elements.append(period_table)
+        ], [0.9*cm, 0.9*cm, 0.9*cm]))
         elements.append(Spacer(0, 0.4*cm))
 
         # Section: COMPONENTS AND MATERIALS
-        elements.append(Paragraph(f"  {L['components']}", stySection))
+        elements.append(section(L['components']))
 
         mat_imp = self.parse_table_data(self.materiali_impiegati)
-        mat_str = ', '.join([str(m[0]) if isinstance(m, (list, tuple)) else str(m) for m in mat_imp]) if mat_imp else ''
+        mat_str = self._join([str(m[0]) if isinstance(m, (list, tuple)) else str(m) for m in mat_imp]) if mat_imp else ''
 
         elem_str_data = self.parse_table_data(self.elementi_strutturali)
-        elem_str_str = ', '.join([f"{e[0]}: {e[1]}" for e in elem_str_data if isinstance(e, (list, tuple)) and len(e) >= 2]) if elem_str_data else ''
+        elem_str_str = self._join([f"{e[0]}: {e[1]}" for e in elem_str_data if isinstance(e, (list, tuple)) and len(e) >= 2]) if elem_str_data else ''
 
         comp_data = [
-            [Paragraph(f"<b>{L['materials']}</b>", styLabel), Paragraph(mat_str or '-', styValue)],
-            [Paragraph(f"<b>{L['structural_elem']}</b>", styLabel), Paragraph(elem_str_str or '-', styValue)],
-            [Paragraph(f"<b>{L['decorative_motif']}</b>", styLabel), Paragraph(self.safe_str(self.motivo_decorativo) or '-', styValue)],
+            [lab(L['materials']), val(mat_str or dash)],
+            [lab(L['structural_elem']), val(elem_str_str or dash)],
+            [lab(L['decorative_motif']), val(self.safe_str(self.motivo_decorativo) or dash)],
         ]
-        comp_table = Table(comp_data, colWidths=[3.5*cm, 15*cm], rowHeights=[1.2*cm, 1.2*cm, 1.2*cm])
-        comp_table.setStyle(TableStyle([
+        elements.append(table(comp_data, [3.5*cm, 15*cm], [
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.92, 0.92, 0.92)),
-        ]))
-        elements.append(comp_table)
+        ], [1.2*cm, 1.2*cm, 1.2*cm]))
 
         elements.append(PageBreak())
 
         # =================== PAGE 3 ===================
         # Section: MEASUREMENTS
-        elements.append(Paragraph(f"  {L['measurements']}", stySection))
+        elements.append(section(L['measurements']))
 
         mis_data = self.parse_table_data(self.misure_struttura)
-        if mis_data:
-            mis_table_data = [[Paragraph("<b>Tipo misura</b>", styLabel),
-                              Paragraph("<b>Unità</b>", styLabel),
-                              Paragraph("<b>Valore</b>", styLabel)]]
-            for m in mis_data:
-                if isinstance(m, (list, tuple)) and len(m) >= 3:
-                    mis_table_data.append([
-                        Paragraph(str(m[0]), styValue),
-                        Paragraph(str(m[1]), styValue),
-                        Paragraph(str(m[2]), styValue)
-                    ])
-            # Add empty rows to fill space if less than 5 measurements
-            while len(mis_table_data) < 6:
-                mis_table_data.append([Paragraph('', styValue), Paragraph('', styValue), Paragraph('', styValue)])
-            mis_table = Table(mis_table_data, colWidths=[6*cm, 4*cm, 8.5*cm], rowHeights=[0.8*cm] * len(mis_table_data))
-            mis_table.setStyle(TableStyle([
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.92, 0.92, 0.92)),
-            ]))
-            elements.append(mis_table)
-        else:
-            # Empty table for measurements
-            mis_table_data = [[Paragraph("<b>Tipo misura</b>", styLabel),
-                              Paragraph("<b>Unità</b>", styLabel),
-                              Paragraph("<b>Valore</b>", styLabel)]]
-            for _ in range(5):
-                mis_table_data.append([Paragraph('', styValue), Paragraph('', styValue), Paragraph('', styValue)])
-            mis_table = Table(mis_table_data, colWidths=[6*cm, 4*cm, 8.5*cm], rowHeights=[0.8*cm] * len(mis_table_data))
-            mis_table.setStyle(TableStyle([
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.92, 0.92, 0.92)),
-            ]))
-            elements.append(mis_table)
+        mis_table_data = [[lab(L['m_type']), lab(L['m_unit']), lab(L['m_value'])]]
+        for m in mis_data:
+            if isinstance(m, (list, tuple)) and len(m) >= 3:
+                mis_table_data.append([val(self.safe_str(m[0])), val(self.safe_str(m[1])), val(self.safe_str(m[2]))])
+        # Add empty rows to fill space (at least 5 rows under the header)
+        while len(mis_table_data) < 6:
+            mis_table_data.append([val(''), val(''), val('')])
+        elements.append(table(mis_table_data, [6*cm, 4*cm, 8.5*cm], [
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.Color(0.92, 0.92, 0.92)),
+        ], [0.8*cm] * len(mis_table_data)))
         elements.append(Spacer(0, 0.4*cm))
 
         # Elevations
         elev_data = [
-            [Paragraph(f"<b>{L['elevation']}</b>", styLabel),
-             Paragraph(f"<b>{L['elev_min']}</b>", styLabel), Paragraph(self.safe_str(self.quota_min) or '-', styValue),
-             Paragraph(f"<b>{L['elev_max']}</b>", styLabel), Paragraph(self.safe_str(self.quota_max) or '-', styValue),
-             Paragraph("<b>Quota</b>", styLabel), Paragraph(self.safe_str(self.quota) or '-', styValue)]
+            [lab(L['elevation']),
+             lab(L['elev_min']), val(self.safe_str(self.quota_min) or dash),
+             lab(L['elev_max']), val(self.safe_str(self.quota_max) or dash),
+             lab(L['elev']), val(self.safe_str(self.quota) or dash)]
         ]
-        elev_table = Table(elev_data, colWidths=[2*cm, 2*cm, 4*cm, 2*cm, 4*cm, 1.5*cm, 3*cm], rowHeights=[0.9*cm])
-        elev_table.setStyle(TableStyle([
+        elements.append(table(elev_data, [2*cm, 2*cm, 4*cm, 2*cm, 4*cm, 1.5*cm, 3*cm], [
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('BACKGROUND', (0, 0), (0, 0), colors.Color(0.92, 0.92, 0.92)),
             ('BACKGROUND', (1, 0), (1, 0), colors.Color(0.95, 0.95, 0.95)),
             ('BACKGROUND', (3, 0), (3, 0), colors.Color(0.95, 0.95, 0.95)),
             ('BACKGROUND', (5, 0), (5, 0), colors.Color(0.95, 0.95, 0.95)),
-        ]))
-        elements.append(elev_table)
+        ], [0.9*cm]))
         elements.append(Spacer(0, 0.4*cm))
 
         # Section: ARCHAEOLOGICAL DATA
-        elements.append(Paragraph(f"  {L['archaeological']}", stySection))
+        elements.append(section(L['archaeological']))
 
         # Structure relations
         rapp_str = self.parse_table_data(self.rapporti_struttura)
-        rapp_str_str = ', '.join([f"{r[0]}: {r[1]} {r[2]}{r[3]}" for r in rapp_str if isinstance(r, (list, tuple)) and len(r) >= 4]) if rapp_str else ''
+        rapp_str_str = self._join([f"{r[0]}: {r[1]} {r[2]}{r[3]}" for r in rapp_str if isinstance(r, (list, tuple)) and len(r) >= 4]) if rapp_str else ''
 
         # Artifacts
         manuf = self.parse_table_data(self.manufatti)
-        manuf_str = ', '.join([f"{m[0]} ({m[1]})" for m in manuf if isinstance(m, (list, tuple)) and len(m) >= 2]) if manuf else ''
+        manuf_str = self._join([f"{m[0]} ({m[1]})" for m in manuf if isinstance(m, (list, tuple)) and len(m) >= 2]) if manuf else ''
 
         # Functional phases
         fasi = self.parse_table_data(self.fasi_funzionali)
-        fasi_str = ', '.join([f"{f[0]}: {f[1]}" for f in fasi if isinstance(f, (list, tuple)) and len(f) >= 2]) if fasi else ''
+        fasi_str = self._join([f"{f[0]}: {f[1]}" for f in fasi if isinstance(f, (list, tuple)) and len(f) >= 2]) if fasi else ''
 
         arch_data = [
-            [Paragraph(f"<b>{L['relations']}</b>", styLabel), Paragraph(rapp_str_str or '-', styValue)],
-            [Paragraph(f"<b>{L['artifacts']}</b>", styLabel), Paragraph(manuf_str or '-', styValue)],
-            [Paragraph(f"<b>{L['dating_elements']}</b>", styLabel), Paragraph(self.safe_str(self.elementi_datanti) or '-', styValue)],
-            [Paragraph(f"<b>{L['functional_phases']}</b>", styLabel), Paragraph(fasi_str or '-', styValue)],
+            [lab(L['relations']), val(rapp_str_str or dash)],
+            [lab(L['artifacts']), val(manuf_str or dash)],
+            [lab(L['dating_elements']), val(self.safe_str(self.elementi_datanti) or dash)],
+            [lab(L['functional_phases']), val(fasi_str or dash)],
         ]
-        arch_table = Table(arch_data, colWidths=[3.5*cm, 15*cm], rowHeights=[1.5*cm, 1.5*cm, 1.5*cm, 1.5*cm])
-        arch_table.setStyle(TableStyle([
+        elements.append(table(arch_data, [3.5*cm, 15*cm], [
             ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
             ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.92, 0.92, 0.92)),
-        ]))
-        elements.append(arch_table)
+        ], [1.5*cm, 1.5*cm, 1.5*cm, 1.5*cm]))
         elements.append(Spacer(0, 0.5*cm))
 
         # Notes section to fill page
-        notes_label = {'it': 'NOTE', 'en': 'NOTES', 'de': 'ANMERKUNGEN'}
-        elements.append(Paragraph(f"  {notes_label.get(lang, 'NOTE')}", stySection))
-        notes_table = Table([[Paragraph('', styDesc)]], colWidths=[18.5*cm], rowHeights=[5.5*cm])
-        notes_table.setStyle(TableStyle([
+        elements.append(section(L['notes']))
+        elements.append(table([[val('', styDesc)]], [18.5*cm], [
             ('BOX', (0, 0), (-1, -1), 0.5, colors.black),
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ]))
-        elements.append(notes_table)
+        ], [5.5*cm]))
         elements.append(Spacer(0, 0.3*cm))
 
         # Footer note
-        footer_text = f"Scheda generata da PyArchInit - {self.datestrfdate()}"
-        elements.append(Paragraph(f"<i>{footer_text}</i>", ParagraphStyle('footer', fontSize=7, alignment=TA_RIGHT)))
+        footer_text = L['footer'] if self._blank else f"{L['footer']} - {self.datestrfdate()}"
+        if ar:
+            elements.append(Paragraph(ar_text(footer_text),
+                                      ParagraphStyle('footer_ar', fontName=AR_FONT, fontSize=7, alignment=TA_LEFT)))
+        else:
+            elements.append(Paragraph(f"<i>{footer_text}</i>", ParagraphStyle('footer', fontName=FONT, fontSize=7, alignment=TA_RIGHT)))
 
         return elements
 
@@ -628,53 +946,44 @@ class generate_struttura_AR_pdf:
     def datestrfdate(self):
         return date.today().strftime("%d-%m-%Y")
 
-    def build_Struttura_AR_sheets(self, records):
+    def build_Struttura_AR_sheets_lang(self, records, lang):
+        """The AR structure sheets in *lang* (it/en/de/fr/es/ca/ro/pt/el/pl; English
+        for the other languages)."""
+        lang = _sheet_lang(lang)
+        L = AR_LABELS[lang]
         elements = []
         for i in range(len(records)):
             single_sheet = single_Struttura_AR_pdf_sheet(records[i])
-            sheet_elements = single_sheet.create_sheet()
-            elements.extend(sheet_elements)
+            elements.extend(single_sheet.create_sheet_lang(lang))
             if i < len(records) - 1:
                 elements.append(PageBreak())
 
-        filename = '{}{}{}'.format(self.PDF_path, os.sep, 'Scheda_Struttura_AR.pdf')
-        f = open(filename, "wb")
-        doc = SimpleDocTemplate(f, pagesize=A4,
-                               topMargin=0.8*cm, bottomMargin=0.8*cm,
-                               leftMargin=1*cm, rightMargin=1*cm)
-        doc.build(elements, canvasmaker=NumberedCanvas_Struttura_AR)
-        f.close()
+        filename = '{}{}{}'.format(self.PDF_path, os.sep, L['file'])
+        with open(filename, "wb") as f:
+            doc = SimpleDocTemplate(f, pagesize=A4,
+                                    topMargin=0.8*cm, bottomMargin=0.8*cm,
+                                    leftMargin=1*cm, rightMargin=1*cm)
+            doc.build(elements, canvasmaker=lang_canvas(NumberedCanvas_Struttura_AR, lang))
+        return filename
+
+    #: free-text fields of the AR sheet and their share of a blank page
+    BLANK_FREE_TEXT = {21: 1, 23: 1, 32: 1, 30: 1, 6: 4, 7: 3, 13: 1, 14: 1, 31: 1, 15: 1, 33: 1, 34: 1, 35: 1}
+
+    def build_Struttura_AR_blank_sheet_lang(self, lang):
+        """A blank structure sheet (the AR layout the Structure form prints)
+        in *lang*, to fill in by hand (15 Dec 2026): no value, no «-», no
+        date, no picture, every page filled to the bottom. Returns the
+        paths written."""
+        from .pdf_blank_export import empty_record, export_blank
+        return export_blank(self, lambda records: self.build_Struttura_AR_sheets_lang(records, lang),
+                            empty_record(37, {36: None}), lang, free_text=self.BLANK_FREE_TEXT, skip={36},
+                            reserve=10)
+
+    def build_Struttura_AR_sheets(self, records):
+        return self.build_Struttura_AR_sheets_lang(records, 'it')
 
     def build_Struttura_AR_sheets_en(self, records):
-        elements = []
-        for i in range(len(records)):
-            single_sheet = single_Struttura_AR_pdf_sheet(records[i])
-            sheet_elements = single_sheet.create_sheet_en()
-            elements.extend(sheet_elements)
-            if i < len(records) - 1:
-                elements.append(PageBreak())
-
-        filename = '{}{}{}'.format(self.PDF_path, os.sep, 'Structure_Form_AR.pdf')
-        f = open(filename, "wb")
-        doc = SimpleDocTemplate(f, pagesize=A4,
-                               topMargin=0.8*cm, bottomMargin=0.8*cm,
-                               leftMargin=1*cm, rightMargin=1*cm)
-        doc.build(elements, canvasmaker=NumberedCanvas_Struttura_AR)
-        f.close()
+        return self.build_Struttura_AR_sheets_lang(records, 'en')
 
     def build_Struttura_AR_sheets_de(self, records):
-        elements = []
-        for i in range(len(records)):
-            single_sheet = single_Struttura_AR_pdf_sheet(records[i])
-            sheet_elements = single_sheet.create_sheet_de()
-            elements.extend(sheet_elements)
-            if i < len(records) - 1:
-                elements.append(PageBreak())
-
-        filename = '{}{}{}'.format(self.PDF_path, os.sep, 'Strukturformular_AR.pdf')
-        f = open(filename, "wb")
-        doc = SimpleDocTemplate(f, pagesize=A4,
-                               topMargin=0.8*cm, bottomMargin=0.8*cm,
-                               leftMargin=1*cm, rightMargin=1*cm)
-        doc.build(elements, canvasmaker=NumberedCanvas_Struttura_AR)
-        f.close()
+        return self.build_Struttura_AR_sheets_lang(records, 'de')

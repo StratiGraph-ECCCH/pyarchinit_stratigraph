@@ -31,37 +31,28 @@ from __future__ import annotations
 import ast
 import json
 import os
-import urllib.parse
-import urllib.request
-from typing import Any, Dict, List, Optional, Tuple
+import time
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from .node_client import NodeError, _json, node_base
+from .node_client import NodeError, node_base
 
 
 # ── the room's document ──────────────────────────────────────────────────────
 
 def fetch_document(node: str, room: str, token: str) -> Dict[str, Any]:
     """``GET /v1/rooms/{room}/document`` → ``{doc, cursor, role, can_write…}``."""
-    url = f"{node_base(node)}/v1/rooms/{urllib.parse.quote(room, safe='')}/document"
-    return _json(urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}))
+    from s3dgraphy.room_base import fetch_document as fetch
+    return fetch(node_base(node), room, token)
 
 
 def live_document(doc: Dict[str, Any]) -> Dict[str, Any]:
     """The room's document without what was removed in it. A removal in a
     room is a TOMBSTONE (the node or edge stays, marked removed, so a late
     edit cannot bring it back): read as live, a relation a colleague removed
-    was still «there», and a pull never removed it here (found 26 Nov 2026)."""
-    import copy
-    from s3dgraphy.crdt import live_edges, live_nodes
-    doc = copy.deepcopy(doc)
-    graphs = doc.get("graphs") or {}
-    for section in (graphs.values() if isinstance(graphs, dict) else graphs):
-        nodes = live_nodes(section)
-        alive = {n.get("id") for n in nodes}
-        section["nodes"] = nodes
-        section["edges"] = [e for e in live_edges(section)
-                            if e.get("source") in alive and e.get("target") in alive]
-    return doc
+    was still «there», and a pull never removed it here (found 26 Nov 2026).
+    Since 5.27.1 the library's (``s3dgraphy.room_base``, #46)."""
+    from s3dgraphy.room_base import live_document as live
+    return live(doc or {})
 
 
 def room_graph(answer: Dict[str, Any], workdir: str, name: str = "room.em.json") -> Tuple[Any, str, str]:
@@ -106,18 +97,25 @@ def _pairs(value, area: str = "", site: str = "") -> Optional[set]:
     """A rapporti field as a set of ``(type, us, area, site)`` — pyArchInit's
     four elements. An empty area or site is the unit's own (how pyArchInit
     reads ``['Copre', '2', '', '']``), so it equals the written-out form;
-    the same number in ANOTHER area is another unit."""
+    the same number in ANOTHER area is another unit. A relation word in an
+    earlier spelling (Spanish «Le se apoya», Catalan «S’recolza en»…) counts
+    as its current word, so old and new records are the same relation."""
     try:
         items = ast.literal_eval(value) if isinstance(value, str) else (value or [])
     except (ValueError, SyntaxError):
         return None
+    try:
+        from ..utility.pyarchinit_i18n_stratigraphic import canonical_relationship
+    except Exception:                               # noqa: BLE001
+        def canonical_relationship(term):
+            return term
     out = set()
     for x in items:
         if not isinstance(x, (list, tuple)) or len(x) < 2:
             continue
         a = str(x[2]).strip() if len(x) > 2 and str(x[2] or "").strip() else str(area or "")
         z = str(x[3]).strip() if len(x) > 3 and str(x[3] or "").strip() else str(site or "")
-        out.add((str(x[0]).strip(), str(x[1]).strip(), a, z))
+        out.add((canonical_relationship(str(x[0]).strip()), str(x[1]).strip(), a, z))
     return out
 
 
@@ -523,7 +521,8 @@ def contribution(connection_url: str, site: str, *, node: str, room: str, token:
              "connection_url": connection_url, "site": site,
              "local_em_json": local_path, "read": how, "base": base is not None,
              "base_doc": (base or {}).get("doc"), "base_cursor": (base or {}).get("cursor"),
-             "not_here": list((base or {}).get("not_here") or [])}
+             "not_here": list((base or {}).get("not_here") or []),
+             "names": names}
     from .room_checks import ambiguous_numbers
     found["ambiguous_numbers"] = ambiguous_numbers(connection_url, site)
     if base is None:
@@ -644,12 +643,33 @@ def three_way(delta, base_graph, room, local, not_here: frozenset = frozenset())
     return out
 
 
-def push_new(found: Dict[str, Any], *, node: str, room: str, token: str) -> Dict[str, Any]:
-    """Send only the additions of a ``contribution``: ``add_node`` and
-    ``add_edge``, into the room's graph. Idempotent on the node's side."""
+def push_new(found: Dict[str, Any], *, node: str, room: str, token: str,
+             me: Iterable[str] = ()) -> Dict[str, Any]:
+    """Send what a ``contribution`` found: new records and relations, local
+    field edits and relation removals. Idempotent on the node's side.
+
+    The node's answer is read record by record (``room_outcome``): ``rows``
+    says what it refused or decided otherwise and why, and the base moves by
+    the operations it took — before 5.26.3 one refusal kept it from moving at
+    all. ``me``: the sender's identities (ORCID), so that replacing one's own
+    earlier value is not shown as a conflict."""
     from s3dgraphy.room_import import node as nodeio
+    me = [m for m in me if m]
     delta = found["delta"]
     uploaded = 0
+    provenance = None
+    new_files = [n for n in delta.nodes if n.get("node_type") == "resource"
+                 and os.path.isfile(str((n.get("data") or {}).get("url") or ""))]
+    if new_files and found.get("connection_url"):
+        # each new file WITH its story (POST …/objects): the upload below then
+        # finds the bytes in the room and sends nothing
+        try:
+            from .media_provenance import deposit_nodes
+            provenance = deposit_nodes(new_files, found["connection_url"], found["site"],
+                                       node=node, room=room, token=token,
+                                       lot_name=f"pyArchInit · Send changes {time.strftime('%Y-%m-%d')}")
+        except Exception as e:  # noqa: BLE001 — the stories never stop the send
+            provenance = {"error": f"{type(e).__name__}: {e}"}
     for n in delta.nodes:
         data = n.get("data") or {}
         local = str(data.get("url") or "")
@@ -678,17 +698,28 @@ def push_new(found: Dict[str, Any], *, node: str, room: str, token: str) -> Dict
     removals = [{"op": "remove_edge", "id": r["id"]} for r in found.get("send_removals") or []]
     ops += removals
     if not ops:
-        return {"applied": 0, "refused": [], "requests": 0, "uploaded": 0, "fields": 0, "removals": 0}
-    sent = nodeio.send_ops(node_base(node), token, room, ops, graph_id=found["graph_id"])
+        return {"applied": 0, "refused": [], "requests": 0, "uploaded": 0, "fields": 0,
+                "removals": 0, "rows": [], "harmless": 0}
+    from .room_outcome import outcome, post_ops
+    sent = post_ops(node_base(node), token, room, ops, graph_id=found["graph_id"])
+    told = outcome(ops, sent["refused"], sent["conflicts"], names=found.get("names"),
+                   triples={r["id"]: tuple(r["triple"]) for r in found.get("send_removals") or []},
+                   me=me)
+    sent["rows"] = told["rows"]
+    sent["harmless"] = told["harmless"]
+    sent["refused"] = [r for r in told["rows"] if r["result"] == "refused"]
     sent["uploaded"] = uploaded
+    sent["provenance"] = provenance
     sent["fields"] = len(fields)
     sent["removals"] = len(removals)
-    if found.get("base") and found.get("connection_url") and not sent.get("refused"):
-        # the base moves by what was sent — not to the room, which may hold
-        # others' changes not yet pulled
+    if found.get("base") and found.get("connection_url"):
+        # the base moves by what the room TOOK — not to the room, which may
+        # hold others' changes not yet pulled, and not by what it refused,
+        # which stays a local edit to look at
         from . import room_state
         room_state.save(found["connection_url"], found["site"], node, room,
-                        room_state.advance(found["base_doc"], found["graph_id"], ops),
+                        room_state.advance(found["base_doc"], found["graph_id"], told["accepted"],
+                                           author=me[0] if me else "pyarchinit"),
                         found.get("base_cursor"), how="send", not_here=found.get("not_here"))
         sent["base_saved"] = True
     return sent

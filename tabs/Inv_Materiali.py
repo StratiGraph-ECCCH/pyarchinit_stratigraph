@@ -68,6 +68,8 @@ from ..modules.utility.delegateComboBox import ComboBoxDelegate
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_exp_Findssheet_pdf import generate_reperti_pdf
 from ..modules.utility.pyarchinit_exp_Inventario_A5_pdf import generate_inventario_pdf_a5
+from ..modules.utility.pdf_lang_builder import pdf_builder, pdf_lang
+from ..modules.utility.pdf_blank_sheet import add_blank_sheet_button
 from ..modules.gis.pyarchinit_pyqgis import Pyarchinit_pyqgis
 from ..modules.utility.archaeological_data_mapping import ArchaeologicalDataMapper
 from ..gui.imageViewer import ImageViewer
@@ -785,7 +787,8 @@ class pyarchinit_Inventario_reperti(QDialog, MAIN_DIALOG_CLASS):
             "Ορισμός": "definizione",
             "Περιγραφή": "descrizione",
             "Περιοχή": "area",
-            "ΣΕ": "us",
+            "ΣΜ": "us",
+            "ΣΕ": "us",  # earlier label, still accepted
             "Πλυμένο": "lavato",
             "Κιβώτιο": "nr_cassa",
             "Τόπος φύλαξης": "luogo_conservazione",
@@ -826,7 +829,7 @@ class pyarchinit_Inventario_reperti(QDialog, MAIN_DIALOG_CLASS):
             "Ορισμός",
             "Περιγραφή",
             "Περιοχή",
-            "ΣΕ",
+            "ΣΜ",
             "Πλυμένο",
             "Κιβώτιο",
             "Τόπος φύλαξης",
@@ -847,6 +850,79 @@ class pyarchinit_Inventario_reperti(QDialog, MAIN_DIALOG_CLASS):
             "Τύπος δοχείου",
             "Κατασκευή",
             "Έτος"
+        ]
+    elif L == 'pl':
+        CONVERSION_DICT = {
+            ID_TABLE: ID_TABLE,
+            "Stanowisko": "sito",
+            "Nr inwentarza": "numero_inventario",
+            "Typ zabytku": "tipo_reperto",
+            "Kategoria materiału": "criterio_schedatura",
+            "Definicja": "definizione",
+            "Opis": "descrizione",
+            "Obszar": "area",
+            "JS": "us",
+            "Umyty": "lavato",
+            "Skrzynka": "nr_cassa",
+            "Miejsce przechowywania": "luogo_conservazione",
+            "Stan zachowania": "stato_conservazione",
+            "Datowanie zabytku": "datazione_reperto",
+            "Min. liczba form": 'forme_minime',
+            "Maks. liczba form": 'forme_massime',
+            "Liczba fragmentów": 'totale_frammenti',
+            "Masa ceramiczna": 'corpo_ceramico',
+            "Powłoka": 'rivestimento',
+            "Średnica wylewu": 'diametro_orlo',
+            "Waga": 'peso',
+            "Typ": 'tipo',
+            "Wartość E.v.e. wylewu": 'eve_orlo',
+            "Zinwentaryzowany": 'repertato',
+            "Diagnostyczny": 'diagnostico',
+            "RA": 'n_reperto',
+            "Typ pojemnika": 'tipo_contenitore',
+            "Struktura": 'struttura',
+            "Rok": 'years'
+        }
+        QUANT_ITEMS = ['Typ zabytku',
+                       'Kategoria materiału',
+                       'Definicja',
+                       'Masa ceramiczna',
+                       'Powłoka',
+                       'Typ',
+                       'Datowanie zabytku',
+                       'RA',
+                       'Rok']
+
+        SORT_ITEMS = [
+            ID_TABLE,
+            "Stanowisko",
+            "Nr inwentarza",
+            "Typ zabytku",
+            "Kategoria materiału",
+            "Definicja",
+            "Opis",
+            "Obszar",
+            "JS",
+            "Umyty",
+            "Skrzynka",
+            "Miejsce przechowywania",
+            "Stan zachowania",
+            "Datowanie zabytku",
+            "Min. liczba form",
+            "Maks. liczba form",
+            "Liczba fragmentów",
+            "Masa ceramiczna",
+            "Powłoka",
+            "Średnica wylewu",
+            "Waga",
+            "Typ",
+            "Wartość E.v.e. wylewu",
+            "Zinwentaryzowany",
+            "Diagnostyczny",
+            "RA",
+            "Typ pojemnika",
+            "Struktura",
+            "Rok"
         ]
     else:
         CONVERSION_DICT = {
@@ -1006,6 +1082,7 @@ class pyarchinit_Inventario_reperti(QDialog, MAIN_DIALOG_CLASS):
         "PT_BR": ['pt_BR','PT_BR'],
         "SL": ['sl_SL','sl','SL', 'SL_SL'],
         "EL": ['el_GR', 'el', 'EL', 'EL_GR'],
+        "PL": ['pl_PL', 'pl', 'PL', 'PL_PL'],
     }
 
     SEARCH_DICT_TEMP = ""
@@ -1022,6 +1099,12 @@ class pyarchinit_Inventario_reperti(QDialog, MAIN_DIALOG_CLASS):
 
         self.iface = iface
         self.setupUi(self)
+        # «Scheda vuota» (15 Dec 2026): the sheet with no values, to print
+        # and fill in by hand, next to the sheet's PDF button
+        try:
+            add_blank_sheet_button(self, self.pushButton_print, self.export_blank_sheet, self.L)
+        except Exception as e:  # noqa: BLE001 — the form works without it
+            print('blank sheet button: %s' % e)
 
         # Inietta il QLineEdit per il sub_inv (suffisso opzionale del numero inventario)
         # accanto a lineEdit_num_inv. Non modifichiamo il file .ui per evitare regressioni.
@@ -2713,7 +2796,7 @@ class pyarchinit_Inventario_reperti(QDialog, MAIN_DIALOG_CLASS):
         dialog = pyarchinit_Image_Search(self.iface, self)
 
         # Set pre-filled filters
-        dialog.comboBox_entity_type.setCurrentText('Materiali')
+        dialog.select_entity_type('REPERTO')
         if sito:
             index = dialog.comboBox_sito.findText(sito)
             if index >= 0:
@@ -4732,231 +4815,103 @@ class pyarchinit_Inventario_reperti(QDialog, MAIN_DIALOG_CLASS):
                 QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
         #QMessageBox.warning(self, 'message', str(t))
         return data_list
+    # Messages of the PDF export (a language without its own: English).
+    PDF_EXPORT_MSG = {
+        'it': {'ok': 'Ok', 'warn': 'ATTENZIONE', 'sheets': 'Esportazione terminata Schede Materiali',
+               'boxes': 'Esportazione terminata: Elenco Casse + Etichette Casse',
+               'no_boxes': "Nessuna cassa trovata per il sito '{}'. Esportazione Elenco Casse annullata.",
+               'photos': 'Esportazione terminata Elenco Reperti',
+               'inventory': 'Esportazione terminata Elenco Inventario',
+               'empty': 'Nessun record da esportare'},
+        'de': {'ok': 'Ok', 'warn': 'Warnung', 'sheets': 'Export beendet',
+               'boxes': 'Export beendet: Kistenliste + Etiketten',
+               'no_boxes': "Keine Kisten für die Fundstelle '{}' gefunden. Export der Kistenliste abgebrochen.",
+               'photos': 'Export beendet', 'inventory': 'Export beendet',
+               'empty': 'Keine Datensätze zum Exportieren'},
+        'en': {'ok': 'Ok', 'warn': 'Warning', 'sheets': 'Export of the forms completed',
+               'boxes': 'Export complete: Box list + Box labels',
+               'no_boxes': "No boxes found for site '{}'. Box list export cancelled.",
+               'photos': 'Export of the artefact list completed',
+               'inventory': 'Export of the inventory list completed',
+               'empty': 'No records to export'},
+        'fr': {'sheets': 'Exportation des fiches terminée'},
+        'es': {'sheets': 'Exportación de fichas completada'},
+        'ar': {'sheets': 'اكتمل تصدير البطاقات'},
+        'ca': {'sheets': 'Exportació de fitxes completada'},
+        'pl': {'ok': 'Ok', 'warn': 'Uwaga', 'sheets': 'Eksport kart zakończony',
+               'boxes': 'Eksport zakończony: wykaz skrzynek + etykiety skrzynek',
+               'no_boxes': "Nie znaleziono skrzynek dla stanowiska '{}'. Eksport wykazu skrzynek anulowano.",
+               'photos': 'Eksport wykazu zabytków zakończony',
+               'inventory': 'Eksport wykazu inwentarza zakończony',
+               'empty': 'Brak rekordów do eksportu'},
+    }
+
+    def _pdf_msg(self, key):
+        msgs = self.PDF_EXPORT_MSG.get(self.L, {})
+        return msgs.get(key, self.PDF_EXPORT_MSG['en'][key])
+
+    def export_blank_sheet(self):
+        """«Scheda vuota»: the finds sheet and the A5 card in the form's language with every
+        field empty and the page filled, to print and fill in by hand
+        (pdf_blank_sheet). Returns the paths, None on error."""
+        from ..modules.utility.pdf_blank_export import run_blank_export
+        return run_blank_export(self, self.L, lambda: [
+            generate_reperti_pdf().build_Finds_sheets_blank(self.L),
+            generate_inventario_pdf_a5().build_Inventario_a5_blank(pdf_lang(self.L))])
+
     def on_pushButton_print_pressed(self):
-        if self.L=='it':
-            if self.checkBox_s_us.isChecked():
+        """Sheets, box list + box labels, photo list, inventory list.
+
+        Every language gets every PDF: the builder of the language when the
+        module has one, otherwise the English one (before, fr/es/ar/ca/pl
+        exported the sheets only and silently skipped the lists)."""
+        if self.checkBox_s_us.isChecked():
+            try:
                 US_pdf_sheet = generate_reperti_pdf()
                 data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_Finds_sheets(data_list)
-                QMessageBox.warning(self, 'Ok',"Esportazione terminata Schede Materiali",QMessageBox.StandardButton.Ok)
-            else:   
-                pass
+                pdf_builder(US_pdf_sheet, 'build_Finds_sheets', self.L)(data_list)
+                QMessageBox.warning(self, self._pdf_msg('ok'), self._pdf_msg('sheets'), QMessageBox.StandardButton.Ok)
+            except Exception as e:
+                QMessageBox.warning(self, self._pdf_msg('warn'), str(e), QMessageBox.StandardButton.Ok)
 
-            if self.checkBox_e_us.isChecked() :
-                # US_index_pdf = generate_reperti_pdf()
-                # data_list = self.generate_el_casse_pdf()
+        if self.checkBox_e_us.isChecked():
+            sito_ec = str(self.comboBox_sito.currentText())
+            Mat_casse_pdf = generate_reperti_pdf()
+            data_list = self.generate_el_casse_pdf(sito_ec)
 
+            if not data_list:
+                QMessageBox.warning(self, self._pdf_msg('warn'), self._pdf_msg('no_boxes').format(sito_ec),
+                                    QMessageBox.StandardButton.Ok)
+            else:
+                try:
+                    pdf_builder(Mat_casse_pdf, 'build_index_Casse', self.L)(data_list, sito_ec)
+                    # box labels: one layout, words in the user's language
+                    Mat_casse_pdf.build_box_labels_Finds(data_list, sito_ec, pdf_lang(self.L))
+                    QMessageBox.warning(self, self._pdf_msg('ok'), self._pdf_msg('boxes'), QMessageBox.StandardButton.Ok)
+                except Exception as e:
+                    QMessageBox.warning(self, self._pdf_msg('warn'), str(e), QMessageBox.StandardButton.Ok)
 
+        if self.checkBox_e_foto_t.isChecked():
+            US_index_pdf = generate_reperti_pdf()
+            data_list_foto = self.generate_list_foto()
+            try:
+                if not data_list_foto:
+                    raise ValueError(self._pdf_msg('empty'))
+                pdf_builder(US_index_pdf, 'build_index_Foto', self.L)(data_list_foto, data_list_foto[0][0])
+                QMessageBox.warning(self, self._pdf_msg('ok'), self._pdf_msg('photos'), QMessageBox.StandardButton.Ok)
+            except Exception as e:
+                QMessageBox.warning(self, self._pdf_msg('warn'), str(e), QMessageBox.StandardButton.Ok)
 
-                sito_ec = str(self.comboBox_sito.currentText())
-                Mat_casse_pdf = generate_reperti_pdf()
-                data_list = self.generate_el_casse_pdf(sito_ec)
-
+        if self.checkBox_e_foto.isChecked():
+            US_index_pdf = generate_reperti_pdf()
+            data_list = self.generate_list()
+            try:
                 if not data_list:
-                    QMessageBox.warning(self, 'ATTENZIONE',
-                        f"Nessuna cassa trovata per il sito '{sito_ec}'. "
-                        f"Esportazione Elenco Casse annullata.",
-                        QMessageBox.StandardButton.Ok)
-                else:
-                    Mat_casse_pdf.build_index_Casse(data_list, sito_ec)
-                    Mat_casse_pdf.build_box_labels_Finds(data_list, sito_ec)
-                    QMessageBox.warning(self, 'Ok',
-                        "Esportazione terminata: Elenco Casse + Etichette Casse",
-                        QMessageBox.StandardButton.Ok)
-
-
-            else:
-                pass
-
-            if self.checkBox_e_foto_t.isChecked():
-                US_index_pdf = generate_reperti_pdf()
-                data_list_foto = self.generate_list_foto()
-
-                try:
-
-                    US_index_pdf.build_index_Foto(data_list_foto, data_list_foto[0][0])
-                    QMessageBox.warning(self, 'Ok',"Esportazione terminata Elenco Reperti",QMessageBox.StandardButton.Ok)
-
-                        # else:
-                            # QMessageBox.warning(self, 'ATTENZIONE',"L'elenco foto non può essere esportato perchè non hai immagini taggate.",QMessageBox.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'ATTENZIONE',str(e),QMessageBox.StandardButton.Ok)
-
-            if self.checkBox_e_foto.isChecked():
-                US_index_pdf = generate_reperti_pdf()
-                data_list = self.generate_list()
-
-                try:
-
-                    US_index_pdf.build_index_Foto_2(data_list, data_list[0][0])
-                    QMessageBox.warning(self, 'Ok',"Esportazione terminata Elenco Inventario",QMessageBox.StandardButton.Ok)
-
-                        # else:
-                            # QMessageBox.warning(self, 'ATTENZIONE',"L'elenco foto non può essere esportato perchè non hai immagini taggate.",QMessageBox.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'ATTENZIONE',str(e),QMessageBox.StandardButton.Ok)
-
-        elif self.L=='de':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_reperti_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_Finds_sheets_de(data_list)
-                QMessageBox.warning(self, 'Ok',"Export beendet",QMessageBox.StandardButton.Ok)
-            else:   
-                pass
-
-            if self.checkBox_e_us.isChecked() :
-                # US_index_pdf = generate_reperti_pdf()
-                # data_list = self.generate_el_casse_pdf()
-
-
-
-                sito_ec = str(self.comboBox_sito.currentText())
-                Mat_casse_pdf = generate_reperti_pdf()
-                data_list = self.generate_el_casse_pdf(sito_ec)
-
-                if not data_list:
-                    QMessageBox.warning(self, 'Warnung',
-                        f"Keine Kisten für die Fundstelle '{sito_ec}' gefunden. "
-                        f"Export der Kistenliste abgebrochen.",
-                        QMessageBox.StandardButton.Ok)
-                else:
-                    Mat_casse_pdf.build_index_Casse_de(data_list, sito_ec)
-                    Mat_casse_pdf.build_box_labels_Finds_de(data_list, sito_ec)
-                    QMessageBox.warning(self, 'Ok',
-                        "Export beendet: Kistenliste + Etiketten",
-                        QMessageBox.StandardButton.Ok)
-
-
-            else:
-                pass
-
-            if self.checkBox_e_foto_t.isChecked():
-                US_index_pdf = generate_reperti_pdf()
-                data_list_foto = self.generate_list_foto()
-
-                try:
-
-                    US_index_pdf.build_index_Foto_de(data_list_foto, data_list_foto[0][0])
-                    QMessageBox.warning(self, 'Ok',"Export beendet",QMessageBox.StandardButton.Ok)
-
-                        # else:
-                            # QMessageBox.warning(self, 'ATTENZIONE',"L'elenco foto non può essere esportato perchè non hai immagini taggate.",QMessageBox.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'Warnung',str(e),QMessageBox.StandardButton.Ok)
-
-            if self.checkBox_e_foto.isChecked():
-                US_index_pdf = generate_reperti_pdf()
-                data_list = self.generate_list()
-
-                try:
-
-                    US_index_pdf.build_index_Foto_2_de(data_list, data_list[0][0])
-                    QMessageBox.warning(self, 'Ok',"Export beendet",QMessageBox.StandardButton.Ok)
-
-                        # else:
-                            # QMessageBox.warning(self, 'ATTENZIONE',"L'elenco foto non può essere esportato perchè non hai immagini taggate.",QMessageBox.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'Warnung',str(e),QMessageBox.StandardButton.Ok)
-
-        elif self.L=='fr':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_reperti_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_Finds_sheets_fr(data_list)
-                QMessageBox.warning(self, 'Ok',"Exportation des fiches terminée",QMessageBox.StandardButton.Ok)
-            else:
-                pass
-
-        elif self.L=='es':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_reperti_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_Finds_sheets_es(data_list)
-                QMessageBox.warning(self, 'Ok',"Exportación de fichas completada",QMessageBox.StandardButton.Ok)
-            else:
-                pass
-
-        elif self.L=='ar':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_reperti_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_Finds_sheets_ar(data_list)
-                QMessageBox.warning(self, 'Ok',"اكتمل تصدير البطاقات",QMessageBox.StandardButton.Ok)
-            else:
-                pass
-
-        elif self.L=='ca':
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_reperti_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_Finds_sheets_ca(data_list)
-                QMessageBox.warning(self, 'Ok',"Exportació de fitxes completada",QMessageBox.StandardButton.Ok)
-            else:
-                pass
-
-        else:
-            if self.checkBox_s_us.isChecked():
-                US_pdf_sheet = generate_reperti_pdf()
-                data_list = self.generate_list_pdf()
-                US_pdf_sheet.build_Finds_sheets_en(data_list)
-                QMessageBox.warning(self, 'Ok',"Exportation Forms complited",QMessageBox.StandardButton.Ok)
-            else:   
-                pass
-
-            if self.checkBox_e_us.isChecked() :
-                # US_index_pdf = generate_reperti_pdf()
-                # data_list = self.generate_el_casse_pdf()
-
-
-
-                sito_ec = str(self.comboBox_sito.currentText())
-                Mat_casse_pdf = generate_reperti_pdf()
-                data_list = self.generate_el_casse_pdf(sito_ec)
-
-                if not data_list:
-                    QMessageBox.warning(self, 'Warning',
-                        f"No boxes found for site '{sito_ec}'. "
-                        f"Box list export cancelled.",
-                        QMessageBox.StandardButton.Ok)
-                else:
-                    Mat_casse_pdf.build_index_Casse_en(data_list, sito_ec)
-                    Mat_casse_pdf.build_box_labels_Finds_en(data_list, sito_ec)
-                    QMessageBox.warning(self, 'Ok',
-                        "Export complete: Box list + Box labels",
-                        QMessageBox.StandardButton.Ok)
-
-
-            else:
-                pass
-
-            if self.checkBox_e_foto_t.isChecked():
-                US_index_pdf = generate_reperti_pdf()
-                data_list_foto = self.generate_list_foto()
-
-                try:
-
-                    US_index_pdf.build_index_Foto_en(data_list_foto, data_list_foto[0][0])
-                    QMessageBox.warning(self, 'Ok',"Exportation Artefact complited",QMessageBox.StandardButton.Ok)
-
-                        # else:
-                            # QMessageBox.warning(self, 'ATTENZIONE',"L'elenco foto non può essere esportato perchè non hai immagini taggate.",QMessageBox.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'Warning',str(e),QMessageBox.StandardButton.Ok)
-
-            if self.checkBox_e_foto.isChecked():
-                US_index_pdf = generate_reperti_pdf()
-                data_list = self.generate_list()
-
-                try:
-
-                    US_index_pdf.build_index_Foto_2_en(data_list, data_list[0][0])
-                    QMessageBox.warning(self, 'Ok',"Exportation list complited",QMessageBox.StandardButton.Ok)
-
-                        # else:
-                            # QMessageBox.warning(self, 'ATTENZIONE',"L'elenco foto non può essere esportato perchè non hai immagini taggate.",QMessageBox.Ok)
-                except Exception as e :
-                    QMessageBox.warning(self, 'Warning',str(e),QMessageBox.StandardButton.Ok)
+                    raise ValueError(self._pdf_msg('empty'))
+                pdf_builder(US_index_pdf, 'build_index_Foto_2', self.L)(data_list, data_list[0][0])
+                QMessageBox.warning(self, self._pdf_msg('ok'), self._pdf_msg('inventory'), QMessageBox.StandardButton.Ok)
+            except Exception as e:
+                QMessageBox.warning(self, self._pdf_msg('warn'), str(e), QMessageBox.StandardButton.Ok)
 
     def setPathpdf(self):
         s = QgsSettings()
@@ -5275,7 +5230,7 @@ class pyarchinit_Inventario_reperti(QDialog, MAIN_DIALOG_CLASS):
             sito = str(records_to_export[0][1]) if records_to_export else ''
 
             # Genera il PDF con i titoli personalizzati
-            pdf_generator.build_Inventario_a5(records_to_export, sito, left_title, right_title)
+            pdf_generator.build_Inventario_a5(records_to_export, sito, left_title, right_title, pdf_lang(self.L))
 
             # Mostra messaggio di conferma
             num_records = len(records_to_export)

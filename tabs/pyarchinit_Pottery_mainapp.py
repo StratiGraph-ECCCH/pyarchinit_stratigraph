@@ -309,6 +309,7 @@ class pyarchinit_Pottery(QDialog, MAIN_DIALOG_CLASS):
         "RO": ['ro_RO', 'ro', 'RO', 'RO_RO'],
         "PT": ['pt_PT', 'pt', 'PT', 'PT_PT'],
         "EL": ['el_GR', 'el', 'EL', 'EL_GR'],
+        "PL": ['pl_PL', 'pl', 'PL', 'PL_PL'],
     }
 
 
@@ -325,6 +326,9 @@ class pyarchinit_Pottery(QDialog, MAIN_DIALOG_CLASS):
         # Apply theme
         ThemeManager.apply_theme(self)
         self.theme_toggle_btn = ThemeManager.add_theme_toggle_to_form(self)
+        # No «Scheda vuota» here (15 Dec 2026): the pottery PDF sheet is the
+        # underwater-survey layout (dive ID, depth, retrieved…), not this
+        # form's fields, so its export stays off and so does the blank one.
 
         self.mDockWidget_4.setHidden(True)
         self.mDockWidget_export.setHidden(True)
@@ -1585,7 +1589,7 @@ class pyarchinit_Pottery(QDialog, MAIN_DIALOG_CLASS):
         dialog = pyarchinit_Image_Search(self.iface, self)
 
         # Set pre-filled filters
-        dialog.comboBox_entity_type.setCurrentText('Pottery')
+        dialog.select_entity_type('CERAMICA')
         if sito:
             index = dialog.comboBox_sito.findText(sito)
             if index >= 0:
