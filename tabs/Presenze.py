@@ -37,9 +37,85 @@ from ..modules.db.pyarchinit_utility import Utility
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_theme_manager import ThemeManager
 from ..modules.utility.record_compare import records_equal
+from ..modules.utility.site_management_messages import sm_text
 
 MAIN_DIALOG_CLASS, _ = loadUiType(
     os.path.join(os.path.dirname(__file__), os.pardir, 'gui', 'ui', 'Presenze.ui'))
+
+
+# Barra DBMS (navigazione, nuovo, salva, cerca…): i testi del .ui sono in
+# inglese e questa scheda non passa dal .ts, quindi si traducono qui.
+# Stesso dizionario nelle quattro schede del cantiere (lo controlla un test).
+_DBMS_TOOLBAR_I18N = {
+    'it': {'toolbar': 'Barra DBMS', 'first': 'Primo record', 'prev': 'Record precedente',
+           'next': 'Record successivo', 'last': 'Ultimo record', 'new': 'Nuovo record',
+           'save': 'Salva', 'delete': 'Elimina record', 'new_search': 'Nuova ricerca',
+           'search_go': 'Cerca', 'sort': 'Ordina per', 'show_all': 'Mostra tutti i record',
+           'connect': 'Connetti', 'dbinfo': 'Info DB', 'status': 'Stato',
+           'rec_n': 'record n.', 'rec_tot': 'record tot.'},
+    'en': {'toolbar': 'DBMS Toolbar', 'first': 'First record', 'prev': 'Previous record',
+           'next': 'Next record', 'last': 'Last record', 'new': 'New record',
+           'save': 'Save', 'delete': 'Delete record', 'new_search': 'New search',
+           'search_go': 'Search', 'sort': 'Order by', 'show_all': 'View all records',
+           'connect': 'Connect', 'dbinfo': 'DB Info', 'status': 'Status',
+           'rec_n': 'record no.', 'rec_tot': 'total records'},
+    'de': {'toolbar': 'DBMS-Leiste', 'first': 'Erster Datensatz', 'prev': 'Vorheriger Datensatz',
+           'next': 'Nächster Datensatz', 'last': 'Letzter Datensatz', 'new': 'Neuer Datensatz',
+           'save': 'Speichern', 'delete': 'Datensatz löschen', 'new_search': 'Neue Suche',
+           'search_go': 'Suchen', 'sort': 'Sortieren nach', 'show_all': 'Alle Datensätze anzeigen',
+           'connect': 'Verbinden', 'dbinfo': 'DB-Info', 'status': 'Status',
+           'rec_n': 'Datensatz Nr.', 'rec_tot': 'Datensätze gesamt'},
+    'es': {'toolbar': 'Barra DBMS', 'first': 'Primer registro', 'prev': 'Registro anterior',
+           'next': 'Registro siguiente', 'last': 'Último registro', 'new': 'Nuevo registro',
+           'save': 'Guardar', 'delete': 'Eliminar registro', 'new_search': 'Nueva búsqueda',
+           'search_go': 'Buscar', 'sort': 'Ordenar por', 'show_all': 'Ver todos los registros',
+           'connect': 'Conectar', 'dbinfo': 'Info BD', 'status': 'Estado',
+           'rec_n': 'registro n.', 'rec_tot': 'registros totales'},
+    'fr': {'toolbar': 'Barre DBMS', 'first': 'Premier enregistrement',
+           'prev': 'Enregistrement précédent', 'next': 'Enregistrement suivant',
+           'last': 'Dernier enregistrement', 'new': 'Nouvel enregistrement',
+           'save': 'Enregistrer', 'delete': "Supprimer l'enregistrement",
+           'new_search': 'Nouvelle recherche', 'search_go': 'Rechercher', 'sort': 'Trier par',
+           'show_all': 'Voir tous les enregistrements', 'connect': 'Connecter',
+           'dbinfo': 'Info BD', 'status': 'État',
+           'rec_n': 'enregistrement n.', 'rec_tot': 'enregistrements au total'},
+    'ar': {'toolbar': 'شريط قاعدة البيانات', 'first': 'السجل الأول', 'prev': 'السجل السابق',
+           'next': 'السجل التالي', 'last': 'السجل الأخير', 'new': 'سجل جديد',
+           'save': 'حفظ', 'delete': 'حذف السجل', 'new_search': 'بحث جديد',
+           'search_go': 'بحث', 'sort': 'ترتيب حسب', 'show_all': 'عرض جميع السجلات',
+           'connect': 'اتصال', 'dbinfo': 'معلومات قاعدة البيانات', 'status': 'الحالة',
+           'rec_n': 'السجل رقم', 'rec_tot': 'إجمالي السجلات'},
+    'ca': {'toolbar': 'Barra DBMS', 'first': 'Primer registre', 'prev': 'Registre anterior',
+           'next': 'Registre següent', 'last': 'Últim registre', 'new': 'Nou registre',
+           'save': 'Desar', 'delete': 'Eliminar registre', 'new_search': 'Nova cerca',
+           'search_go': 'Cercar', 'sort': 'Ordenar per', 'show_all': 'Mostra tots els registres',
+           'connect': 'Connectar', 'dbinfo': 'Info BD', 'status': 'Estat',
+           'rec_n': 'registre núm.', 'rec_tot': 'registres totals'},
+    'ro': {'toolbar': 'Bara DBMS', 'first': 'Prima înregistrare', 'prev': 'Înregistrarea anterioară',
+           'next': 'Înregistrarea următoare', 'last': 'Ultima înregistrare',
+           'new': 'Înregistrare nouă', 'save': 'Salvează', 'delete': 'Șterge înregistrarea',
+           'new_search': 'Căutare nouă', 'search_go': 'Caută', 'sort': 'Ordonează după',
+           'show_all': 'Toate înregistrările', 'connect': 'Conectare', 'dbinfo': 'Info BD',
+           'status': 'Stare', 'rec_n': 'înregistrarea nr.', 'rec_tot': 'total înregistrări'},
+    'pt': {'toolbar': 'Barra DBMS', 'first': 'Primeiro registo', 'prev': 'Registo anterior',
+           'next': 'Registo seguinte', 'last': 'Último registo', 'new': 'Novo registo',
+           'save': 'Guardar', 'delete': 'Eliminar registo', 'new_search': 'Nova pesquisa',
+           'search_go': 'Pesquisar', 'sort': 'Ordenar por', 'show_all': 'Ver todos os registos',
+           'connect': 'Ligar', 'dbinfo': 'Info BD', 'status': 'Estado',
+           'rec_n': 'registo n.º', 'rec_tot': 'total de registos'},
+    'el': {'toolbar': 'Γραμμή DBMS', 'first': 'Πρώτη εγγραφή', 'prev': 'Προηγούμενη εγγραφή',
+           'next': 'Επόμενη εγγραφή', 'last': 'Τελευταία εγγραφή', 'new': 'Νέα εγγραφή',
+           'save': 'Αποθήκευση', 'delete': 'Διαγραφή εγγραφής', 'new_search': 'Νέα αναζήτηση',
+           'search_go': 'Αναζήτηση', 'sort': 'Ταξινόμηση κατά', 'show_all': 'Όλες οι εγγραφές',
+           'connect': 'Σύνδεση', 'dbinfo': 'Πληροφορίες ΒΔ', 'status': 'Κατάσταση',
+           'rec_n': 'εγγραφή αρ.', 'rec_tot': 'σύνολο εγγραφών'},
+    'pl': {'toolbar': 'Pasek DBMS', 'first': 'Pierwszy rekord', 'prev': 'Poprzedni rekord',
+           'next': 'Następny rekord', 'last': 'Ostatni rekord', 'new': 'Nowy rekord',
+           'save': 'Zapisz', 'delete': 'Usuń rekord', 'new_search': 'Nowe wyszukiwanie',
+           'search_go': 'Szukaj', 'sort': 'Sortuj według', 'show_all': 'Pokaż wszystkie rekordy',
+           'connect': 'Połącz', 'dbinfo': 'Informacje o BD', 'status': 'Stan',
+           'rec_n': 'rekord nr', 'rec_tot': 'rekordów razem'},
+}
 
 
 class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
@@ -455,6 +531,49 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
         'pt': 'pt_PT', 'el': 'el_GR', 'pl': 'pl_PL'
     }
 
+    # «Registra Oggi/Ferie/Malattia/Permesso»: sigle 14.3 del thesaurus per tipo,
+    # in ordine di preferenza (una per lingua, come le scrivono gli updater).
+    QUICK_DAY_SIGLE = {
+        'regular': ('lavorativa', 'working', 'arbeitstag', 'laborable', 'travail', 'amal',
+                    'laborable_ca', 'lucratoare', 'trabalho', 'ergasimi', 'dzien_roboczy'),
+        'holiday': ('ferie', 'holiday', 'urlaub', 'vacaciones', 'conge', 'ijaza',
+                    'vacances', 'concediu', 'ferias', 'adeia', 'urlop'),
+        'sick': ('malattia', 'sick_leave', 'krankheit', 'enfermedad', 'maladie', 'marad',
+                 'malaltia', 'boala', 'doenca', 'astheneia', 'zwolnienie_lekarskie'),
+        'dayoff': ('permesso', 'leave', 'genehmigung', 'permiso', 'autorisation', 'idhn',
+                   'permis', 'permisiune', 'licenca', 'adeiopoiisi', 'zwolnienie_od_pracy'),
+    }
+    # Se il thesaurus è vuoto: gli stessi valori predefiniti, per lingua.
+    QUICK_DAY_DEFAULTS = {
+        'regular': {'it': 'Lavorativa', 'en': 'Working', 'de': 'Arbeitstag', 'es': 'Laborable',
+                    'fr': 'Travail', 'ar': 'عمل', 'ca': 'Laborable', 'ro': 'Lucrătoare',
+                    'pt': 'Trabalho', 'el': 'Εργάσιμη', 'pl': 'Dzień roboczy'},
+        'holiday': {'it': 'Ferie', 'en': 'Holiday', 'de': 'Urlaub', 'es': 'Vacaciones',
+                    'fr': 'Congé', 'ar': 'إجازة', 'ca': 'Vacances', 'ro': 'Concediu',
+                    'pt': 'Férias', 'el': 'Άδεια', 'pl': 'Urlop'},
+        'sick': {'it': 'Malattia', 'en': 'Sick leave', 'de': 'Krankheit', 'es': 'Enfermedad',
+                 'fr': 'Maladie', 'ar': 'مرض', 'ca': 'Malaltia', 'ro': 'Boală',
+                 'pt': 'Doença', 'el': 'Ασθένεια', 'pl': 'Zwolnienie lekarskie'},
+        'dayoff': {'it': 'Permesso', 'en': 'Leave', 'de': 'Genehmigung', 'es': 'Permiso',
+                   'fr': 'Autorisation', 'ar': 'إذن', 'ca': 'Permís', 'ro': 'Permisiune',
+                   'pt': 'Licença', 'el': 'Αδειοδότηση', 'pl': 'Zwolnienie od pracy'},
+    }
+    # Il turno non ha un vocabolario: si scrive «mattina» nella lingua dell'utente.
+    TURNO_MATTINA = {'it': 'Mattina', 'en': 'Morning', 'de': 'Morgen', 'es': 'Mañana',
+                     'fr': 'Matin', 'ar': 'صباح', 'ca': 'Matí', 'ro': 'Dimineață',
+                     'pt': 'Manhã', 'el': 'Πρωί', 'pl': 'Rano'}
+
+    @classmethod
+    def quick_day_value(cls, reg_type, lang, thesaurus_by_sigla=None):
+        """Tipo giornata per i pulsanti rapidi: dal thesaurus caricato
+        (sigla → sigla_estesa), altrimenti il valore predefinito della lingua."""
+        sigle = cls.QUICK_DAY_SIGLE.get(reg_type, cls.QUICK_DAY_SIGLE['regular'])
+        for sigla in sigle:
+            if thesaurus_by_sigla and thesaurus_by_sigla.get(sigla):
+                return thesaurus_by_sigla[sigla]
+        defaults = cls.QUICK_DAY_DEFAULTS.get(reg_type, cls.QUICK_DAY_DEFAULTS['regular'])
+        return defaults.get(lang, defaults['en'])
+
     DB_SERVER = "not defined"
     HOME = os.environ['PYARCHINIT_HOME']
 
@@ -486,6 +605,18 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
         self.pushButton_registra_malattia.clicked.connect(lambda: self.quick_register('sick'))
         self.pushButton_registra_permesso.clicked.connect(lambda: self.quick_register('dayoff'))
 
+        # Ore e costo si calcolano solo quando è l'utente a cambiare orari,
+        # straordinario o persona: editingFinished + isModified() e activated
+        # non scattano con i setText/setCurrentIndex di fill_fields, così
+        # sfogliare un record vecchio non ne cambia i valori salvati.
+        self.lineEdit_ora_ingresso.editingFinished.connect(
+            lambda: self._on_campo_ore_modificato(self.lineEdit_ora_ingresso, True))
+        self.lineEdit_ora_uscita.editingFinished.connect(
+            lambda: self._on_campo_ore_modificato(self.lineEdit_ora_uscita, True))
+        self.lineEdit_ore_straordinario.editingFinished.connect(
+            lambda: self._on_campo_ore_modificato(self.lineEdit_ore_straordinario, False))
+        self.comboBox_personale.activated.connect(lambda *_: self.calculate_cost())
+
     def _deferred_init(self):
         """Load data after the window is visible."""
         try:
@@ -500,27 +631,21 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
         """Quick-fill attendance form for today with selected type."""
         from datetime import datetime as dt
 
+        # Prima si passa al nuovo record: riempire il record che si sta
+        # consultando lo farebbe risultare modificato (e «Salva le modifiche?»
+        # scriverebbe la giornata di oggi sopra quella vecchia).
+        if self.BROWSE_STATUS != 'n':
+            self.on_pushButton_new_rec_pressed()
+            if self.BROWSE_STATUS != 'n':
+                return  # il passaggio è stato rifiutato (dati mancanti)
+
         # Set today's date
         self.lineEdit_data.setDate(QDate.currentDate())
 
-        # Map type to thesaurus values based on language
-        type_map = {
-            'regular': {'it': 'Ordinaria', 'en': 'Regular Day', 'de': 'Regulärer Tag',
-                        'es': 'Jornada Ordinaria', 'fr': 'Journée Ordinaire', 'ar': 'يوم عادي',
-                        'ca': 'Jornada Ordinària', 'ro': 'Zi Normală', 'pt': 'Dia Regular', 'el': 'Κανονική Ημέρα', 'pl': 'Dzień zwykły'},
-            'holiday': {'it': 'Ferie', 'en': 'Holiday/Leave', 'de': 'Urlaub',
-                        'es': 'Vacaciones', 'fr': 'Congé', 'ar': 'إجازة',
-                        'ca': 'Vacances', 'ro': 'Concediu', 'pt': 'Férias', 'el': 'Άδεια', 'pl': 'Urlop'},
-            'sick': {'it': 'Malattia', 'en': 'Sick Leave', 'de': 'Krankheit',
-                     'es': 'Baja Médica', 'fr': 'Maladie', 'ar': 'إجازة مرضية',
-                     'ca': 'Malaltia', 'ro': 'Concediu Medical', 'pt': 'Baixa Médica', 'el': 'Αναρρωτική', 'pl': 'Zwolnienie lekarskie'},
-            'dayoff': {'it': 'Permesso', 'en': 'Day Off', 'de': 'Freistellung',
-                       'es': 'Permiso', 'fr': 'Permission', 'ar': 'إذن',
-                       'ca': 'Permís', 'ro': 'Permisie', 'pt': 'Licença', 'el': 'Ρεπό', 'pl': 'Dzień wolny'},
-        }
-
-        tipo_vals = type_map.get(reg_type, type_map['regular'])
-        tipo = tipo_vals.get(self.L, tipo_vals['en'])
+        # Valore del thesaurus 14.3 nella lingua dell'utente (prima «Ordinaria»,
+        # che non è nel thesaurus e non veniva contata come giornata lavorata)
+        tipo = self.quick_day_value(reg_type, self.L,
+                                    getattr(self, '_giornata_thesaurus', None))
 
         # Set tipo_giornata
         idx = self.comboBox_tipo_giornata.findText(tipo)
@@ -529,37 +654,45 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
         else:
             self.comboBox_tipo_giornata.setEditText(tipo)
 
-        # For regular day, pre-fill standard work hours
         if reg_type == 'regular':
-            now = dt.now()
-            self.lineEdit_ora_ingresso.setText(now.strftime("%H:%M"))
+            # giornata standard: 8 ore ordinarie, costo dalla tariffa della
+            # persona (se è già scelta e ha una tariffa)
+            self.lineEdit_ora_ingresso.setText(dt.now().strftime("%H:%M"))
             self.lineEdit_ore_ordinarie.setText("8")
             self.lineEdit_ore_straordinario.setText("0")
-            self.comboBox_turno.setEditText("Morning")
-        elif reg_type in ('holiday', 'sick', 'dayoff'):
+            self.comboBox_turno.setEditText(
+                self.TURNO_MATTINA.get(self.L, self.TURNO_MATTINA['en']))
+            self.calculate_cost()
+        else:
+            # assenze: nessun orario, ore e costo a zero
             self.lineEdit_ora_ingresso.setText("")
             self.lineEdit_ora_uscita.setText("")
             self.lineEdit_ore_ordinarie.setText("0")
             self.lineEdit_ore_straordinario.setText("0")
             self.lineEdit_costo_giornata.setText("0")
 
-        # Switch to new record mode if browsing
-        if self.BROWSE_STATUS != 'n':
-            self.on_pushButton_new_rec_pressed()
-            # Re-apply the quick fill after new record
-            self.lineEdit_data.setDate(QDate.currentDate())
-            idx = self.comboBox_tipo_giornata.findText(tipo)
-            if idx >= 0:
-                self.comboBox_tipo_giornata.setCurrentIndex(idx)
-            else:
-                self.comboBox_tipo_giornata.setEditText(tipo)
-            if reg_type == 'regular':
-                self.lineEdit_ora_ingresso.setText(dt.now().strftime("%H:%M"))
-                self.lineEdit_ore_ordinarie.setText("8")
-                self.lineEdit_ore_straordinario.setText("0")
+    def _retranslate_dbms_toolbar(self):
+        """Etichette e suggerimenti della barra DBMS nella lingua di QGIS."""
+        t = _DBMS_TOOLBAR_I18N.get(self.L, _DBMS_TOOLBAR_I18N['en'])
+        for name, key in (('pushButton_first_rec', 'first'), ('pushButton_prev_rec', 'prev'),
+                          ('pushButton_next_rec', 'next'), ('pushButton_last_rec', 'last'),
+                          ('pushButton_new_rec', 'new'), ('pushButton_save', 'save'),
+                          ('pushButton_delete', 'delete'), ('pushButton_new_search', 'new_search'),
+                          ('pushButton_search_go', 'search_go'), ('pushButton_sort', 'sort'),
+                          ('pushButton_show_all', 'show_all'), ('pushButton_connect', 'connect')):
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setToolTip(t[key])
+        for name, key in (('label_dbms_toolbar', 'toolbar'), ('label_dbinfo', 'dbinfo'),
+                          ('label_lbl_status', 'status'), ('label_lbl_rec_n', 'rec_n'),
+                          ('label_lbl_rec_tot', 'rec_tot')):
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setText(t[key])
 
     def retranslate_ui(self):
         """Translate UI labels based on current locale."""
+        self._retranslate_dbms_toolbar()
         lang = self.L
         translations = {
             'it': {
@@ -763,40 +896,16 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                 self.charge_list()
                 self.fill_fields()
             else:
-                if self.L == 'it':
-                    QMessageBox.warning(self, "BENVENUTO",
-                                        "Benvenuto in pyArchInit " + self.NOME_SCHEDA + ". Il database e' vuoto. Premi 'Ok' e buon lavoro!",
-                                        QMessageBox.StandardButton.Ok)
-                elif self.L == 'de':
-                    QMessageBox.warning(self, "WILLKOMMEN",
-                                        "WILLKOMMEN in pyArchInit " + self.NOME_SCHEDA + ". Die Datenbank ist leer. Tippe 'Ok' und aufgehts!",
-                                        QMessageBox.StandardButton.Ok)
-                else:
-                    QMessageBox.warning(self, "WELCOME",
-                                        "Welcome in pyArchInit " + self.NOME_SCHEDA + ". The DB is empty. Push 'Ok' and Good Work!",
-                                        QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_welcome'),
+                    sm_text(self.L, 'welcome', form=self.MSG_BOX_TITLE.split(' - ', 1)[-1]),
+                    QMessageBox.StandardButton.Ok)
                 self.charge_list()
                 self.BROWSE_STATUS = 'x'
                 self.on_pushButton_new_rec_pressed()
         except Exception as e:
-            e = str(e)
-            if e.find("no such table"):
-                if self.L == 'it':
-                    msg = "La connessione e' fallita {}. " \
-                          "E' NECESSARIO RIAVVIARE QGIS oppure rilevato bug! Segnalarlo allo sviluppatore".format(str(e))
-                elif self.L == 'de':
-                    msg = "Verbindungsfehler {}. " \
-                          " QGIS neustarten oder es wurde ein bug gefunden! Fehler einsenden".format(str(e))
-                else:
-                    msg = "The connection failed {}. " \
-                          "You MUST RESTART QGIS or bug detected! Report it to the developer".format(str(e))
-            else:
-                if self.L == 'it':
-                    msg = "Attenzione rilevato bug! Segnalarlo allo sviluppatore. Errore: ".format(str(e))
-                elif self.L == 'de':
-                    msg = "ACHTUNG. Es wurde ein bug gefunden! Fehler einsenden: ".format(str(e))
-                else:
-                    msg = "Warning bug detected! Report it to the developer. Error: ".format(str(e))
+            # prima il messaggio si componeva e non si mostrava
+            QMessageBox.warning(self, sm_text(self.L, 't_connection'), sm_text(self.L, 'conn_failed', err=e),
+                                QMessageBox.StandardButton.Ok)
 
     def charge_list(self):
         sito_vl = self.UTILITY.tup_2_list_III(self.DB_MANAGER.group_by('site_table', 'sito', 'SITE'))
@@ -815,6 +924,9 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                 'cantiere_presenze_table', th_lang)
 
             giornata_values = [v.sigla_estesa for v in thesaurus.get('14.3', [])]
+            # per i pulsanti rapidi: sigla → valore visualizzato
+            self._giornata_thesaurus = {v.sigla: v.sigla_estesa
+                                        for v in thesaurus.get('14.3', [])}
             self.comboBox_tipo_giornata.clear()
             self.comboBox_tipo_giornata.addItems(giornata_values)
         except Exception as e:
@@ -847,29 +959,13 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
         sito_set = conn.sito_set()
         sito_set_str = sito_set['sito_set']
         if bool(self.comboBox_sito.currentText()) and self.comboBox_sito.currentText() == sito_set_str:
-            if self.L == 'it':
-                QMessageBox.information(self, "OK", "Sei connesso al sito: %s" % str(sito_set_str),
-                                        QMessageBox.StandardButton.Ok)
-            elif self.L == 'de':
-                QMessageBox.information(self, "OK",
-                                        "Sie sind mit der archäologischen Stätte verbunden: %s" % str(sito_set_str),
-                                        QMessageBox.StandardButton.Ok)
-            else:
-                QMessageBox.information(self, "OK", "You are connected to the site: %s" % str(sito_set_str),
-                                        QMessageBox.StandardButton.Ok)
+            QMessageBox.information(self, "OK",
+                sm_text(self.L, 'connected', site=sito_set_str),
+                QMessageBox.StandardButton.Ok)
         elif sito_set_str == '':
-            if self.L == 'it':
-                msg = QMessageBox.information(self, "Attenzione",
-                                              "Non hai settato alcun sito. Vuoi settarne uno?",
-                                              QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-            elif self.L == 'de':
-                msg = QMessageBox.information(self, "Achtung",
-                                              "Sie haben keine archäologischen Stätten eingerichtet.",
-                                              QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-            else:
-                msg = QMessageBox.information(self, "Warning",
-                                              "You have not set up any archaeological site.",
-                                              QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+            msg = QMessageBox.information(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'no_site_set'),
+                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
             if msg == QMessageBox.StandardButton.Cancel:
                 pass
             else:
@@ -905,51 +1001,94 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
             else:
                 pass
         except Exception as e:
-            if self.L == 'it':
-                QMessageBox.warning(self, "Errore", "Errore: %s" % str(e), QMessageBox.StandardButton.Ok)
-            else:
-                QMessageBox.warning(self, "Error", "Error: %s" % str(e), QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_error'),
+                sm_text(self.L, 'generic_error', err=e),
+                QMessageBox.StandardButton.Ok)
+
+    # Giornata ordinaria e maggiorazione dello straordinario (come prima, quando
+    # calculate_cost esisteva ma non era collegato a nulla).
+    ORE_STANDARD = 8.0
+    MAGGIORAZIONE_STRAORDINARIO = 1.25
+
+    @classmethod
+    def ore_da_orari(cls, ingresso, uscita):
+        """(ore ordinarie, ore straordinario) da due orari hh:mm, o None se
+        uno manca o non si legge. Uscita prima dell'ingresso = turno di notte.
+        La scheda non ha un campo pausa: conta l'intervallo intero."""
+        try:
+            ingresso, uscita = (ingresso or '').strip(), (uscita or '').strip()
+            if not ingresso or not uscita:
+                return None
+            t_in = datetime.strptime(ingresso, "%H:%M")
+            t_out = datetime.strptime(uscita, "%H:%M")
+        except (ValueError, TypeError):
+            return None
+        hours = (t_out - t_in).total_seconds() / 3600.0
+        if hours < 0:
+            hours += 24
+        return (round(min(hours, cls.ORE_STANDARD), 2),
+                round(max(hours - cls.ORE_STANDARD, 0.0), 2))
+
+    @classmethod
+    def costo_da_tariffe(cls, ore_ord, ore_str, tariffa_oraria, tariffa_giornaliera):
+        """Costo della giornata, o None se la persona non ha tariffe (allora il
+        campo resta com'è). Vale la tariffa oraria; senza, quella giornaliera
+        divisa per le ore standard. Lo straordinario è maggiorato del 25%."""
+        ore_ord = float(ore_ord or 0)
+        ore_str = float(ore_str or 0)
+        if ore_ord <= 0 and ore_str <= 0:
+            return 0.0  # assenza o giornata senza ore: nessun costo
+        oraria = float(tariffa_oraria or 0)
+        if oraria <= 0:
+            giornaliera = float(tariffa_giornaliera or 0)
+            if giornaliera <= 0:
+                return None
+            oraria = giornaliera / cls.ORE_STANDARD
+        return round((ore_ord + ore_str * cls.MAGGIORAZIONE_STRAORDINARIO) * oraria, 2)
+
+    def _on_campo_ore_modificato(self, campo, ricalcola_ore):
+        """Ricalcola solo se il campo è stato cambiato a mano (isModified)."""
+        if not campo.isModified():
+            return
+        campo.setModified(False)
+        if ricalcola_ore:
+            self.calculate_hours()
+        else:
+            self.calculate_cost()
 
     def calculate_hours(self):
         """Auto-calculate ore_ordinarie from ora_ingresso and ora_uscita."""
-        try:
-            ingresso = self.lineEdit_ora_ingresso.text().strip()
-            uscita = self.lineEdit_ora_uscita.text().strip()
-            if ingresso and uscita:
-                fmt = "%H:%M"
-                t_in = datetime.strptime(ingresso, fmt)
-                t_out = datetime.strptime(uscita, fmt)
-                delta = t_out - t_in
-                hours = delta.total_seconds() / 3600.0
-                if hours < 0:
-                    hours += 24  # handle overnight shifts
-                # Standard 8-hour day
-                ore_ordinarie = min(hours, 8.0)
-                ore_straordinario = max(hours - 8.0, 0.0)
-                self.lineEdit_ore_ordinarie.setText("%.2f" % ore_ordinarie)
-                self.lineEdit_ore_straordinario.setText("%.2f" % ore_straordinario)
-        except (ValueError, TypeError):
-            pass
+        ore = self.ore_da_orari(self.lineEdit_ora_ingresso.text(),
+                                self.lineEdit_ora_uscita.text())
+        if ore is None:
+            return
+        self.lineEdit_ore_ordinarie.setText("%.2f" % ore[0])
+        self.lineEdit_ore_straordinario.setText("%.2f" % ore[1])
+        self.calculate_cost()
 
     def calculate_cost(self):
         """Auto-calculate costo_giornata from hours * tariffa (query personale_table)."""
         try:
-            id_pers_text = self.comboBox_personale.currentData()
-            if id_pers_text is None:
+            ore_ord_txt = self.lineEdit_ore_ordinarie.text().strip()
+            ore_str_txt = self.lineEdit_ore_straordinario.text().strip()
+            if not ore_ord_txt and not ore_str_txt:
+                return  # nessuna ora scritta: non c'è nulla da calcolare
+            id_pers = self.comboBox_personale.currentData()
+            if id_pers is None:
                 return
-            id_pers = int(id_pers_text)
-            search_dict = {'id_personale': "'" + str(id_pers) + "'"}
-            u = Utility()
-            search_dict = u.remove_empty_items_fr_dict(search_dict)
+            search_dict = {'id_personale': "'" + str(int(id_pers)) + "'"}
             res = self.DB_MANAGER.query_bool(search_dict, "PERSONALE")
-            if res:
-                persona = res[0]
-                tariffa_oraria = float(persona.tariffa_oraria) if persona.tariffa_oraria else 0.0
-                ore_ord = float(self.lineEdit_ore_ordinarie.text()) if self.lineEdit_ore_ordinarie.text() else 0.0
-                ore_str = float(self.lineEdit_ore_straordinario.text()) if self.lineEdit_ore_straordinario.text() else 0.0
-                costo = (ore_ord + ore_str * 1.25) * tariffa_oraria
+            if not res:
+                return
+            persona = res[0]
+            costo = self.costo_da_tariffe(
+                float(ore_ord_txt) if ore_ord_txt else 0.0,
+                float(ore_str_txt) if ore_str_txt else 0.0,
+                getattr(persona, 'tariffa_oraria', None),
+                getattr(persona, 'tariffa_giornaliera', None))
+            if costo is not None:
                 self.lineEdit_costo_giornata.setText("%.2f" % costo)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, AttributeError):
             pass
 
     def on_pushButton_sort_pressed(self):
@@ -1000,18 +1139,9 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                 if self.BROWSE_STATUS == "b":
                     if bool(self.DATA_LIST):
                         if self.records_equal_check() == 1:
-                            if self.L == 'it':
-                                self.update_if(QMessageBox.warning(self, 'Errore',
-                                    "Il record e' stato modificato. Vuoi salvare le modifiche?",
-                                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-                            elif self.L == 'de':
-                                self.update_if(QMessageBox.warning(self, 'Error',
-                                    "Der Record wurde geändert. Möchtest du die Änderungen speichern?",
-                                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-                            else:
-                                self.update_if(QMessageBox.warning(self, 'Error',
-                                    "The record has been changed. Do you want to save the changes?",
-                                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
+                            self.update_if(QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                                sm_text(self.L, 'save_changes'),
+                                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
 
         if self.BROWSE_STATUS != "n":
             if bool(self.comboBox_sito.currentText()) and self.comboBox_sito.currentText() == sito_set_str:
@@ -1035,32 +1165,17 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
         if self.BROWSE_STATUS == "b":
             if self.data_error_check() == 0:
                 if self.records_equal_check() == 1:
-                    if self.L == 'it':
-                        self.update_if(QMessageBox.warning(self, 'Errore',
-                            "Il record e' stato modificato. Vuoi salvare le modifiche?",
-                            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-                    elif self.L == 'de':
-                        self.update_if(QMessageBox.warning(self, 'Error',
-                            "Der Record wurde geändert. Möchtest du die Änderungen speichern?",
-                            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-                    else:
-                        self.update_if(QMessageBox.warning(self, 'Error',
-                            "The record has been changed. Do you want to save the changes?",
-                            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
+                    self.update_if(QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                        sm_text(self.L, 'save_changes'),
+                        QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
                     self.SORT_STATUS = "n"
                     self.label_sort.setText(self.SORTED_ITEMS[self.SORT_STATUS])
                     self.enable_button(1)
                     self.fill_fields(self.REC_CORR)
                 else:
-                    if self.L == 'it':
-                        QMessageBox.warning(self, "ATTENZIONE", "Non è stata realizzata alcuna modifica.",
-                                            QMessageBox.StandardButton.Ok)
-                    elif self.L == 'de':
-                        QMessageBox.warning(self, "ACHTUNG", "Keine Änderung vorgenommen",
-                                            QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, "Warning", "No changes have been made",
-                                            QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                        sm_text(self.L, 'no_changes'),
+                        QMessageBox.StandardButton.Ok)
         else:
             if self.data_error_check() == 0:
                 test_insert = self.insert_new_rec()
@@ -1083,27 +1198,14 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
         test = 0
         EC = Error_check()
 
-        if self.L == 'it':
-            if self.comboBox_sito.currentText() == "":
-                QMessageBox.warning(self, "ATTENZIONE", "Campo Sito obbligatorio!", QMessageBox.StandardButton.Ok)
-                test = 1
-            if self.lineEdit_data.date() == QDate(2000, 1, 1):
-                QMessageBox.warning(self, "ATTENZIONE", "Campo Data obbligatorio!", QMessageBox.StandardButton.Ok)
-                test = 1
-        elif self.L == 'de':
-            if self.comboBox_sito.currentText() == "":
-                QMessageBox.warning(self, "ACHTUNG", "Feld Fundort erforderlich!", QMessageBox.StandardButton.Ok)
-                test = 1
-            if self.lineEdit_data.date() == QDate(2000, 1, 1):
-                QMessageBox.warning(self, "ACHTUNG", "Feld Datum erforderlich!", QMessageBox.StandardButton.Ok)
-                test = 1
-        else:
-            if self.comboBox_sito.currentText() == "":
-                QMessageBox.warning(self, "WARNING", "Site field required!", QMessageBox.StandardButton.Ok)
-                test = 1
-            if self.lineEdit_data.date() == QDate(2000, 1, 1):
-                QMessageBox.warning(self, "WARNING", "Date field required!", QMessageBox.StandardButton.Ok)
-                test = 1
+        if self.comboBox_sito.currentText() == "":
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'field_required', field=sm_text(self.L, 'f_site')), QMessageBox.StandardButton.Ok)
+            test = 1
+        if self.lineEdit_data.date() == QDate(2000, 1, 1):
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'field_required', field=sm_text(self.L, 'f_date')), QMessageBox.StandardButton.Ok)
+            test = 1
 
         return test
 
@@ -1158,18 +1260,13 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
             except Exception as e:
                 e_str = str(e)
                 if e_str.__contains__("IntegrityError"):
-                    if self.L == 'it':
-                        msg = self.ID_TABLE + " gia' presente nel database"
-                    elif self.L == 'de':
-                        msg = self.ID_TABLE + " bereits in der Datenbank"
-                    else:
-                        msg = self.ID_TABLE + " exist in db"
-                    QMessageBox.warning(self, "Error", "Error" + str(msg), QMessageBox.StandardButton.Ok)
+                    msg = sm_text(self.L, 'already_in_db', field=self.ID_TABLE)
+                    QMessageBox.warning(self, sm_text(self.L, 't_error'), msg, QMessageBox.StandardButton.Ok)
                 else:
-                    QMessageBox.warning(self, "Error", "Error 1 \n" + str(e), QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'generic_error', err=e), QMessageBox.StandardButton.Ok)
                 return 0
         except Exception as e:
-            QMessageBox.warning(self, "Error", "Error 2 \n" + str(e), QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'generic_error', err=e), QMessageBox.StandardButton.Ok)
             return 0
 
     def check_record_state(self):
@@ -1177,18 +1274,9 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
         if ec == 1:
             return 1
         elif self.records_equal_check() == 1 and ec == 0:
-            if self.L == 'it':
-                self.update_if(QMessageBox.warning(self, 'Errore',
-                    "Il record e' stato modificato. Vuoi salvare le modifiche?",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-            elif self.L == 'de':
-                self.update_if(QMessageBox.warning(self, 'Errore',
-                    "Der Record wurde geändert. Möchtest du die Änderungen speichern?",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-            else:
-                self.update_if(QMessageBox.warning(self, "Error",
-                    "The record has been changed. You want to save the changes?",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
+            self.update_if(QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'save_changes'),
+                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
             return 0
 
     def on_pushButton_view_all_pressed(self):
@@ -1227,7 +1315,7 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                 self.fill_fields(0)
                 self.set_rec_counter(self.REC_TOT, self.REC_CORR + 1)
             except Exception as e:
-                QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_error'), str(e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_last_rec_pressed(self):
         if self.check_record_state() == 1:
@@ -1239,7 +1327,7 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                 self.fill_fields(self.REC_CORR)
                 self.set_rec_counter(self.REC_TOT, self.REC_CORR + 1)
             except Exception as e:
-                QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_error'), str(e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_prev_rec_pressed(self):
         if self.check_record_state() == 1:
@@ -1248,19 +1336,16 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
             self.REC_CORR = self.REC_CORR - 1
             if self.REC_CORR == -1:
                 self.REC_CORR = 0
-                if self.L == 'it':
-                    QMessageBox.warning(self, "Attenzione", "Sei al primo record!", QMessageBox.StandardButton.Ok)
-                elif self.L == 'de':
-                    QMessageBox.warning(self, "Achtung", "du befindest dich im ersten Datensatz!", QMessageBox.StandardButton.Ok)
-                else:
-                    QMessageBox.warning(self, "Warning", "You are at the first record!", QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                    sm_text(self.L, 'first_record'),
+                    QMessageBox.StandardButton.Ok)
             else:
                 try:
                     self.empty_fields()
                     self.fill_fields(self.REC_CORR)
                     self.set_rec_counter(self.REC_TOT, self.REC_CORR + 1)
                 except Exception as e:
-                    QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_error'), str(e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_next_rec_pressed(self):
         if self.check_record_state() == 1:
@@ -1269,117 +1354,49 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
             self.REC_CORR = self.REC_CORR + 1
             if self.REC_CORR >= self.REC_TOT:
                 self.REC_CORR = self.REC_CORR - 1
-                if self.L == 'it':
-                    QMessageBox.warning(self, "Attenzione", "Sei all'ultimo record!", QMessageBox.StandardButton.Ok)
-                elif self.L == 'de':
-                    QMessageBox.warning(self, "Achtung", "du befindest dich im letzten Datensatz!", QMessageBox.StandardButton.Ok)
-                else:
-                    QMessageBox.warning(self, "Warning", "You are at the last record!", QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                    sm_text(self.L, 'last_record'),
+                    QMessageBox.StandardButton.Ok)
             else:
                 try:
                     self.empty_fields()
                     self.fill_fields(self.REC_CORR)
                     self.set_rec_counter(self.REC_TOT, self.REC_CORR + 1)
                 except Exception as e:
-                    QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_error'), str(e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_delete_pressed(self):
-        if self.L == 'it':
-            msg = QMessageBox.warning(self, "Attenzione!!!",
-                "Vuoi veramente eliminare il record? \n L'azione è irreversibile",
-                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-            if msg == QMessageBox.StandardButton.Cancel:
-                QMessageBox.warning(self, "Messaggio!!!", "Azione Annullata!")
-            else:
-                try:
-                    id_to_delete = getattr(self.DATA_LIST[self.REC_CORR], self.ID_TABLE)
-                    self.DB_MANAGER.delete_one_record(self.TABLE_NAME, self.ID_TABLE, id_to_delete)
-                    self.charge_records()
-                    QMessageBox.warning(self, "Messaggio!!!", "Record eliminato!")
-                except Exception as e:
-                    QMessageBox.warning(self, "Messaggio!!!", "Tipo di errore: " + str(e))
-                if not bool(self.DATA_LIST):
-                    QMessageBox.warning(self, "Attenzione", "Il database è vuoto!", QMessageBox.StandardButton.Ok)
-                    self.DATA_LIST = []
-                    self.DATA_LIST_REC_CORR = []
-                    self.DATA_LIST_REC_TEMP = []
-                    self.REC_CORR = 0
-                    self.REC_TOT = 0
-                    self.empty_fields()
-                    self.set_rec_counter(0, 0)
-                if bool(self.DATA_LIST):
-                    self.REC_TOT, self.REC_CORR = len(self.DATA_LIST), 0
-                    self.DATA_LIST_REC_TEMP = self.DATA_LIST_REC_CORR = self.DATA_LIST[0]
-                    self.BROWSE_STATUS = "b"
-                    self.label_status.setText(self.STATUS_ITEMS[self.BROWSE_STATUS])
-                    self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
-                    self.charge_list()
-                    self.fill_fields()
-                    self.set_sito()
-        elif self.L == 'de':
-            msg = QMessageBox.warning(self, "Achtung!!!",
-                "Willst du wirklich diesen Eintrag löschen? \n Der Vorgang ist unumkehrbar",
-                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-            if msg == QMessageBox.StandardButton.Cancel:
-                QMessageBox.warning(self, "Message!!!", "Aktion annulliert!")
-            else:
-                try:
-                    id_to_delete = getattr(self.DATA_LIST[self.REC_CORR], self.ID_TABLE)
-                    self.DB_MANAGER.delete_one_record(self.TABLE_NAME, self.ID_TABLE, id_to_delete)
-                    self.charge_records()
-                    QMessageBox.warning(self, "Message!!!", "Record gelöscht!")
-                except Exception as e:
-                    QMessageBox.warning(self, "Message!!!", "Errortyp: " + str(e))
-                if not bool(self.DATA_LIST):
-                    QMessageBox.warning(self, "Warning", "Die Datenbank ist leer!", QMessageBox.StandardButton.Ok)
-                    self.DATA_LIST = []
-                    self.DATA_LIST_REC_CORR = []
-                    self.DATA_LIST_REC_TEMP = []
-                    self.REC_CORR = 0
-                    self.REC_TOT = 0
-                    self.empty_fields()
-                    self.set_rec_counter(0, 0)
-                if bool(self.DATA_LIST):
-                    self.REC_TOT, self.REC_CORR = len(self.DATA_LIST), 0
-                    self.DATA_LIST_REC_TEMP = self.DATA_LIST_REC_CORR = self.DATA_LIST[0]
-                    self.BROWSE_STATUS = "b"
-                    self.label_status.setText(self.STATUS_ITEMS[self.BROWSE_STATUS])
-                    self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
-                    self.charge_list()
-                    self.fill_fields()
-                    self.set_sito()
+        msg = QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+            sm_text(self.L, 'delete_confirm'),
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+        if msg == QMessageBox.StandardButton.Cancel:
+            QMessageBox.warning(self, sm_text(self.L, 't_message'), sm_text(self.L, 'delete_cancelled'))
         else:
-            msg = QMessageBox.warning(self, "Warning!!!",
-                "Do you really want to delete the record? \n Action is irreversible.",
-                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-            if msg == QMessageBox.StandardButton.Cancel:
-                QMessageBox.warning(self, "Message!!!", "Action deleted!")
-            else:
-                try:
-                    id_to_delete = getattr(self.DATA_LIST[self.REC_CORR], self.ID_TABLE)
-                    self.DB_MANAGER.delete_one_record(self.TABLE_NAME, self.ID_TABLE, id_to_delete)
-                    self.charge_records()
-                    QMessageBox.warning(self, "Message!!!", "Record deleted!")
-                except Exception as e:
-                    QMessageBox.warning(self, "Message!!!", "error type: " + str(e))
-                if not bool(self.DATA_LIST):
-                    QMessageBox.warning(self, "Warning", "the db is empty!", QMessageBox.StandardButton.Ok)
-                    self.DATA_LIST = []
-                    self.DATA_LIST_REC_CORR = []
-                    self.DATA_LIST_REC_TEMP = []
-                    self.REC_CORR = 0
-                    self.REC_TOT = 0
-                    self.empty_fields()
-                    self.set_rec_counter(0, 0)
-                if bool(self.DATA_LIST):
-                    self.REC_TOT, self.REC_CORR = len(self.DATA_LIST), 0
-                    self.DATA_LIST_REC_TEMP = self.DATA_LIST_REC_CORR = self.DATA_LIST[0]
-                    self.BROWSE_STATUS = "b"
-                    self.label_status.setText(self.STATUS_ITEMS[self.BROWSE_STATUS])
-                    self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
-                    self.charge_list()
-                    self.fill_fields()
-                    self.set_sito()
+            try:
+                id_to_delete = getattr(self.DATA_LIST[self.REC_CORR], self.ID_TABLE)
+                self.DB_MANAGER.delete_one_record(self.TABLE_NAME, self.ID_TABLE, id_to_delete)
+                self.charge_records()
+                QMessageBox.warning(self, sm_text(self.L, 't_message'), sm_text(self.L, 'deleted'))
+            except Exception as e:
+                QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'delete_error', err=e))
+            if not bool(self.DATA_LIST):
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'), sm_text(self.L, 'db_empty'), QMessageBox.StandardButton.Ok)
+                self.DATA_LIST = []
+                self.DATA_LIST_REC_CORR = []
+                self.DATA_LIST_REC_TEMP = []
+                self.REC_CORR = 0
+                self.REC_TOT = 0
+                self.empty_fields()
+                self.set_rec_counter(0, 0)
+            if bool(self.DATA_LIST):
+                self.REC_TOT, self.REC_CORR = len(self.DATA_LIST), 0
+                self.DATA_LIST_REC_TEMP = self.DATA_LIST_REC_CORR = self.DATA_LIST[0]
+                self.BROWSE_STATUS = "b"
+                self.label_status.setText(self.STATUS_ITEMS[self.BROWSE_STATUS])
+                self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
+                self.charge_list()
+                self.fill_fields()
+                self.set_sito()
 
         self.SORT_STATUS = "n"
         self.label_sort.setText(self.SORTED_ITEMS[self.SORT_STATUS])
@@ -1412,15 +1429,9 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
 
     def on_pushButton_search_go_pressed(self):
         if self.BROWSE_STATUS != "f":
-            if self.L == 'it':
-                QMessageBox.warning(self, "ATTENZIONE", "Per eseguire una nuova ricerca clicca sul pulsante 'new search' ",
-                                    QMessageBox.StandardButton.Ok)
-            elif self.L == 'de':
-                QMessageBox.warning(self, "ACHTUNG", "Um eine neue Abfrage zu starten drücke 'new search' ",
-                                    QMessageBox.StandardButton.Ok)
-            else:
-                QMessageBox.warning(self, "WARNING", "To perform a new search click on the 'new search' button ",
-                                    QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'new_search_hint'),
+                QMessageBox.StandardButton.Ok)
         else:
             search_dict = {
                 'sito': "'" + str(self.comboBox_sito.currentText()) + "'",
@@ -1434,24 +1445,15 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
             u = Utility()
             search_dict = u.remove_empty_items_fr_dict(search_dict)
             if not bool(search_dict):
-                if self.L == 'it':
-                    QMessageBox.warning(self, "ATTENZIONE", "Non è stata impostata nessuna ricerca!!!",
-                                        QMessageBox.StandardButton.Ok)
-                elif self.L == 'de':
-                    QMessageBox.warning(self, "ACHTUNG", "Keine Abfrage definiert!!!", QMessageBox.StandardButton.Ok)
-                else:
-                    QMessageBox.warning(self, "WARNING", "No search has been set!!!", QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                    sm_text(self.L, 'no_search_set'),
+                    QMessageBox.StandardButton.Ok)
             else:
                 res = self.DB_MANAGER.query_bool(search_dict, self.MAPPER_TABLE_CLASS)
                 if not bool(res):
-                    if self.L == 'it':
-                        QMessageBox.warning(self, "ATTENZIONE", "Non e' stato trovato alcun record!",
-                                            QMessageBox.StandardButton.Ok)
-                    elif self.L == 'de':
-                        QMessageBox.warning(self, "ACHTUNG", "kein Eintrag gefunden!", QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, "Warning", "The record has not been found",
-                                            QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                        sm_text(self.L, 'not_found'),
+                        QMessageBox.StandardButton.Ok)
 
                     self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
                     self.DATA_LIST_REC_TEMP = self.DATA_LIST_REC_CORR = self.DATA_LIST[0]
@@ -1471,11 +1473,8 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                     self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
                     self.setComboBoxEnable(["self.comboBox_sito"], "False")
 
-                    if self.REC_TOT == 1:
-                        strings = ("E' stato trovato", self.REC_TOT, "record")
-                    else:
-                        strings = ("Sono stati trovati", self.REC_TOT, "records")
-                    QMessageBox.warning(self, "Messaggio", "%s %d %s" % strings, QMessageBox.StandardButton.Ok)
+                    QMessageBox.information(self, sm_text(self.L, 't_message'), sm_text(self.L, 'found', n=self.REC_TOT),
+                                            QMessageBox.StandardButton.Ok)
 
         self.enable_button_search(1)
 
@@ -1654,14 +1653,9 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                     raise ValueError(str(e))
                 except ValueError as s:
                     print(s, file=fh)
-            if self.L == 'it':
-                QMessageBox.warning(self, "Messaggio",
-                    "Problema di encoding: sono stati inseriti accenti o caratteri non accettati dal database.",
-                    QMessageBox.StandardButton.Ok)
-            else:
-                QMessageBox.warning(self, "Message",
-                    "Encoding problem: accents or characters not accepted by the database were entered.",
-                    QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_message'),
+                sm_text(self.L, 'encoding_error'),
+                QMessageBox.StandardButton.Ok)
             return 0
 
     def rec_toupdate(self):
@@ -1677,12 +1671,12 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
     def on_pushButton_export_pdf_pressed(self):
         """Export attendance records to a professional full-page landscape PDF."""
         if not bool(self.DATA_LIST):
-            QMessageBox.warning(self, "Warning", "No records to export.", QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'), sm_text(self.L, 'no_records_export'), QMessageBox.StandardButton.Ok)
             return
 
         home = os.environ['PYARCHINIT_HOME']
         default_name = "attendance_report.pdf"
-        file_path, _ = QFileDialog.getSaveFileName(self, "Export PDF", os.path.join(home, default_name), "PDF (*.pdf)")
+        file_path, _ = QFileDialog.getSaveFileName(self, sm_text(self.L, 'dlg_pdf'), os.path.join(home, default_name), "PDF (*.pdf)")
         if not file_path:
             return
 
@@ -1795,6 +1789,114 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                     'page': 'Page',
                     'of': 'de',
                     'footer': 'pyArchInit - Gestion des Donnees Archeologiques',
+                },
+                'ar': {
+                    'title': 'تقرير الحضور',
+                    'subtitle': 'ملخص حضور الموظفين',
+                    'site': 'الموقع',
+                    'generated': 'أُنشئ في',
+                    'period': 'الفترة',
+                    'to': 'إلى',
+                    'headers': ['التاريخ', 'الموظف', 'الدخول', 'الخروج', 'ساعات عادية', 'ساعات إضافية', 'النوع', 'الوردية', 'المنطقة', 'التكلفة'],
+                    'summary_title': 'ملخص',
+                    'total_regular': 'إجمالي الساعات العادية',
+                    'total_overtime': 'إجمالي الساعات الإضافية',
+                    'total_cost': 'التكلفة الإجمالية',
+                    'days_worked': 'أيام العمل',
+                    'personnel_count': 'الموظفون المشاركون',
+                    'page': 'صفحة',
+                    'of': 'من',
+                    'footer': 'pyArchInit - إدارة البيانات الأثرية',
+                },
+                'ca': {
+                    'title': "Informe d'assistència",
+                    'subtitle': "Resum de l'assistència del personal",
+                    'site': 'Obra',
+                    'generated': 'Generat el',
+                    'period': 'Període',
+                    'to': 'a',
+                    'headers': ['Data', 'Personal', 'Entrada', 'Sortida', 'Hores ord.', 'Hores extra', 'Tipus', 'Torn', 'Àrea', 'Cost'],
+                    'summary_title': 'Resum',
+                    'total_regular': 'Total hores ordinàries',
+                    'total_overtime': 'Total hores extra',
+                    'total_cost': 'Cost total',
+                    'days_worked': 'Dies treballats',
+                    'personnel_count': 'Personal implicat',
+                    'page': 'Pàgina',
+                    'of': 'de',
+                    'footer': 'pyArchInit - Gestió de dades arqueològiques',
+                },
+                'ro': {
+                    'title': 'Raport prezențe',
+                    'subtitle': 'Rezumatul prezenței personalului',
+                    'site': 'Șantier',
+                    'generated': 'Generat la',
+                    'period': 'Perioada',
+                    'to': 'până la',
+                    'headers': ['Data', 'Personal', 'Intrare', 'Ieșire', 'Ore norm.', 'Ore supl.', 'Tip', 'Tură', 'Zonă', 'Cost'],
+                    'summary_title': 'Rezumat',
+                    'total_regular': 'Total ore normale',
+                    'total_overtime': 'Total ore suplimentare',
+                    'total_cost': 'Cost total',
+                    'days_worked': 'Zile lucrate',
+                    'personnel_count': 'Personal implicat',
+                    'page': 'Pagina',
+                    'of': 'din',
+                    'footer': 'pyArchInit - Gestiunea datelor arheologice',
+                },
+                'pt': {
+                    'title': 'Relatório de presenças',
+                    'subtitle': 'Resumo das presenças do pessoal',
+                    'site': 'Obra',
+                    'generated': 'Gerado em',
+                    'period': 'Período',
+                    'to': 'a',
+                    'headers': ['Data', 'Pessoal', 'Entrada', 'Saída', 'Horas norm.', 'Horas extra', 'Tipo', 'Turno', 'Área', 'Custo'],
+                    'summary_title': 'Resumo',
+                    'total_regular': 'Total horas normais',
+                    'total_overtime': 'Total horas extra',
+                    'total_cost': 'Custo total',
+                    'days_worked': 'Dias trabalhados',
+                    'personnel_count': 'Pessoal envolvido',
+                    'page': 'Página',
+                    'of': 'de',
+                    'footer': 'pyArchInit - Gestão de dados arqueológicos',
+                },
+                'el': {
+                    'title': 'Αναφορά παρουσιών',
+                    'subtitle': 'Σύνοψη παρουσιών προσωπικού',
+                    'site': 'Εργοτάξιο',
+                    'generated': 'Δημιουργήθηκε στις',
+                    'period': 'Περίοδος',
+                    'to': 'έως',
+                    'headers': ['Ημερομηνία', 'Προσωπικό', 'Είσοδος', 'Έξοδος', 'Κανον. ώρες', 'Υπερωρίες', 'Τύπος', 'Βάρδια', 'Περιοχή', 'Κόστος'],
+                    'summary_title': 'Σύνοψη',
+                    'total_regular': 'Σύνολο κανονικών ωρών',
+                    'total_overtime': 'Σύνολο υπερωριών',
+                    'total_cost': 'Συνολικό κόστος',
+                    'days_worked': 'Ημέρες εργασίας',
+                    'personnel_count': 'Εμπλεκόμενο προσωπικό',
+                    'page': 'Σελίδα',
+                    'of': 'από',
+                    'footer': 'pyArchInit - Διαχείριση αρχαιολογικών δεδομένων',
+                },
+                'pl': {
+                    'title': 'Raport obecności',
+                    'subtitle': 'Podsumowanie obecności personelu',
+                    'site': 'Stanowisko',
+                    'generated': 'Wygenerowano',
+                    'period': 'Okres',
+                    'to': 'do',
+                    'headers': ['Data', 'Personel', 'Wejście', 'Wyjście', 'Godz. zwykłe', 'Nadgodziny', 'Typ', 'Zmiana', 'Obszar', 'Koszt'],
+                    'summary_title': 'Podsumowanie',
+                    'total_regular': 'Suma godzin zwykłych',
+                    'total_overtime': 'Suma nadgodzin',
+                    'total_cost': 'Koszt całkowity',
+                    'days_worked': 'Dni przepracowane',
+                    'personnel_count': 'Zaangażowany personel',
+                    'page': 'Strona',
+                    'of': 'z',
+                    'footer': 'pyArchInit - Zarządzanie danymi archeologicznymi',
                 },
             }
             t = i18n.get(lang, i18n['en'])
@@ -2037,19 +2139,19 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
             # Build with header/footer
             doc.build(elements, onFirstPage=header_footer, onLaterPages=header_footer)
 
-            QMessageBox.information(self, "OK", f"PDF exported: {file_path}", QMessageBox.StandardButton.Ok)
+            QMessageBox.information(self, "OK", sm_text(self.L, 'pdf_exported', path=file_path), QMessageBox.StandardButton.Ok)
         except Exception as e:
-            QMessageBox.warning(self, "Error", f"PDF export failed: {str(e)}", QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'pdf_failed', err=e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_export_excel_pressed(self):
         """Export attendance records to Excel."""
         if not bool(self.DATA_LIST):
-            QMessageBox.warning(self, "Warning", "No records to export.", QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'), sm_text(self.L, 'no_records_export'), QMessageBox.StandardButton.Ok)
             return
 
         home = os.environ['PYARCHINIT_HOME']
         default_name = "attendance_report.csv"
-        file_path, _ = QFileDialog.getSaveFileName(self, "Export Excel/CSV", os.path.join(home, default_name), "CSV (*.csv);;Excel (*.xlsx)")
+        file_path, _ = QFileDialog.getSaveFileName(self, sm_text(self.L, 'dlg_excel'), os.path.join(home, default_name), "CSV (*.csv);;Excel (*.xlsx)")
         if not file_path:
             return
 
@@ -2058,7 +2160,16 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
 
             lang = self.L
             hdrs = {'it': ['Data', 'ID Personale', 'Ora Ingresso', 'Ora Uscita', 'Ore Ordinarie', 'Ore Straordinario', 'Tipo Giornata', 'Turno', 'Area Lavoro', 'Costo Giornata', 'Note'],
-                    'en': ['Date', 'Personnel ID', 'Clock In', 'Clock Out', 'Regular Hours', 'Overtime Hours', 'Day Type', 'Shift', 'Work Area', 'Daily Cost', 'Notes']}
+                    'en': ['Date', 'Personnel ID', 'Clock In', 'Clock Out', 'Regular Hours', 'Overtime Hours', 'Day Type', 'Shift', 'Work Area', 'Daily Cost', 'Notes'],
+                    'de': ['Datum', 'Personal-ID', 'Eingang', 'Ausgang', 'Normalstunden', 'Überstunden', 'Tagestyp', 'Schicht', 'Arbeitsbereich', 'Tageskosten', 'Notizen'],
+                    'es': ['Fecha', 'ID Personal', 'Hora Entrada', 'Hora Salida', 'Horas Ordinarias', 'Horas Extra', 'Tipo de Jornada', 'Turno', 'Área de Trabajo', 'Coste Diario', 'Notas'],
+                    'fr': ['Date', 'ID Personnel', 'Heure Entrée', 'Heure Sortie', 'Heures Normales', 'Heures Supp.', 'Type de Journée', 'Équipe', 'Zone de Travail', 'Coût Journalier', 'Notes'],
+                    'ar': ['التاريخ', 'رقم الموظف', 'وقت الدخول', 'وقت الخروج', 'الساعات العادية', 'الساعات الإضافية', 'نوع اليوم', 'الوردية', 'منطقة العمل', 'التكلفة اليومية', 'ملاحظات'],
+                    'ca': ['Data', 'ID Personal', 'Hora Entrada', 'Hora Sortida', 'Hores Ordinàries', 'Hores Extra', 'Tipus de Jornada', 'Torn', "Àrea de Treball", 'Cost Diari', 'Notes'],
+                    'ro': ['Data', 'ID Personal', 'Ora Intrare', 'Ora Ieșire', 'Ore Normale', 'Ore Suplimentare', 'Tip Zi', 'Tură', 'Zonă de Lucru', 'Cost Zilnic', 'Note'],
+                    'pt': ['Data', 'ID Pessoal', 'Hora Entrada', 'Hora Saída', 'Horas Normais', 'Horas Extra', 'Tipo de Dia', 'Turno', 'Área de Trabalho', 'Custo Diário', 'Notas'],
+                    'el': ['Ημερομηνία', 'Κωδ. Προσωπικού', 'Ώρα Εισόδου', 'Ώρα Εξόδου', 'Κανονικές Ώρες', 'Υπερωρίες', 'Τύπος Ημέρας', 'Βάρδια', 'Περιοχή Εργασίας', 'Ημερήσιο Κόστος', 'Σημειώσεις'],
+                    'pl': ['Data', 'ID personelu', 'Godzina wejścia', 'Godzina wyjścia', 'Godziny zwykłe', 'Nadgodziny', 'Typ dnia', 'Zmiana', 'Obszar pracy', 'Koszt dnia', 'Uwagi']}
             headers = hdrs.get(lang, hdrs['en'])
 
             if file_path.endswith('.xlsx'):
@@ -2084,7 +2195,7 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                         ])
                     wb.save(file_path)
                 except ImportError:
-                    QMessageBox.warning(self, "Warning", "openpyxl not installed. Saving as CSV instead.", QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_warning'), sm_text(self.L, 'openpyxl_missing'), QMessageBox.StandardButton.Ok)
                     file_path = file_path.replace('.xlsx', '.csv')
 
             if file_path.endswith('.csv'):
@@ -2106,9 +2217,9 @@ class pyarchinit_Presenze(QDialog, MAIN_DIALOG_CLASS):
                             str(rec.note) if rec.note else '',
                         ])
 
-            QMessageBox.information(self, "OK", f"Export completed: {file_path}", QMessageBox.StandardButton.Ok)
+            QMessageBox.information(self, "OK", sm_text(self.L, 'export_done', path=file_path), QMessageBox.StandardButton.Ok)
         except Exception as e:
-            QMessageBox.warning(self, "Error", f"Export failed: {str(e)}", QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'export_failed', err=e), QMessageBox.StandardButton.Ok)
 
 
 ## Class end

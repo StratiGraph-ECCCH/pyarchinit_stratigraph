@@ -40,9 +40,85 @@ from ..modules.db.pyarchinit_utility import Utility
 from ..modules.utility.pyarchinit_error_check import Error_check
 from ..modules.utility.pyarchinit_theme_manager import ThemeManager
 from ..modules.utility.record_compare import records_equal
+from ..modules.utility.site_management_messages import sm_text
 
 MAIN_DIALOG_CLASS, _ = loadUiType(
     os.path.join(os.path.dirname(__file__), os.pardir, 'gui', 'ui', 'Budget.ui'))
+
+
+# Barra DBMS (navigazione, nuovo, salva, cerca…): i testi del .ui sono in
+# inglese e questa scheda non passa dal .ts, quindi si traducono qui.
+# Stesso dizionario nelle quattro schede del cantiere (lo controlla un test).
+_DBMS_TOOLBAR_I18N = {
+    'it': {'toolbar': 'Barra DBMS', 'first': 'Primo record', 'prev': 'Record precedente',
+           'next': 'Record successivo', 'last': 'Ultimo record', 'new': 'Nuovo record',
+           'save': 'Salva', 'delete': 'Elimina record', 'new_search': 'Nuova ricerca',
+           'search_go': 'Cerca', 'sort': 'Ordina per', 'show_all': 'Mostra tutti i record',
+           'connect': 'Connetti', 'dbinfo': 'Info DB', 'status': 'Stato',
+           'rec_n': 'record n.', 'rec_tot': 'record tot.'},
+    'en': {'toolbar': 'DBMS Toolbar', 'first': 'First record', 'prev': 'Previous record',
+           'next': 'Next record', 'last': 'Last record', 'new': 'New record',
+           'save': 'Save', 'delete': 'Delete record', 'new_search': 'New search',
+           'search_go': 'Search', 'sort': 'Order by', 'show_all': 'View all records',
+           'connect': 'Connect', 'dbinfo': 'DB Info', 'status': 'Status',
+           'rec_n': 'record no.', 'rec_tot': 'total records'},
+    'de': {'toolbar': 'DBMS-Leiste', 'first': 'Erster Datensatz', 'prev': 'Vorheriger Datensatz',
+           'next': 'Nächster Datensatz', 'last': 'Letzter Datensatz', 'new': 'Neuer Datensatz',
+           'save': 'Speichern', 'delete': 'Datensatz löschen', 'new_search': 'Neue Suche',
+           'search_go': 'Suchen', 'sort': 'Sortieren nach', 'show_all': 'Alle Datensätze anzeigen',
+           'connect': 'Verbinden', 'dbinfo': 'DB-Info', 'status': 'Status',
+           'rec_n': 'Datensatz Nr.', 'rec_tot': 'Datensätze gesamt'},
+    'es': {'toolbar': 'Barra DBMS', 'first': 'Primer registro', 'prev': 'Registro anterior',
+           'next': 'Registro siguiente', 'last': 'Último registro', 'new': 'Nuevo registro',
+           'save': 'Guardar', 'delete': 'Eliminar registro', 'new_search': 'Nueva búsqueda',
+           'search_go': 'Buscar', 'sort': 'Ordenar por', 'show_all': 'Ver todos los registros',
+           'connect': 'Conectar', 'dbinfo': 'Info BD', 'status': 'Estado',
+           'rec_n': 'registro n.', 'rec_tot': 'registros totales'},
+    'fr': {'toolbar': 'Barre DBMS', 'first': 'Premier enregistrement',
+           'prev': 'Enregistrement précédent', 'next': 'Enregistrement suivant',
+           'last': 'Dernier enregistrement', 'new': 'Nouvel enregistrement',
+           'save': 'Enregistrer', 'delete': "Supprimer l'enregistrement",
+           'new_search': 'Nouvelle recherche', 'search_go': 'Rechercher', 'sort': 'Trier par',
+           'show_all': 'Voir tous les enregistrements', 'connect': 'Connecter',
+           'dbinfo': 'Info BD', 'status': 'État',
+           'rec_n': 'enregistrement n.', 'rec_tot': 'enregistrements au total'},
+    'ar': {'toolbar': 'شريط قاعدة البيانات', 'first': 'السجل الأول', 'prev': 'السجل السابق',
+           'next': 'السجل التالي', 'last': 'السجل الأخير', 'new': 'سجل جديد',
+           'save': 'حفظ', 'delete': 'حذف السجل', 'new_search': 'بحث جديد',
+           'search_go': 'بحث', 'sort': 'ترتيب حسب', 'show_all': 'عرض جميع السجلات',
+           'connect': 'اتصال', 'dbinfo': 'معلومات قاعدة البيانات', 'status': 'الحالة',
+           'rec_n': 'السجل رقم', 'rec_tot': 'إجمالي السجلات'},
+    'ca': {'toolbar': 'Barra DBMS', 'first': 'Primer registre', 'prev': 'Registre anterior',
+           'next': 'Registre següent', 'last': 'Últim registre', 'new': 'Nou registre',
+           'save': 'Desar', 'delete': 'Eliminar registre', 'new_search': 'Nova cerca',
+           'search_go': 'Cercar', 'sort': 'Ordenar per', 'show_all': 'Mostra tots els registres',
+           'connect': 'Connectar', 'dbinfo': 'Info BD', 'status': 'Estat',
+           'rec_n': 'registre núm.', 'rec_tot': 'registres totals'},
+    'ro': {'toolbar': 'Bara DBMS', 'first': 'Prima înregistrare', 'prev': 'Înregistrarea anterioară',
+           'next': 'Înregistrarea următoare', 'last': 'Ultima înregistrare',
+           'new': 'Înregistrare nouă', 'save': 'Salvează', 'delete': 'Șterge înregistrarea',
+           'new_search': 'Căutare nouă', 'search_go': 'Caută', 'sort': 'Ordonează după',
+           'show_all': 'Toate înregistrările', 'connect': 'Conectare', 'dbinfo': 'Info BD',
+           'status': 'Stare', 'rec_n': 'înregistrarea nr.', 'rec_tot': 'total înregistrări'},
+    'pt': {'toolbar': 'Barra DBMS', 'first': 'Primeiro registo', 'prev': 'Registo anterior',
+           'next': 'Registo seguinte', 'last': 'Último registo', 'new': 'Novo registo',
+           'save': 'Guardar', 'delete': 'Eliminar registo', 'new_search': 'Nova pesquisa',
+           'search_go': 'Pesquisar', 'sort': 'Ordenar por', 'show_all': 'Ver todos os registos',
+           'connect': 'Ligar', 'dbinfo': 'Info BD', 'status': 'Estado',
+           'rec_n': 'registo n.º', 'rec_tot': 'total de registos'},
+    'el': {'toolbar': 'Γραμμή DBMS', 'first': 'Πρώτη εγγραφή', 'prev': 'Προηγούμενη εγγραφή',
+           'next': 'Επόμενη εγγραφή', 'last': 'Τελευταία εγγραφή', 'new': 'Νέα εγγραφή',
+           'save': 'Αποθήκευση', 'delete': 'Διαγραφή εγγραφής', 'new_search': 'Νέα αναζήτηση',
+           'search_go': 'Αναζήτηση', 'sort': 'Ταξινόμηση κατά', 'show_all': 'Όλες οι εγγραφές',
+           'connect': 'Σύνδεση', 'dbinfo': 'Πληροφορίες ΒΔ', 'status': 'Κατάσταση',
+           'rec_n': 'εγγραφή αρ.', 'rec_tot': 'σύνολο εγγραφών'},
+    'pl': {'toolbar': 'Pasek DBMS', 'first': 'Pierwszy rekord', 'prev': 'Poprzedni rekord',
+           'next': 'Następny rekord', 'last': 'Ostatni rekord', 'new': 'Nowy rekord',
+           'save': 'Zapisz', 'delete': 'Usuń rekord', 'new_search': 'Nowe wyszukiwanie',
+           'search_go': 'Szukaj', 'sort': 'Sortuj według', 'show_all': 'Pokaż wszystkie rekordy',
+           'connect': 'Połącz', 'dbinfo': 'Informacje o BD', 'status': 'Stan',
+           'rec_n': 'rekord nr', 'rec_tot': 'rekordów razem'},
+}
 
 
 class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
@@ -466,8 +542,43 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
         except:
             pass
 
+    # Intestazioni della tabella riassuntiva della linguetta Analisi
+    SUMMARY_HEADERS = {
+        'it': ['Categoria', 'Previsto', 'Effettivo', 'Scostamento', '%', 'Stato'],
+        'en': ['Category', 'Planned', 'Actual', 'Variance', '%', 'Status'],
+        'de': ['Kategorie', 'Geplant', 'Tatsächlich', 'Abweichung', '%', 'Status'],
+        'es': ['Categoría', 'Previsto', 'Efectivo', 'Desviación', '%', 'Estado'],
+        'fr': ['Catégorie', 'Prévu', 'Effectif', 'Écart', '%', 'Statut'],
+        'ar': ['الفئة', 'مخطط', 'فعلي', 'انحراف', '%', 'الحالة'],
+        'ca': ['Categoria', 'Previst', 'Efectiu', 'Desviació', '%', 'Estat'],
+        'ro': ['Categorie', 'Planificat', 'Efectiv', 'Abatere', '%', 'Stare'],
+        'pt': ['Categoria', 'Previsto', 'Efetivo', 'Desvio', '%', 'Estado'],
+        'el': ['Κατηγορία', 'Προϋπ.', 'Πραγμ.', 'Απόκλιση', '%', 'Κατάσταση'],
+        'pl': ['Kategoria', 'Plan.', 'Rzecz.', 'Odchylenie', '%', 'Stan'],
+    }
+
+    def _retranslate_dbms_toolbar(self):
+        """Etichette e suggerimenti della barra DBMS nella lingua di QGIS."""
+        t = _DBMS_TOOLBAR_I18N.get(self.L, _DBMS_TOOLBAR_I18N['en'])
+        for name, key in (('pushButton_first_rec', 'first'), ('pushButton_prev_rec', 'prev'),
+                          ('pushButton_next_rec', 'next'), ('pushButton_last_rec', 'last'),
+                          ('pushButton_new_rec', 'new'), ('pushButton_save', 'save'),
+                          ('pushButton_delete', 'delete'), ('pushButton_new_search', 'new_search'),
+                          ('pushButton_search_go', 'search_go'), ('pushButton_sort', 'sort'),
+                          ('pushButton_show_all', 'show_all'), ('pushButton_connect', 'connect')):
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setToolTip(t[key])
+        for name, key in (('label_dbms_toolbar', 'toolbar'), ('label_dbinfo', 'dbinfo'),
+                          ('label_lbl_status', 'status'), ('label_lbl_rec_n', 'rec_n'),
+                          ('label_lbl_rec_tot', 'rec_tot')):
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setText(t[key])
+
     def retranslate_ui(self):
         """Translate UI labels based on current locale."""
+        self._retranslate_dbms_toolbar()
         lang = self.L
         translations = {
             'it': {
@@ -732,6 +843,13 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
             self.tabWidget_budget.setTabText(1, at['tab_analytics'])
             self.pushButton_refresh_analytics.setText(at['btn_refresh_analytics'])
             self.pushButton_export_analytics_pdf.setText(at['btn_export_analytics'])
+            self.groupBox_card_planned.setTitle(at['total_planned'])
+            self.groupBox_card_actual.setTitle(at['total_actual'])
+            self.groupBox_card_variance.setTitle(at['variance'])
+            self.groupBox_card_usage.setTitle(at['budget_usage'])
+            self.label_filter_anno.setText(t['anno'])
+            self.tableWidget_budget_summary.setHorizontalHeaderLabels(
+                self.SUMMARY_HEADERS.get(lang, self.SUMMARY_HEADERS['en']))
         except:
             pass
 
@@ -779,30 +897,16 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
                 self.charge_list()
                 self.fill_fields()
             else:
-                if self.L == 'it':
-                    QMessageBox.warning(self, "BENVENUTO",
-                        "Benvenuto in pyArchInit " + self.NOME_SCHEDA + ". Il database e' vuoto.",
-                        QMessageBox.StandardButton.Ok)
-                elif self.L == 'de':
-                    QMessageBox.warning(self, "WILLKOMMEN",
-                        "WILLKOMMEN in pyArchInit " + self.NOME_SCHEDA + ". Die Datenbank ist leer.",
-                        QMessageBox.StandardButton.Ok)
-                else:
-                    QMessageBox.warning(self, "WELCOME",
-                        "Welcome in pyArchInit " + self.NOME_SCHEDA + ". The DB is empty.",
-                        QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_welcome'),
+                    sm_text(self.L, 'welcome', form=self.MSG_BOX_TITLE.split(' - ', 1)[-1]),
+                    QMessageBox.StandardButton.Ok)
                 self.charge_list()
                 self.BROWSE_STATUS = 'x'
                 self.on_pushButton_new_rec_pressed()
         except Exception as e:
-            e = str(e)
-            if e.find("no such table"):
-                if self.L == 'it':
-                    msg = "La connessione e' fallita {}. E' NECESSARIO RIAVVIARE QGIS".format(str(e))
-                elif self.L == 'de':
-                    msg = "Verbindungsfehler {}. QGIS neustarten".format(str(e))
-                else:
-                    msg = "The connection failed {}. You MUST RESTART QGIS".format(str(e))
+            # prima il messaggio si componeva e non si mostrava
+            QMessageBox.warning(self, sm_text(self.L, 't_connection'), sm_text(self.L, 'conn_failed', err=e),
+                                QMessageBox.StandardButton.Ok)
 
     def charge_list(self):
         sito_vl = self.UTILITY.tup_2_list_III(self.DB_MANAGER.group_by('site_table', 'sito', 'SITE'))
@@ -831,22 +935,13 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
         sito_set = conn.sito_set()
         sito_set_str = sito_set['sito_set']
         if bool(self.comboBox_sito.currentText()) and self.comboBox_sito.currentText() == sito_set_str:
-            if self.L == 'it':
-                QMessageBox.information(self, "OK", "Sei connesso al sito: %s" % str(sito_set_str), QMessageBox.StandardButton.Ok)
-            elif self.L == 'de':
-                QMessageBox.information(self, "OK", "Sie sind mit der Stätte verbunden: %s" % str(sito_set_str), QMessageBox.StandardButton.Ok)
-            else:
-                QMessageBox.information(self, "OK", "You are connected to the site: %s" % str(sito_set_str), QMessageBox.StandardButton.Ok)
+            QMessageBox.information(self, "OK",
+                sm_text(self.L, 'connected', site=sito_set_str),
+                QMessageBox.StandardButton.Ok)
         elif sito_set_str == '':
-            if self.L == 'it':
-                msg = QMessageBox.information(self, "Attenzione", "Non hai settato alcun sito.",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-            elif self.L == 'de':
-                msg = QMessageBox.information(self, "Achtung", "Sie haben keine Stätten eingerichtet.",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-            else:
-                msg = QMessageBox.information(self, "Warning", "You have not set up any site.",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+            msg = QMessageBox.information(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'no_site_set'),
+                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
             if msg == QMessageBox.StandardButton.Cancel:
                 pass
             else:
@@ -878,7 +973,7 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
                 self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
                 self.setComboBoxEnable(["self.comboBox_sito"], "False")
         except Exception as e:
-            QMessageBox.warning(self, "Error", "Error: %s" % str(e), QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'generic_error', err=e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_sort_pressed(self):
         if self.check_record_state() == 1:
@@ -921,18 +1016,9 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
                 if self.BROWSE_STATUS == "b":
                     if bool(self.DATA_LIST):
                         if self.records_equal_check() == 1:
-                            if self.L == 'it':
-                                self.update_if(QMessageBox.warning(self, 'Errore',
-                                    "Il record e' stato modificato. Vuoi salvare le modifiche?",
-                                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-                            elif self.L == 'de':
-                                self.update_if(QMessageBox.warning(self, 'Error',
-                                    "Der Record wurde geändert. Möchtest du die Änderungen speichern?",
-                                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-                            else:
-                                self.update_if(QMessageBox.warning(self, 'Error',
-                                    "The record has been changed. Do you want to save the changes?",
-                                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
+                            self.update_if(QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                                sm_text(self.L, 'save_changes'),
+                                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
         if self.BROWSE_STATUS != "n":
             if bool(self.comboBox_sito.currentText()) and self.comboBox_sito.currentText() == sito_set_str:
                 self.BROWSE_STATUS = "n"
@@ -954,29 +1040,17 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
         if self.BROWSE_STATUS == "b":
             if self.data_error_check() == 0:
                 if self.records_equal_check() == 1:
-                    if self.L == 'it':
-                        self.update_if(QMessageBox.warning(self, 'Errore',
-                            "Il record e' stato modificato. Vuoi salvare le modifiche?",
-                            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-                    elif self.L == 'de':
-                        self.update_if(QMessageBox.warning(self, 'Error',
-                            "Der Record wurde geändert. Möchtest du die Änderungen speichern?",
-                            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-                    else:
-                        self.update_if(QMessageBox.warning(self, 'Error',
-                            "The record has been changed. Do you want to save the changes?",
-                            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
+                    self.update_if(QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                        sm_text(self.L, 'save_changes'),
+                        QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
                     self.SORT_STATUS = "n"
                     self.label_sort.setText(self.SORTED_ITEMS[self.SORT_STATUS])
                     self.enable_button(1)
                     self.fill_fields(self.REC_CORR)
                 else:
-                    if self.L == 'it':
-                        QMessageBox.warning(self, "ATTENZIONE", "Non è stata realizzata alcuna modifica.", QMessageBox.StandardButton.Ok)
-                    elif self.L == 'de':
-                        QMessageBox.warning(self, "ACHTUNG", "Keine Änderung vorgenommen", QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, "Warning", "No changes have been made", QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                        sm_text(self.L, 'no_changes'),
+                        QMessageBox.StandardButton.Ok)
         else:
             if self.data_error_check() == 0:
                 test_insert = self.insert_new_rec()
@@ -999,36 +1073,17 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
         test = 0
         EC = Error_check()
 
-        if self.L == 'it':
-            if self.comboBox_sito.currentText() == "":
-                QMessageBox.warning(self, "ATTENZIONE", "Campo Sito obbligatorio!", QMessageBox.StandardButton.Ok)
-                test = 1
-            if self.comboBox_anno.currentText() == "":
-                QMessageBox.warning(self, "ATTENZIONE", "Campo Anno obbligatorio!", QMessageBox.StandardButton.Ok)
-                test = 1
-            elif EC.data_is_int(self.comboBox_anno.currentText()) == 0:
-                QMessageBox.warning(self, "ATTENZIONE", "Campo Anno: il valore deve essere numerico", QMessageBox.StandardButton.Ok)
-                test = 1
-        elif self.L == 'de':
-            if self.comboBox_sito.currentText() == "":
-                QMessageBox.warning(self, "ACHTUNG", "Feld Fundort erforderlich!", QMessageBox.StandardButton.Ok)
-                test = 1
-            if self.comboBox_anno.currentText() == "":
-                QMessageBox.warning(self, "ACHTUNG", "Feld Jahr erforderlich!", QMessageBox.StandardButton.Ok)
-                test = 1
-            elif EC.data_is_int(self.comboBox_anno.currentText()) == 0:
-                QMessageBox.warning(self, "ACHTUNG", "Feld Jahr: Der Wert muss numerisch sein", QMessageBox.StandardButton.Ok)
-                test = 1
-        else:
-            if self.comboBox_sito.currentText() == "":
-                QMessageBox.warning(self, "WARNING", "Site field required!", QMessageBox.StandardButton.Ok)
-                test = 1
-            if self.comboBox_anno.currentText() == "":
-                QMessageBox.warning(self, "WARNING", "Year field required!", QMessageBox.StandardButton.Ok)
-                test = 1
-            elif EC.data_is_int(self.comboBox_anno.currentText()) == 0:
-                QMessageBox.warning(self, "WARNING", "Year field: the value must be numeric", QMessageBox.StandardButton.Ok)
-                test = 1
+        if self.comboBox_sito.currentText() == "":
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'field_required', field=sm_text(self.L, 'f_site')), QMessageBox.StandardButton.Ok)
+            test = 1
+        if self.comboBox_anno.currentText() == "":
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'field_required', field=sm_text(self.L, 'f_year')), QMessageBox.StandardButton.Ok)
+            test = 1
+        elif EC.data_is_int(self.comboBox_anno.currentText()) == 0:
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'), sm_text(self.L, 'year_numeric'), QMessageBox.StandardButton.Ok)
+            test = 1
 
         return test
 
@@ -1068,18 +1123,13 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
             except Exception as e:
                 e_str = str(e)
                 if e_str.__contains__("IntegrityError"):
-                    if self.L == 'it':
-                        msg = self.ID_TABLE + " gia' presente nel database"
-                    elif self.L == 'de':
-                        msg = self.ID_TABLE + " bereits in der Datenbank"
-                    else:
-                        msg = self.ID_TABLE + " exist in db"
-                    QMessageBox.warning(self, "Error", "Error" + str(msg), QMessageBox.StandardButton.Ok)
+                    msg = sm_text(self.L, 'already_in_db', field=self.ID_TABLE)
+                    QMessageBox.warning(self, sm_text(self.L, 't_error'), msg, QMessageBox.StandardButton.Ok)
                 else:
-                    QMessageBox.warning(self, "Error", "Error 1 \n" + str(e), QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'generic_error', err=e), QMessageBox.StandardButton.Ok)
                 return 0
         except Exception as e:
-            QMessageBox.warning(self, "Error", "Error 2 \n" + str(e), QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'generic_error', err=e), QMessageBox.StandardButton.Ok)
             return 0
 
     def check_record_state(self):
@@ -1087,18 +1137,9 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
         if ec == 1:
             return 1
         elif self.records_equal_check() == 1 and ec == 0:
-            if self.L == 'it':
-                self.update_if(QMessageBox.warning(self, 'Errore',
-                    "Il record e' stato modificato. Vuoi salvare le modifiche?",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-            elif self.L == 'de':
-                self.update_if(QMessageBox.warning(self, 'Errore',
-                    "Der Record wurde geändert. Möchtest du die Änderungen speichern?",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
-            else:
-                self.update_if(QMessageBox.warning(self, "Error",
-                    "The record has been changed. You want to save the changes?",
-                    QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
+            self.update_if(QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'save_changes'),
+                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel))
             return 0
 
     def on_pushButton_view_all_pressed(self):
@@ -1137,7 +1178,7 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
                 self.fill_fields(0)
                 self.set_rec_counter(self.REC_TOT, self.REC_CORR + 1)
             except Exception as e:
-                QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_error'), str(e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_last_rec_pressed(self):
         if self.check_record_state() == 1:
@@ -1149,7 +1190,7 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
                 self.fill_fields(self.REC_CORR)
                 self.set_rec_counter(self.REC_TOT, self.REC_CORR + 1)
             except Exception as e:
-                QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_error'), str(e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_prev_rec_pressed(self):
         if self.check_record_state() == 1:
@@ -1158,19 +1199,16 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
             self.REC_CORR = self.REC_CORR - 1
             if self.REC_CORR == -1:
                 self.REC_CORR = 0
-                if self.L == 'it':
-                    QMessageBox.warning(self, "Attenzione", "Sei al primo record!", QMessageBox.StandardButton.Ok)
-                elif self.L == 'de':
-                    QMessageBox.warning(self, "Achtung", "du befindest dich im ersten Datensatz!", QMessageBox.StandardButton.Ok)
-                else:
-                    QMessageBox.warning(self, "Warning", "You are at the first record!", QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                    sm_text(self.L, 'first_record'),
+                    QMessageBox.StandardButton.Ok)
             else:
                 try:
                     self.empty_fields()
                     self.fill_fields(self.REC_CORR)
                     self.set_rec_counter(self.REC_TOT, self.REC_CORR + 1)
                 except Exception as e:
-                    QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_error'), str(e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_next_rec_pressed(self):
         if self.check_record_state() == 1:
@@ -1179,30 +1217,21 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
             self.REC_CORR = self.REC_CORR + 1
             if self.REC_CORR >= self.REC_TOT:
                 self.REC_CORR = self.REC_CORR - 1
-                if self.L == 'it':
-                    QMessageBox.warning(self, "Attenzione", "Sei all'ultimo record!", QMessageBox.StandardButton.Ok)
-                elif self.L == 'de':
-                    QMessageBox.warning(self, "Achtung", "du befindest dich im letzten Datensatz!", QMessageBox.StandardButton.Ok)
-                else:
-                    QMessageBox.warning(self, "Warning", "You are at the last record!", QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                    sm_text(self.L, 'last_record'),
+                    QMessageBox.StandardButton.Ok)
             else:
                 try:
                     self.empty_fields()
                     self.fill_fields(self.REC_CORR)
                     self.set_rec_counter(self.REC_TOT, self.REC_CORR + 1)
                 except Exception as e:
-                    QMessageBox.warning(self, "Error", str(e), QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_error'), str(e), QMessageBox.StandardButton.Ok)
 
     def on_pushButton_delete_pressed(self):
-        if self.L == 'it':
-            msg = QMessageBox.warning(self, "Attenzione!!!", "Vuoi veramente eliminare il record?",
-                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-        elif self.L == 'de':
-            msg = QMessageBox.warning(self, "Achtung!!!", "Willst du wirklich diesen Eintrag löschen?",
-                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-        else:
-            msg = QMessageBox.warning(self, "Warning!!!", "Do you really want to delete the record?",
-                QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+        msg = QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+            sm_text(self.L, 'delete_confirm'),
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
 
         if msg == QMessageBox.StandardButton.Cancel:
             return
@@ -1211,7 +1240,7 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
             self.DB_MANAGER.delete_one_record(self.TABLE_NAME, self.ID_TABLE, id_to_delete)
             self.charge_records()
         except Exception as e:
-            QMessageBox.warning(self, "Error", "error type: " + str(e))
+            QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'delete_error', err=e))
         if not bool(self.DATA_LIST):
             self.DATA_LIST = []
             self.DATA_LIST_REC_CORR = []
@@ -1259,10 +1288,9 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
 
     def on_pushButton_search_go_pressed(self):
         if self.BROWSE_STATUS != "f":
-            if self.L == 'it':
-                QMessageBox.warning(self, "ATTENZIONE", "Per eseguire una nuova ricerca clicca sul pulsante 'new search'", QMessageBox.StandardButton.Ok)
-            else:
-                QMessageBox.warning(self, "WARNING", "To perform a new search click on the 'new search' button", QMessageBox.StandardButton.Ok)
+            QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                sm_text(self.L, 'new_search_hint'),
+                QMessageBox.StandardButton.Ok)
         else:
             if self.comboBox_anno.currentText() != "":
                 anno = "'" + str(self.comboBox_anno.currentText()) + "'"
@@ -1281,17 +1309,15 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
             u = Utility()
             search_dict = u.remove_empty_items_fr_dict(search_dict)
             if not bool(search_dict):
-                if self.L == 'it':
-                    QMessageBox.warning(self, "ATTENZIONE", "Non è stata impostata nessuna ricerca!!!", QMessageBox.StandardButton.Ok)
-                else:
-                    QMessageBox.warning(self, "WARNING", "No search has been set!!!", QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                    sm_text(self.L, 'no_search_set'),
+                    QMessageBox.StandardButton.Ok)
             else:
                 res = self.DB_MANAGER.query_bool(search_dict, self.MAPPER_TABLE_CLASS)
                 if not bool(res):
-                    if self.L == 'it':
-                        QMessageBox.warning(self, "ATTENZIONE", "Non e' stato trovato alcun record!", QMessageBox.StandardButton.Ok)
-                    else:
-                        QMessageBox.warning(self, "Warning", "The record has not been found", QMessageBox.StandardButton.Ok)
+                    QMessageBox.warning(self, sm_text(self.L, 't_warning'),
+                        sm_text(self.L, 'not_found'),
+                        QMessageBox.StandardButton.Ok)
                     self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
                     self.DATA_LIST_REC_TEMP = self.DATA_LIST_REC_CORR = self.DATA_LIST[0]
                     self.fill_fields(self.REC_CORR)
@@ -1309,11 +1335,8 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
                     self.label_status.setText(self.STATUS_ITEMS[self.BROWSE_STATUS])
                     self.set_rec_counter(len(self.DATA_LIST), self.REC_CORR + 1)
                     self.setComboBoxEnable(["self.comboBox_sito"], "False")
-                    if self.REC_TOT == 1:
-                        strings = ("Found", self.REC_TOT, "record")
-                    else:
-                        strings = ("Found", self.REC_TOT, "records")
-                    QMessageBox.warning(self, "Message", "%s %d %s" % strings, QMessageBox.StandardButton.Ok)
+                    QMessageBox.information(self, sm_text(self.L, 't_message'), sm_text(self.L, 'found', n=self.REC_TOT),
+                                            QMessageBox.StandardButton.Ok)
         self.enable_button_search(1)
 
     def update_if(self, msg):
@@ -1486,8 +1509,8 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
                     raise ValueError(str(e))
                 except ValueError as s:
                     print(s, file=fh)
-            QMessageBox.warning(self, "Message",
-                "Encoding problem: accents or characters not accepted by the database.",
+            QMessageBox.warning(self, sm_text(self.L, 't_message'),
+                sm_text(self.L, 'encoding_error'),
                 QMessageBox.StandardButton.Ok)
             return 0
 
@@ -1613,20 +1636,7 @@ class pyarchinit_Budget(QDialog, MAIN_DIALOG_CLASS):
             table.setColumnCount(6)
 
             # Headers
-            headers_map = {
-                'it': ['Categoria', 'Previsto', 'Effettivo', 'Scostamento', '%', 'Stato'],
-                'en': ['Category', 'Planned', 'Actual', 'Variance', '%', 'Status'],
-                'de': ['Kategorie', 'Geplant', 'Tatsächlich', 'Abweichung', '%', 'Status'],
-                'es': ['Categoría', 'Previsto', 'Efectivo', 'Desviación', '%', 'Estado'],
-                'fr': ['Catégorie', 'Prévu', 'Effectif', 'Écart', '%', 'Statut'],
-                'ar': ['الفئة', 'مخطط', 'فعلي', 'انحراف', '%', 'الحالة'],
-                'ca': ['Categoria', 'Previst', 'Efectiu', 'Desviació', '%', 'Estat'],
-                'ro': ['Categorie', 'Planificat', 'Efectiv', 'Abatere', '%', 'Stare'],
-                'pt': ['Categoria', 'Previsto', 'Efetivo', 'Desvio', '%', 'Estado'],
-                'el': ['Κατηγορία', 'Προϋπ.', 'Πραγμ.', 'Απόκλιση', '%', 'Κατάσταση'],
-                'pl': ['Kategoria', 'Plan.', 'Rzecz.', 'Odchylenie', '%', 'Stan'],
-            }
-            headers = headers_map.get(self.L, headers_map['en'])
+            headers = self.SUMMARY_HEADERS.get(self.L, self.SUMMARY_HEADERS['en'])
             table.setHorizontalHeaderLabels(headers)
 
             grand_planned = 0.0
@@ -2073,12 +2083,12 @@ Plotly.newPlot('chart', data, layout, {responsive:true, displayModeBar:false});
 
             sito = self.comboBox_sito.currentText()
             if not sito:
-                QMessageBox.warning(self, "Warning", "Select a site first.", QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'), sm_text(self.L, 'select_site'), QMessageBox.StandardButton.Ok)
                 return
 
             file_path, _ = QFileDialog.getSaveFileName(
-                self, "Export Analytics PDF", "",
-                "PDF Files (*.pdf);;All Files (*)")
+                self, sm_text(self.L, 'dlg_analytics'), "",
+                "PDF (*.pdf);;" + sm_text(self.L, 'all_files') + " (*)")
             if not file_path:
                 return
 
@@ -2091,7 +2101,7 @@ Plotly.newPlot('chart', data, layout, {responsive:true, displayModeBar:false});
             search_dict = u.remove_empty_items_fr_dict(search_dict)
             records = self.DB_MANAGER.query_bool(search_dict, self.MAPPER_TABLE_CLASS)
             if not records:
-                QMessageBox.warning(self, "Warning", "No data to export.", QMessageBox.StandardButton.Ok)
+                QMessageBox.warning(self, sm_text(self.L, 't_warning'), sm_text(self.L, 'no_data_export'), QMessageBox.StandardButton.Ok)
                 return
 
             # Filter by year if available
@@ -2147,12 +2157,8 @@ Plotly.newPlot('chart', data, layout, {responsive:true, displayModeBar:false});
                 cat_data[cat]['planned'] += float(r.importo_previsto or 0)
                 cat_data[cat]['actual'] += float(r.importo_effettivo or 0)
 
-            headers_map = {
-                'it': ['Categoria', 'Previsto', 'Effettivo', 'Scostamento', '%'],
-                'en': ['Category', 'Planned', 'Actual', 'Variance', '%'],
-                'de': ['Kategorie', 'Geplant', 'Tatsächlich', 'Abweichung', '%'],
-            }
-            headers = headers_map.get(self.L, headers_map['en'])
+            # stesse intestazioni della tabella, senza la colonna «Stato»
+            headers = self.SUMMARY_HEADERS.get(self.L, self.SUMMARY_HEADERS['en'])[:5]
             table_data = [headers]
 
             for cat in sorted(cat_data.keys()):
@@ -2184,19 +2190,14 @@ Plotly.newPlot('chart', data, layout, {responsive:true, displayModeBar:false});
 
             doc.build(elements)
 
-            if self.L == 'it':
-                msg = "PDF esportato con successo in:\n" + file_path
-            elif self.L == 'de':
-                msg = "PDF erfolgreich exportiert nach:\n" + file_path
-            else:
-                msg = "PDF exported successfully to:\n" + file_path
+            msg = sm_text(self.L, 'pdf_exported', path=file_path)
             QMessageBox.information(self, "OK", msg, QMessageBox.StandardButton.Ok)
         except ImportError:
-            QMessageBox.warning(self, "Error",
-                "ReportLab is required for PDF export. Install it with: pip install reportlab",
+            QMessageBox.warning(self, sm_text(self.L, 't_error'),
+                sm_text(self.L, 'reportlab_missing'),
                 QMessageBox.StandardButton.Ok)
         except Exception as e:
-            QMessageBox.warning(self, "Error", "PDF export failed: " + str(e),
+            QMessageBox.warning(self, sm_text(self.L, 't_error'), sm_text(self.L, 'pdf_failed', err=e),
                 QMessageBox.StandardButton.Ok)
 
 

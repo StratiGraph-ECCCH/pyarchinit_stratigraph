@@ -5,6 +5,95 @@
 
 ---
 
+## [feat] - 2026-12-21 — I messaggi della gestione cantiere in 11 lingue — 5.31.0-alpha
+
+#### Changed / Modificato
+- **IT — Un catalogo solo per i messaggi a finestra** (`modules/utility/site_management_messages.py`, `sm_text(lang, key, **values)`): 81 voci in 11 lingue per Presenze, Personale, Budget, Attrezzature e Dashboard Cantiere. Prima ogni scheda aveva rami `it` / `de` / «altrimenti inglese» (72 in tutto) e la Dashboard messaggi solo in inglese. Compresi i titoli delle finestre di salvataggio, gli avvisi nella barra di QGIS (ritaglio dei DEM, viste 3D) e la categoria «Altro» del grafico. I nomi di campi e pulsanti sono quelli delle schede.
+- **IT — Gruppo dei layer del computo metrico in 11 lingue** (`GROUP_NAMES`, `group_name_for`, `find_computo_group` in `pyarchinit_dem_visualizer.py`; prima solo italiano e inglese), e così i nomi dei layer che ci finiscono dentro. Un progetto che ha già il gruppo col nome vecchio o in un'altra lingua continua a usare quello: i layer non si dividono in due gruppi.
+- **EN** — One 11-language message catalogue for the five site-management forms (dialogs, save-file titles, message-bar notices); the DEM layer group and its layers are named in the user's language, reusing a group already present in the project.
+
+#### Fixed / Corretto
+- **IT —** Se il caricamento di una scheda fallisce il motivo ora si vede: il messaggio si componeva in tre lingue ma non si mostrava mai. In un ramo l'errore si perdeva del tutto (`"… Errore: ".format(e)` senza segnaposto).
+- **IT —** «Record trovati» era in italiano fisso in Presenze e Personale e in inglese fisso in Budget e Attrezzature. In Budget e Attrezzature la conferma di eliminazione ora dice, come nelle altre, che l'azione è irreversibile. Il blocco «Elimina» di Presenze e Personale, triplicato per lingua, è uno solo.
+- **EN** — Load failures are now shown (the message was built and never displayed); fixed-language search-result messages; the delete block is no longer triplicated per language.
+
+#### Docs / Test
+- Tutorial 35 in 11 lingue: nome del gruppo di layer. Nuovo `test_site_management_messages.py` (60): catalogo completo, valori di ogni chiamata, nessun testo fisso nelle finestre, «Elimina» in 11 lingue sulle quattro schede, gruppo dei layer su un albero QGIS vero. Le cinque finestre aperte in polacco e tedesco su un database vuoto. Suite: 3964 passati, nessun fallimento nuovo. `test_us_styler.py`: il test della legenda per periodo falliva a tratti nella suite lunga (teneva le regole di un renderer già sostituito); ora legge solo testo, 0 fallimenti in 12 giri.
+- Database: nessun effetto, né su SQLite né su PostgreSQL.
+
+---
+
+## [feat] - 2026-12-21 — Il thesaurus delle schede in 11 lingue, ore e costo in Presenze, etichette del cantiere — 5.30.0-alpha
+
+#### Added / Aggiunto
+- **IT — Vocabolario delle schede in 11 lingue** (`modules/db/forms_thesaurus.py`, `modules/db/thesaurus_data/forms_<lingua>.json`): 796 voci di US, struttura, ceramica, fauna, inventario, TMA, individui, lapidei, tomba, documentazione, campioni e sito, tradotte in en, de, es, fr, ar, ca, ro, pt, el e pl (stesse sigle dell'italiano). Fino alla 5.29 queste voci esistevano solo in italiano e solo nel database d'esempio (verificato su 40 sue versioni e su master): nelle altre lingue le tendine delle schede restavano vuote, e un database nuovo non le aveva nemmeno in italiano. Restano fuori i dati del progetto d'esempio: persone, aree/settori/località, anni, Soprintendenze, toponimi.
+- **IT — Regola per i database esistenti** (SQLite e PostgreSQL, `update_forms_thesaurus`): una lista (tabella + codice) entra in una lingua solo se quella lingua non ne ha nessuna voce, così le liste già scritte o ritoccate da un progetto restano com'erano; mai doppioni (doppi dell'italiano d'origine tolti prima, su PostgreSQL farebbero fallire l'istruzione); su SQLite l'aggiornamento parte quando a una lingua manca una lista intera.
+- **EN** — The forms' controlled vocabulary in all 11 languages (796 entries each), added to every SQLite and PostgreSQL database only for lists a language does not have yet.
+
+#### Fixed / Corretto
+- **IT — Le schede trovano le voci in qualunque forma della lingua:** `query_bool` e `query_thesaurus_batch` confrontano la lingua per le prime due lettere (`IT` = `it` = `it_IT`, `EN` = `en_US` = `EN_US`) invece dell'uguaglianza esatta: le schede chiedono `EN_US` (ceramica e TMA `EN`) e le voci erano salvate in altre forme. Le tendine non mostrano doppi; l'editor del thesaurus vede tutte le righe.
+- **IT — Presenze:** ore e costo si calcolano (`ore_da_orari`, `costo_da_tariffe`): fino a 8 ore ordinarie e il resto straordinario, turni oltre la mezzanotte; costo = (ordinarie + straordinario × 1,25) × tariffa oraria, o tariffa giornaliera ÷ 8. Si ricalcola solo quando l'utente cambia orari, straordinario o persona: sfogliare non tocca i valori salvati. Ferie, Malattia e Permesso scrivono ore e costo 0 e passano prima a un record nuovo (prima riempivano il record sfogliato).
+- **IT — Etichette della gestione cantiere in 11 lingue:** computo metrico (DEM Pre/Post, poligono, area/volume, storico), finestre 2D/3D, filtro «Anno» e riepilogo del Budget, «Attivo» del Personale, avviso di manutenzione delle Attrezzature e della Dashboard, CSV e PDF di Presenze e Budget, barra DBMS delle quattro schede, nomi delle cinque icone della barra (`CANTIERE_ACTION_NAMES` in `pyarchinitPlugin.py`).
+- **IT — Script della Fauna** (`sql/add_fauna_thesaurus_complete.sql`) rigenerato dagli stessi dati: le righe non italiane erano senza accenti e, dal 13.11, disallineate dalle sigle (per esempio la riga del cavallo conteneva il cane). Chi aveva già lanciato lo script vecchio a mano tiene quelle righe: vanno cancellate perché gli updater mettano le giuste.
+- **IT — Tutorial 35** in 11 lingue: calcolo di ore e costo, pulsanti rapidi, etichette tradotte, nomi delle icone.
+- **EN** — Thesaurus language lookups accept every spelling of a language; Presenze computes hours and cost; site-management labels and toolbar names in 11 languages; fauna SQL script regenerated (it was misaligned from 13.11); tutorial 35 updated.
+
+#### Database vecchi / Old databases
+- Nessuna colonna nuova. Alla connessione (PostgreSQL) o al primo aggiornamento (SQLite) entrano le liste che in una lingua mancano del tutto; le altre non si toccano. Ore e costo delle presenze già salvate restano come sono finché non si modifica il record.
+
+#### Test
+- Nuovi: `test_forms_thesaurus.py`, `test_thesaurus_lingua_lookup.py`, `test_presenze_ore_costo.py`, `test_site_management_i18n.py`, `test_cantiere_toolbar_names.py`; PostgreSQL su `localhost:5433`. Suite: 3904 passati, nessun fallimento nuovo.
+
+---
+
+## [feat] - 2026-12-21 — Il polacco come le altre lingue, thesaurus del cantiere su PostgreSQL — 5.29.0-alpha
+
+#### Changed / Modificato
+- **IT — Polacco come le altre lingue (11 lingue):** i nomi dei 163 codici del thesaurus (`tabs/Thesaurus.py`) hanno ora tutte le 11 lingue (prima polacco e catalano 13, rumeno/portoghese/greco 7: il resto in italiano); `supported_langs` con ro, pt, el. Voci della UT (12.x) anche in polacco, rumeno, portoghese e greco (`modules/db/ut_thesaurus.py`, 374 voci); lo script della fauna con PL/RO/PT/EL; la scheda Fauna cerca anche queste quattro lingue (prima cercava 'EN').
+- **IT — Guida nel pannello laterale:** un solo elenco dei tutorial (`modules/utility/tutorials_registry.py`) per il visualizzatore e il pannello. Il pannello aveva una copia ferma a 34 capitoli e 7 lingue: francese, spagnolo, arabo e catalano ricadevano sull'italiano.
+- **IT — Tutorial 35 (Gestione cantiere)** riscritto dal codice in 11 lingue, polacco compreso: campi veri di personale, presenze, attrezzature e budget, valori del thesaurus 14.1–14.7, «Registra Oggi», conteggi della Dashboard, computo metrico (pre − post, «Salva Computo», «Esporta 2DM + 3D»), PDF e CSV. Gli altri tutorial polacchi erano già allineati.
+- **EN** — Polish behaves like every other language (thesaurus code names in 11 languages, UT values in pl/ro/pt/el, Fauna lookups); one tutorial registry for viewer and side panel (all 11 languages, 38 chapters); tutorial 35 rewritten from the code in 11 languages.
+
+#### Fixed / Corretto
+- **IT — Thesaurus del cantiere su PostgreSQL:** le voci 14.x non entravano mai (`_execute_sql(sql, {…})` invece di `**params`: TypeError nascosto da `except: pass`), e 14.4–14.7 c'erano solo in IT/en_US. Ora una sola fonte (`modules/db/site_management_thesaurus.py`, 484 voci in 11 lingue) per SQLite e PostgreSQL, inserita con `_seed_thesaurus`: aggiunge solo le voci che mancano (stessa sigla o stessa sigla estesa nella stessa lingua), non duplica e non sovrascrive le voci ritoccate; su PostgreSQL id da MAX + 1 e contatore rimesso in pari.
+- **IT — Le voci nuove arrivano ai database vecchi:** tolte le uscite «ci sono già abbastanza voci» (UT ≥ 100, cantiere ≥ 400); su SQLite l'aggiornamento parte anche quando una lingua non ha nessuna voce UT (non quando ne manca una cancellata di proposito).
+- **IT — Gerarchia TMA nel Thesaurus:** il nome della tabella si confrontava con «TMA materiali archeologici» invece di `tma_materiali_archeologici`, in tre punti: le tendine «Località parent» e «Area parent» non comparivano. Livelli Località 1, Area 2, Settore 3 in inserimento e modifica; il genitore si aggiorna solo se cambia; ripristino nell'ordine giusto; `fill_fields` non perde più il codice cambiando tabella. Nessuna scrittura sui dati esistenti (i lettori filtrano per `parent_sigla`).
+- **IT — PDF della Dashboard del cantiere:** gli stati delle attrezzature si colorano con gli stessi insiemi della Dashboard (prima solo «In uso»); aggiunti agli insiemi i valori storici che il PDF riconosceva.
+- **EN** — Site-management thesaurus never reached PostgreSQL (hidden TypeError) and is now seeded from one source on both backends without duplicates; new language rows reach existing databases; TMA hierarchy in the Thesaurus form works (table-name typo); dashboard PDF state colours.
+
+#### Rinviato / Deferred
+- **IT — s3dgraphy resta alla 1.6.0.dev197.** Provata la dev219 (quella di stratigraph-server) su una copia del codice senza `ext_libs`: 6 test in più falliscono, per due scelte della libreria. I grafi di un sito prendono uno slug (MICRO-PT81: `scavo_archeologico`, `scavo|saggio_a`): la riesportazione non ritrova il suo em.json e una stanza già riempita rischia un secondo grafo dello stesso sito. La mappatura US esclude `inclusi`, `attivita`, `struttura` (MICRO-PT68): dalla stanza non tornerebbero. Il passaggio aspetta il mapping pyArchInit di Emanuel e una prova su una stanza del dev-stack. Nota: le prove precedenti «dev197 contro dev219» nell'albero del plugin usavano sempre la libreria di `ext_libs` (i test la mettono davanti): vanno fatte in una copia senza `ext_libs`.
+- **EN** — s3dgraphy stays at 1.6.0.dev197: dev219 renames a site's graphs to slugs and drops three US columns from the mapping; waiting for Emanuel's pyArchInit mapping.
+
+#### Database vecchi / Old databases
+- Nessuna colonna nuova. PostgreSQL: alla connessione entrano le voci 14.x in 11 lingue (prima nessuna) e quelle UT in pl/ro/pt/el. SQLite: alla prima apertura, se una lingua non ha voci UT. Mai doppioni, mai voci ritoccate sovrascritte; la gerarchia TMA esistente resta com'è finché non si cambia il genitore dalla scheda.
+
+#### Test
+- Nuovi: `test_site_management_thesaurus_pg.py`, `test_thesaurus_tma_hierarchy.py`, `test_thesaurus_languages.py`, `test_ut_thesaurus_language_trigger.py`; aggiornati `test_polish_language.py`, `test_cantiere_default_terms.py`, `test_presenze_quick_register.py`. PostgreSQL provato su `localhost:5433`.
+
+---
+
+## [fix] - 2026-12-21 — Nove difetti delle schede trovati scrivendo il dizionario dei campi — 5.28.0-alpha
+
+Trovati compilando il dizionario dei campi di 26 tabelle (un Excel per tabella, fuori dal repository). Archeozoologia esclusa: non è più attiva, la sostituisce Fauna.
+
+#### Fixed / Corretto
+- **IT — Inventario materiali:** `schedatore`, `date_scheda`, `punto_rinv`, `negativo_photo`, `diapositiva` si salvavano solo alla creazione (mancavano da `TABLE_FIELDS` e da `set_LIST_REC_TEMP`): le modifiche andavano perse. Ora si salvano e si ricaricano (compilatore e data compresi). Una data vuota o scritta in un altro formato resta com'è finché non la si cambia; un record nuovo non eredita più questi campi dal record visto prima.
+- **IT — UT:** il thesaurus 12.x si cercava con lingua `it_IT`, gli updater lo scrivono `IT`: in italiano le tendine erano vuote. Ora valgono tutte le varianti della lingua (`IT`, `it`, `it_IT`…), con l'inglese come ripiego.
+- **IT — TMA:** `nsc` («Inventariati» nel PDF) veniva riscritto vuoto a ogni salvataggio; `created_at/by` e `updated_at/by` non si compilavano, quindi il controllo dei duplicati non scattava mai (su PostgreSQL dava anche errore, testo contro timestamp). `on_pushButton_auto_fill_materials_pressed` (senza pulsante) scriveva i valori spostati di una colonna.
+- **IT — Fauna:** `id_us` non si salvava mai. Ora «Seleziona US» salva `id_us` e la nuova colonna **`us_uuid`** (l'`entity_uuid` della US, stabile fra database e StratiGraph). Gli updater SQLite e PostgreSQL aggiungono la colonna e ricostruiscono i due valori dei record vecchi solo dove sito + area + US indicano una sola US (idempotente, solo valori vuoti). Se il database ha una chiave esterna `id_us … ON DELETE CASCADE` (creato da `sql/create_fauna_table.sql`, ora `SET NULL`) `id_us` non si scrive: cancellare la US cancellerebbe le schede fauna; vale `us_uuid`.
+- **IT — Età alla morte:** i pulsanti MASCHI di Kimmerle 2008 non facevano nulla; le citazioni delle suture ecto/endocraniche erano scambiate (Meindl & Lovejoy 1985 / Acsádi & Nemeskéri 1970).
+- **IT — Gestione cantiere:** la Dashboard non contava come presenti i giorni «Lavorativa» (valore predefinito di 14.3) né «Trasferta» nelle altre lingue; «Registra Oggi» (e Ferie/Malattia/Permesso) scriveva valori fuori dal thesaurus e il turno «Morning»; le attrezzature «Fuori servizio» davano avvisi di manutenzione.
+- **IT — Thesaurus Individui:** i codici 8.1–8.5 e 801.801 avevano i nomi copiati dalla Tomba; ora dicono cosa contengono (posizione del cranio, dello scheletro, orientamento dell'asse, arti superiori e inferiori, valori sì/no).
+- **IT — Scheda US:** le caselle dei campioni e dei numeri di catalogo stanno sotto etichette scambiate (dal 2018 e dal 2020). Decisione di Enzo: il dato vero è quello dell'etichetta, i dati non si toccano (nessuna migrazione, compatibile con le versioni vecchie sullo stesso PostgreSQL); il PDF ora stampa ogni colonna sotto il titolo che l'utente ha visto. Corretto il refuso «Nr. Cat. Genenerale» nell'interfaccia e in 18 file di traduzione (.qm ricompilati).
+- **EN** — Fixed nine form defects found while writing the field dictionary: finds fields lost on edit, empty UT thesaurus dropdowns in Italian, TMA `nsc` wiped and audit/duplicate check, Fauna `id_us` never saved (now saved with a new `us_uuid`, old records backfilled when unambiguous, never written under an ON DELETE CASCADE key), Kimmerle male buttons and swapped suture citations, site-management day/shift/equipment values, misnamed individual thesaurus codes, US samples printed under the wrong PDF heading and the «Genenerale» typo.
+
+#### Database vecchi / Old databases
+- Solo Fauna cambia lo schema: colonna `us_uuid` TEXT, aggiunta alla prima connessione (SQLite con il backup dell'updater, PostgreSQL in `run_essential_migrations`). Le altre correzioni sono solo codice. I valori già persi (modifiche dell'inventario, `nsc` della TMA) non si recuperano.
+
+#### Test
+- Nuovi: `test_schede_inv_tma_ut.py` (22), `test_fauna_us_link.py`, `test_fauna_cascade_fk.py` (9), `test_deteta_kimmerle_sutures.py`, `test_cantiere_default_terms.py`, `test_presenze_quick_register.py`, `test_us_labels_meaning.py` (4); PostgreSQL provato su `localhost:5433`. Suite: 3795 passati, nessun fallimento nuovo rispetto alla 5.27.5 (quelli rimasti sono d'ambiente).
+
 ## [refactor] - 2026-12-15 — s3dgraphy dev197: il timbro delle operazioni inviate lo mette la libreria — 5.27.5-alpha
 
 #### Changed / Modificato
