@@ -603,23 +603,9 @@
 ],
 [
 "Pottery",
-"BS",
-"Engalba negra",
-"Tractament de superfície amb engalba negra",
-"11.8"
-],
-[
-"Pottery",
 "BRS",
 "Engalba marró",
 "Tractament de superfície amb engalba marró",
-"11.8"
-],
-[
-"Pottery",
-"WS",
-"Engalba blanca",
-"Tractament de superfície amb engalba blanca",
 "11.8"
 ],
 [
@@ -1457,7 +1443,7 @@
 ],
 [
 "individui_table",
-"IN ",
+"IN",
 "En eix",
 "Posició del crani — En eix",
 "8.1"
@@ -1870,14 +1856,14 @@
 ],
 [
 "inventario_materiali_table",
-"RC ",
+"RC",
 "Material ceràmic",
 "Material ceràmic",
 "3.1"
 ],
 [
 "inventario_materiali_table",
-"RM ",
+"RM",
 "Material metàl·lic",
 "Material metàl·lic",
 "3.1"
@@ -1898,17 +1884,10 @@
 ],
 [
 "inventario_materiali_table",
-"Sia",
-"Sigil·lata africana",
-"Tipologia de material",
-"3.1"
-],
-[
-"inventario_materiali_table",
 "Med",
 "Adriàtica central",
-"Tipologia de material",
-"3.1"
+"Med",
+"3.2"
 ],
 [
 "inventario_materiali_table",
@@ -1947,14 +1926,14 @@
 ],
 [
 "inventario_materiali_table",
-"%",
+"PCT",
 "Percentatge",
 "Unitat de mesura — Percentatge",
 "3.10"
 ],
 [
 "inventario_materiali_table",
-"VN ",
+"VN",
 "Vernís negre",
 "Vernís negre",
 "3.2"
@@ -1975,14 +1954,14 @@
 ],
 [
 "inventario_materiali_table",
-"CC ",
+"CC",
 "Ceràmica comuna",
 "Ceràmica comuna",
 "3.2"
 ],
 [
 "inventario_materiali_table",
-"PS ",
+"PS",
 "Parets fines",
 "Parets fines",
 "3.2"
@@ -2024,28 +2003,28 @@
 ],
 [
 "inventario_materiali_table",
-"OL ",
+"OL",
 "Olla",
 "Olla",
 "3.3"
 ],
 [
 "inventario_materiali_table",
-"BR ",
+"BR",
 "Gerro",
 "Gerro",
 "3.3"
 ],
 [
 "inventario_materiali_table",
-"CO ",
+"CO",
 "Copa",
 "Copa",
 "3.3"
 ],
 [
 "inventario_materiali_table",
-"AN ",
+"AN",
 "Àmfora",
 "Àmfora",
 "3.3"
@@ -2157,7 +2136,7 @@
 ],
 [
 "inventario_materiali_table",
-"MM ",
+"MM",
 "mm",
 "mil·límetres",
 "3.6"
@@ -2269,7 +2248,7 @@
 ],
 [
 "inventario_materiali_table",
-"SU ",
+"SU",
 "A tota la superfície",
 "Posició de la tècnica — A tota la superfície",
 "3.8"
@@ -2311,7 +2290,7 @@
 ],
 [
 "inventario_materiali_table",
-"No ",
+"No",
 "No",
 "Valor sí-no.",
 "301.301"
@@ -2353,22 +2332,8 @@
 ],
 [
 "site_table",
-"Trp",
-"Rases preventives",
-"Tipologia d'intervenció/jaciment.",
-"1.1"
-],
-[
-"site_table",
 "Son",
 "Sondeig preventiu",
-"Tipologia d'intervenció/jaciment.",
-"1.1"
-],
-[
-"site_table",
-"Sop",
-"Sondejos preventius",
 "Tipologia d'intervenció/jaciment.",
 "1.1"
 ],
@@ -2402,7 +2367,7 @@
 ],
 [
 "struttura_table",
-"TB ",
+"TB",
 "Tomba",
 "Tomba",
 "6.1"
@@ -2451,7 +2416,7 @@
 ],
 [
 "struttura_table",
-"ED ",
+"ED",
 "Edifici",
 "Edifici",
 "6.1"
@@ -2850,7 +2815,7 @@
 ],
 [
 "struttura_table",
-"SP ",
+"SP",
 "Estructura privada",
 "Estructura privada",
 "6.2"
@@ -2864,7 +2829,7 @@
 ],
 [
 "struttura_table",
-"SE ",
+"SE",
 "Estructura eclesiàstica",
 "Estructura eclesiàstica",
 "6.2"
@@ -2878,14 +2843,14 @@
 ],
 [
 "struttura_table",
-"SA ",
+"SA",
 "Estructura d'habitatge",
 "Estructura d'habitatge",
 "6.3"
 ],
 [
 "struttura_table",
-"SF ",
+"SF",
 "Estructura funerària",
 "Estructura funerària",
 "6.3"
@@ -2899,14 +2864,14 @@
 ],
 [
 "struttura_table",
-"SM ",
+"SM",
 "Estructura monàstica",
 "Estructura monàstica",
 "6.3"
 ],
 [
 "struttura_table",
-"SI ",
+"SI",
 "Estructura hidràulica",
 "Estructura hidràulica",
 "6.3"
@@ -2920,21 +2885,21 @@
 ],
 [
 "struttura_table",
-"VA ",
+"VA",
 "Bassa",
 "La sigla VA inclou qualsevol tipologia de bassa",
 "6.3"
 ],
 [
 "struttura_table",
-"ST ",
+"ST",
 "Via",
 "La sigla ST inclou qualsevol tipologia de via",
 "6.3"
 ],
 [
 "struttura_table",
-"TB ",
+"TB",
 "Tomba",
 "La sigla TB inclou qualsevol tipologia de tomba",
 "6.3"
@@ -3004,119 +2969,119 @@
 ],
 [
 "struttura_table",
-"AN ",
+"AN",
 "Amfiteatre",
 "La sigla AN indica l'amfiteatre",
 "6.3"
 ],
 [
 "struttura_table",
-"FG ",
+"FG",
 "Claveguera",
 "La sigla FO inclou qualsevol tipologia de claveguera",
 "6.3"
 ],
 [
 "struttura_table",
-"CA ",
+"CA",
 "Cabana",
 "La sigla CA inclou qualsevol tipologia de cabana",
 "6.3"
 ],
 [
 "struttura_table",
-"CL ",
+"CL",
 "Canaleta",
 "La sigla CL inclou les canaletes de desguàs de l'aigua",
 "6.3"
 ],
 [
 "struttura_table",
-"OS ",
+"OS",
 "Ossera",
 "La sigla OS indica l'ossera",
 "6.3"
 ],
 [
 "struttura_table",
-"CM ",
+"CM",
 "Recinte emmurallat",
 "La sigla CM inclou qualsevol tipologia de recinte emmurallat",
 "6.3"
 ],
 [
 "struttura_table",
-"PZ ",
+"PZ",
 "Pou",
 "La sigla PZ inclou qualsevol tipologia de pou",
 "6.3"
 ],
 [
 "struttura_table",
-"FS ",
+"FS",
 "Fossa d'abocament",
 "La sigla FS indica les fosses d'abocament",
 "6.3"
 ],
 [
 "struttura_table",
-"MU ",
+"MU",
 "Mur",
 "La sigla MU inclou qualsevol tipologia de mur",
 "6.3"
 ],
 [
 "struttura_table",
-"CN ",
+"CN",
 "Canal",
 "La sigla CN indica els canals",
 "6.3"
 ],
 [
 "struttura_table",
-"ED ",
+"ED",
 "Edifici",
 "La sigla ED inclou qualsevol tipologia d'edifici",
 "6.3"
 ],
 [
 "struttura_table",
-"FO ",
+"FO",
 "Forn",
 "La sigla FO inclou totes les tipologies de forn",
 "6.3"
 ],
 [
 "struttura_table",
-"TO ",
+"TO",
 "Torre",
 "La sigla TO indica les torres",
 "6.3"
 ],
 [
 "struttura_table",
-"CI ",
+"CI",
 "Cisterna",
 "La sigla CI inclou qualsevol tipologia de cisterna",
 "6.3"
 ],
 [
 "struttura_table",
-"PA ",
+"PA",
 "Paviment",
 "La sigla PA inclou qualsevol tipologia de paviment",
 "6.3"
 ],
 [
 "struttura_table",
-"RE ",
+"RE",
 "Recinte funerari",
 "La sigla RE inclou qualsevol tipologia de recinte funerari",
 "6.3"
 ],
 [
 "struttura_table",
-"VE ",
+"VE",
 "Cambra d'aire de grava",
 "S'utilitza per a totes les cambres d'aire fitxades a la fitxa d'estructura",
 "6.3"
@@ -3235,21 +3200,21 @@
 ],
 [
 "struttura_table",
-"CA ",
+"CA",
 "Carreus de gres",
 "Carreus de gres",
 "6.5"
 ],
 [
 "struttura_table",
-"CT ",
+"CT",
 "Carreus de tova",
 "Carreus de tova",
 "6.5"
 ],
 [
 "struttura_table",
-"CC ",
+"CC",
 "Carreus de pedra calcària",
 "Carreus de pedra calcària",
 "6.5"
@@ -3269,11 +3234,11 @@
 "6.6"
 ],
 [
-"struttura_table",
+"tomba_table",
 "TNT",
 "Retall a la terra nua",
 "Retall a la terra nua",
-"6.6"
+"7.4"
 ],
 [
 "struttura_table",
@@ -3298,16 +3263,9 @@
 ],
 [
 "struttura_table",
-"CL ",
+"CL",
 "Canal de libació",
 "Canal de libació",
-"6.6"
-],
-[
-"struttura_table",
-"CAP",
-"Coberta de teules a doble vessant",
-"Coberta de teules a doble vessant",
 "6.6"
 ],
 [
@@ -3333,7 +3291,7 @@
 ],
 [
 "struttura_table",
-"BP ",
+"BP",
 "Forat de bastida",
 "Forat de bastida",
 "6.6"
@@ -3382,7 +3340,7 @@
 ],
 [
 "struttura_table",
-"m  ",
+"m",
 "Metres",
 "Metres",
 "6.8"
@@ -3593,34 +3551,6 @@
 [
 "tma_materiali_archeologici",
 "SCA",
-"Excavació arqueològica",
-"Denominació de l'excavació — Excavació arqueològica",
-"10.5"
-],
-[
-"tma_materiali_archeologici",
-"SAG",
-"Sondeig de verificació",
-"Denominació de l'excavació — Sondeig de verificació",
-"10.5"
-],
-[
-"tma_materiali_archeologici",
-"ASS",
-"Seguiment arqueològic",
-"Denominació de l'excavació — Seguiment arqueològic",
-"10.5"
-],
-[
-"tma_materiali_archeologici",
-"RIC",
-"Prospecció superficial",
-"Denominació de l'excavació — Prospecció superficial",
-"10.5"
-],
-[
-"tma_materiali_archeologici",
-"SCA",
 "Excavació estratigràfica",
 "Tipus d'adquisició — Excavació estratigràfica",
 "10.6"
@@ -3672,14 +3602,14 @@
 "FOT",
 "Fotografia digital",
 "Tipus de fotografia — Fotografia digital",
-"10.9"
+"10.8"
 ],
 [
 "tma_materiali_archeologici",
 "MAC",
 "Macrofotografia",
 "Tipus de fotografia — Macrofotografia",
-"10.9"
+"10.8"
 ],
 [
 "tma_materiali_ripetibili",
@@ -4089,7 +4019,7 @@
 ],
 [
 "tomba_table",
-"lib",
+"LIBN",
 "No",
 "Canal de libació no",
 "701.701"
@@ -4103,7 +4033,7 @@
 ],
 [
 "tomba_table",
-"cor",
+"CORN",
 "No",
 "Aixovar no",
 "702.702"
@@ -4145,20 +4075,6 @@
 ],
 [
 "us_table",
-"Fri",
-"Friable",
-"Consistència d'una UE.",
-"2.11"
-],
-[
-"us_table",
-"Com",
-"Compacta",
-"Consistència d'una UE.",
-"2.11"
-],
-[
-"us_table",
 "Pla",
 "Plàstica",
 "Consistència d'una UE.",
@@ -4187,51 +4103,30 @@
 ],
 [
 "us_table",
-"CB ",
+"CB",
 "Bo",
 "Bo",
 "2.12"
 ],
 [
 "us_table",
-"CO ",
+"CO",
 "Excel·lent",
 "Excel·lent",
 "2.12"
 ],
 [
 "us_table",
-"CP ",
+"CP",
 "Pèssim",
 "Pèssim",
 "2.12"
 ],
 [
 "us_table",
-"CS ",
+"CS",
 "Escàs",
 "Escàs",
-"2.12"
-],
-[
-"us_table",
-"Ott",
-"Excel·lent",
-"Descripció de l'estat de conservació d'una UE.",
-"2.12"
-],
-[
-"us_table",
-"Buo",
-"Bo",
-"Descripció de l'estat de conservació d'una UE.",
-"2.12"
-],
-[
-"us_table",
-"Sca",
-"Escàs",
-"Descripció de l'estat de conservació d'una UE.",
 "2.12"
 ],
 [
@@ -4278,7 +4173,7 @@
 ],
 [
 "us_table",
-"CMa",
+"MLF",
 "Malacofauna",
 "Tipologia de mostra.",
 "2.13"
@@ -4362,13 +4257,6 @@
 ],
 [
 "us_table",
-"CON",
-"Petxines",
-"Petxines",
-"2.14"
-],
-[
-"us_table",
 "CAR",
 "Grumolls de carbó",
 "Grumolls de carbó",
@@ -4379,7 +4267,7 @@
 "MAN",
 "Grumolls de manganès",
 "Grumolls de manganès",
-"2.14"
+"2.15"
 ],
 [
 "us_table",
@@ -4397,7 +4285,7 @@
 ],
 [
 "us_table",
-"Leg",
+"LGN",
 "Fusta",
 "Tipologia d'inclusió orgànica dins d'una UE.",
 "2.14"
@@ -4418,7 +4306,7 @@
 ],
 [
 "us_table",
-"Car",
+"CRB",
 "Carbons",
 "Tipologia d'inclusió orgànica dins d'una UE.",
 "2.14"
@@ -4474,7 +4362,7 @@
 ],
 [
 "us_table",
-"Lat",
+"FLA",
 "Fragments latericis",
 "Fragments latericis",
 "2.15"
@@ -4502,7 +4390,7 @@
 ],
 [
 "us_table",
-"mal",
+"GMA",
 "Grumolls de morter",
 "Grumolls de morter",
 "2.15"
@@ -4558,13 +4446,6 @@
 ],
 [
 "us_table",
-"Ghi",
-"Grava",
-"Tipologia de component inorgànic d'una UE.",
-"2.15"
-],
-[
-"us_table",
 "Rif",
 "Deixalles contemporànies",
 "Tipologia d'inclusió present dins de la matriu de la UE.",
@@ -4593,7 +4474,7 @@
 ],
 [
 "us_table",
-"Int",
+"ITN",
 "Arrebossat",
 "Tipologia d'inclusió artificial present dins d'una UE.",
 "2.15"
@@ -4663,16 +4544,9 @@
 ],
 [
 "us_table",
-"BC ",
+"BC",
 "Carreuons de calcària",
 "Carreuons de calcària",
-"2.15"
-],
-[
-"us_table",
-"Ma ",
-"Morter",
-"Morter",
 "2.15"
 ],
 [
@@ -4693,13 +4567,6 @@
 "us_table",
 "Fot",
 "Fotografia",
-"Tipologia de documentació relativa a una UE.",
-"2.19"
-],
-[
-"us_table",
-"Sez",
-"Secció",
 "Tipologia de documentació relativa a una UE.",
 "2.19"
 ],
@@ -4726,21 +4593,21 @@
 ],
 [
 "us_table",
-"ST ",
+"ST",
 "Estrat de terra",
 "Estrat de terra",
 "2.3"
 ],
 [
 "us_table",
-"SM ",
+"SM",
 "Estructura d'obra",
 "Estructura d'obra",
-"2.3"
+"2.4"
 ],
 [
 "us_table",
-"SA ",
+"SA",
 "Estrat d'argila",
 "Estrat d'argila",
 "2.3"
@@ -4754,21 +4621,21 @@
 ],
 [
 "us_table",
-"TA ",
+"TA",
 "Retall",
 "Retall",
 "2.3"
 ],
 [
 "us_table",
-"DE ",
+"DE",
 "Dipòsit",
 "Dipòsit",
 "2.3"
 ],
 [
 "us_table",
-"RI ",
+"RI",
 "Reompliment",
 "Reompliment",
 "2.3"
@@ -4796,21 +4663,21 @@
 ],
 [
 "us_table",
-"SS ",
+"SS",
 "Estrat de sorra",
 "Estrat de sorra",
 "2.3"
 ],
 [
 "us_table",
-"SC ",
+"SC",
 "Estrat de còdols",
 "Estrat de còdols",
 "2.3"
 ],
 [
 "us_table",
-"SO ",
+"SO",
 "Estrat de restes esquelètiques",
 "Estrat de restes esquelètiques",
 "2.3"
@@ -4838,7 +4705,7 @@
 ],
 [
 "us_table",
-"acf",
+"SACF",
 "Estrat argilós de color fosc amb carbons, fragments ceràmics i fragments latericis",
 "Estrat argilós de color fosc amb carbons, fragments ceràmics i fragments latericis",
 "2.3"
@@ -4852,24 +4719,10 @@
 ],
 [
 "us_table",
-"Rie",
-"Reompliment",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
 "Stm",
 "Estrat de runa",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Sta",
-"Estrat d'argila",
-"Tipologia de definició estratigràfica",
-"2.3"
+"Estrat de runa",
+"2.4"
 ],
 [
 "us_table",
@@ -4950,13 +4803,6 @@
 ],
 [
 "us_table",
-"Rel",
-"Material lític",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
 "Spc",
 "Estrat de pedres i còdols",
 "Tipologia de definició estratigràfica",
@@ -4971,13 +4817,6 @@
 ],
 [
 "us_table",
-"Sts",
-"Estrat de sorra",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
 "Ssa",
 "Estrat de sorra i argila",
 "Tipologia de definició estratigràfica",
@@ -4985,15 +4824,8 @@
 ],
 [
 "us_table",
-"Ssc",
+"SSCA",
 "Estrat de sorra i carbó",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Stt",
-"Estrat de terra",
 "Tipologia de definició estratigràfica",
 "2.3"
 ],
@@ -5015,41 +4847,27 @@
 "us_table",
 "Cav",
 "Cables",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Rep",
-"Material genèric",
-"Tipologia de definició estratigràfica",
-"2.3"
+"Cables",
+"2.4"
 ],
 [
 "us_table",
 "Ass",
 "Entaulat de fusta",
-"Tipologia de definició estratigràfica",
-"2.3"
+"Entaulat de fusta",
+"2.4"
 ],
 [
 "us_table",
 "Mat",
 "Materials heterogenis",
-"Tipologia de definició estratigràfica",
-"2.3"
+"Materials heterogenis",
+"2.4"
 ],
 [
 "us_table",
 "Con",
 "Formigó",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Str",
-"Estructura d'obra",
 "Tipologia de definició estratigràfica",
 "2.3"
 ],
@@ -5062,7 +4880,7 @@
 ],
 [
 "us_table",
-"STc",
+"SCAR",
 "Estrat de carbó",
 "Tipologia de definició estratigràfica",
 "2.3"
@@ -5071,13 +4889,6 @@
 "us_table",
 "Scu",
 "Estrat de cendra i ossos humans cremats",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Scl",
-"Estrat de còdols i material latericià",
 "Tipologia de definició estratigràfica",
 "2.3"
 ],
@@ -5099,54 +4910,19 @@
 "us_table",
 "Elc",
 "Element de ciment",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"reo",
-"Objecte d'os",
-"Tipologia de definició estratigràfica",
-"2.3"
+"Element de ciment",
+"2.4"
 ],
 [
 "us_table",
 "Blo",
 "Bloc de morter",
-"Tipologia de definició estratigràfica",
-"2.3"
+"Bloc de morter",
+"2.4"
 ],
 [
 "us_table",
-"Reb",
-"Objecte de bronze",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Reo",
-"Resta osteològica",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Reu",
-"Resta osteològica humana",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Rec",
-"Material ceràmic",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"CE ",
+"CE",
 "Cendra volcànica",
 "Estrat de cendra volcànica",
 "2.3"
@@ -5160,29 +4936,8 @@
 ],
 [
 "us_table",
-"Tag",
-"Retall",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Scc",
-"Estrat de carbó i cendra",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
 "Rcc",
 "Reompliment de carbons i cendra",
-"Tipologia de definició estratigràfica",
-"2.3"
-],
-[
-"us_table",
-"Ria",
-"Reompliment d'argila",
 "Tipologia de definició estratigràfica",
 "2.3"
 ],
@@ -5195,21 +4950,14 @@
 ],
 [
 "us_table",
-"CR ",
-"Estrat d'enderroc",
-"Estrat d'enderroc",
-"2.4"
-],
-[
-"us_table",
-"RB ",
+"RB",
 "Reompliment de retall de forat",
 "Reompliment de retall de forat",
 "2.4"
 ],
 [
 "us_table",
-"SP ",
+"SP",
 "Espoli",
 "Espoli",
 "2.4"
@@ -5316,13 +5064,6 @@
 "us_table",
 "TeN",
 "Tenaç",
-"Grau de consistència del lligant d'una UEM.",
-"2.6"
-],
-[
-"us_table",
-"TeN",
-"Tenaç",
 "Grau de consistència i textura d'una UEM.",
 "2.7"
 ],
@@ -5349,13 +5090,6 @@
 ],
 [
 "us_table",
-"Mec",
-"Mecànic",
-"Mètode d'excavació de la UE (estratigràfic/mecànic).",
-"2.8"
-],
-[
-"us_table",
 "Nat",
 "Natural",
 "Mode de formació de la UE (natural/antròpic).",
@@ -5366,13 +5100,6 @@
 "ANT",
 "Antròpica",
 "Antròpica",
-"2.9"
-],
-[
-"us_table",
-"NAT",
-"Natural",
-"Natural",
 "2.9"
 ],
 [
@@ -5517,7 +5244,7 @@
 ],
 [
 "us_table",
-"RoS",
+"RSA",
 "Rosat",
 "Color d'una UE",
 "201.201"
@@ -5545,30 +5272,513 @@
 ],
 [
 "us_table",
-"Sì ",
-"Sí",
-"Valor sí/no (UE excavada/no excavada).",
-"203.203"
-],
-[
-"us_table",
-"No ",
+"No",
 "No",
 "Valor sí/no (UE excavada/no excavada).",
 "203.203"
 ],
 [
 "us_table",
-"USI",
+"SI",
 "Sí",
 "Sí",
 "203.203"
 ],
 [
 "us_table",
-"UNO",
-"No",
-"No",
-"203.203"
+"SAF",
+"Estrat d'asfalt",
+"",
+"2.3"
+],
+[
+"us_table",
+"SMA",
+"Estrat de morter",
+"",
+"2.3"
+],
+[
+"us_table",
+"SPI",
+"Estrat de pedra",
+"",
+"2.3"
+],
+[
+"us_table",
+"SPO",
+"Estrat de pòrfir",
+"",
+"2.3"
+],
+[
+"us_table",
+"SSK",
+"Estrat de sorra i calç",
+"",
+"2.3"
+],
+[
+"us_table",
+"STMA",
+"Estrat de terra i morter",
+"",
+"2.3"
+],
+[
+"us_table",
+"STPI",
+"Estrat de terra i pedres",
+"",
+"2.3"
+],
+[
+"us_table",
+"SLA",
+"Estrat de material ceràmic constructiu",
+"",
+"2.3"
+],
+[
+"us_table",
+"SCE",
+"Estrat de cendra",
+"",
+"2.3"
+],
+[
+"struttura_table",
+"SAG",
+"Estructura agrícola",
+"",
+"6.3"
+],
+[
+"us_table",
+"CRM",
+"Ceràmica",
+"",
+"2.15"
+],
+[
+"us_table",
+"STCO",
+"Estrat de terra rubefactada",
+"",
+"2.3"
+],
+[
+"us_table",
+"SPFC",
+"Estrat de pedres i fragments ceràmics",
+"",
+"2.3"
+],
+[
+"campioni_table",
+"OSU",
+"Os humà",
+"",
+"4.1"
+],
+[
+"documentazione_table",
+"FOD",
+"Fotogrametria amb dron",
+"",
+"9.2"
+],
+[
+"individui_table",
+"RUS",
+"Girat a l'esquerra",
+"",
+"8.1"
+],
+[
+"individui_table",
+"REI",
+"Inclinat cap enrere",
+"",
+"8.1"
+],
+[
+"individui_table",
+"DLS",
+"Decúbit lateral esquerre",
+"",
+"8.2"
+],
+[
+"individui_table",
+"FLT",
+"Flexionats sobre el tòrax",
+"",
+"8.4"
+],
+[
+"individui_table",
+"ICT",
+"Encreuats sobre el tòrax",
+"",
+"8.4"
+],
+[
+"individui_table",
+"DII",
+"Estesos i encreuats",
+"",
+"8.5"
+],
+[
+"individui_table",
+"FLS",
+"Flexionats a l'esquerra",
+"",
+"8.5"
+],
+[
+"inventario_lapidei_table",
+"MAC",
+"Marbre de color",
+"",
+"5.2"
+],
+[
+"struttura_table",
+"RTG",
+"Rectangular",
+"",
+"6.15"
+],
+[
+"inventario_materiali_table",
+"VRO",
+"Vernís vermell",
+"",
+"3.7"
+],
+[
+"inventario_materiali_table",
+"SUE",
+"Superfície exterior",
+"",
+"3.8"
+],
+[
+"inventario_materiali_table",
+"PAE",
+"Paret exterior",
+"",
+"3.8"
+],
+[
+"inventario_materiali_table",
+"NES",
+"Nombre d'exemplars",
+"",
+"3.9"
+],
+[
+"inventario_materiali_table",
+"NMI",
+"Nombre mínim d'individus",
+"",
+"3.9"
+],
+[
+"struttura_table",
+"NE",
+"Nord-est",
+"",
+"6.11"
+],
+[
+"struttura_table",
+"NO",
+"Nord-oest",
+"",
+"6.11"
+],
+[
+"struttura_table",
+"SE",
+"Sud-est",
+"",
+"6.11"
+],
+[
+"struttura_table",
+"SO",
+"Sud-oest",
+"",
+"6.11"
+],
+[
+"struttura_table",
+"ESN",
+"Exterior",
+"",
+"6.11"
+],
+[
+"struttura_table",
+"PSQ",
+"Pedra escairada",
+"",
+"6.12"
+],
+[
+"struttura_table",
+"MAT",
+"Morter de terra",
+"",
+"6.12"
+],
+[
+"struttura_table",
+"ACV",
+"Arquitrau",
+"",
+"6.9"
+],
+[
+"tma_materiali_archeologici",
+"MSO",
+"Magatzem de la Superintendència",
+"",
+"10.1"
+],
+[
+"tma_materiali_archeologici",
+"DUN",
+"Dipòsit universitari",
+"",
+"10.1"
+],
+[
+"tma_materiali_archeologici",
+"EFE",
+"Edat del Ferro",
+"",
+"10.4"
+],
+[
+"tma_materiali_archeologici",
+"EET",
+"Època etrusca",
+"",
+"10.4"
+],
+[
+"tma_materiali_archeologici",
+"ERO",
+"Època romana",
+"",
+"10.4"
+],
+[
+"tma_materiali_archeologici",
+"EMO",
+"Època moderna",
+"",
+"10.4"
+],
+[
+"tma_materiali_archeologici",
+"ECO",
+"Època contemporània",
+"",
+"10.4"
+],
+[
+"tma_materiali_archeologici",
+"FDE",
+"Fotografia de detall",
+"",
+"10.8"
+],
+[
+"tma_materiali_archeologici",
+"FIN",
+"Fotografia de conjunt",
+"",
+"10.8"
+],
+[
+"tma_materiali_archeologici",
+"FPI",
+"Fotoplànol",
+"",
+"10.8"
+],
+[
+"tma_materiali_archeologici",
+"FCA",
+"Fotografia d'obra",
+"",
+"10.8"
+],
+[
+"tma_materiali_ripetibili",
+"CGR",
+"Ceràmica grollera",
+"",
+"10.11"
+],
+[
+"tma_materiali_ripetibili",
+"CFU",
+"Ceràmica de cuina",
+"",
+"10.11"
+],
+[
+"tma_materiali_ripetibili",
+"CIN",
+"Ceràmica vidrada",
+"",
+"10.11"
+],
+[
+"tma_materiali_ripetibili",
+"FOR",
+"Fragment de vora",
+"",
+"10.13"
+],
+[
+"tma_materiali_ripetibili",
+"FFO",
+"Fragment de base",
+"",
+"10.13"
+],
+[
+"tma_materiali_ripetibili",
+"FAN",
+"Fragment de nansa",
+"",
+"10.13"
+],
+[
+"tma_materiali_ripetibili",
+"FTE",
+"Fragment de teula",
+"",
+"10.13"
+],
+[
+"tma_materiali_ripetibili",
+"FCO",
+"Fragment de teula corba",
+"",
+"10.13"
+],
+[
+"tomba_table",
+"LLI",
+"Lloses de pedra",
+"",
+"7.3"
+],
+[
+"us_table",
+"MOT",
+"Molt tenaç",
+"Grau de consistència i textura d'una UEM.",
+"2.7"
+],
+[
+"us_table",
+"ABT",
+"Força tenaç",
+"Grau de consistència i textura d'una UEM.",
+"2.7"
+],
+[
+"us_table",
+"POT",
+"Poc tenaç",
+"Grau de consistència i textura d'una UEM.",
+"2.7"
+],
+[
+"us_table",
+"FRI",
+"Friable",
+"Grau de consistència i textura d'una UEM.",
+"2.7"
+],
+[
+"us_table",
+"COM",
+"Compacta",
+"Grau de consistència i textura d'una UEM.",
+"2.7"
+],
+[
+"us_table",
+"POR",
+"Porosa",
+"Grau de consistència i textura d'una UEM.",
+"2.7"
+],
+[
+"us_table",
+"GRA",
+"Granulosa",
+"Grau de consistència i textura d'una UEM.",
+"2.7"
+],
+[
+"us_table",
+"CRO",
+"Enderroc",
+"Enderroc",
+"2.3"
+],
+[
+"tma_materiali_archeologici",
+"PIA",
+"Planta",
+"Tipus de dibuix",
+"10.9"
+],
+[
+"tma_materiali_archeologici",
+"SEZ",
+"Secció",
+"Tipus de dibuix",
+"10.9"
+],
+[
+"tma_materiali_archeologici",
+"PRO",
+"Alçat",
+"Tipus de dibuix",
+"10.9"
+],
+[
+"tma_materiali_archeologici",
+"ASN",
+"Axonometria",
+"Tipus de dibuix",
+"10.9"
+],
+[
+"tma_materiali_archeologici",
+"DET",
+"Detall",
+"Tipus de dibuix",
+"10.9"
+],
+[
+"tma_materiali_archeologici",
+"SCH",
+"Croquis",
+"Tipus de dibuix",
+"10.9"
 ]
 ]

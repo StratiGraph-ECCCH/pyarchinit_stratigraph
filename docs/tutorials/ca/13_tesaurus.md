@@ -133,6 +133,10 @@ Llengua del terme.
 - ES (Espanyol)
 - AR (Àrab)
 - CA (Català)
+- RO (Romanès)
+- PT (Portuguès)
+- EL (Grec)
+- PL (Polonès)
 
 ---
 
@@ -162,6 +166,27 @@ Nivell a la jerarquia (0=arrel, 1=primer nivell, etc.).
 ---
 
 ## Funcionalitats Especials
+
+### El vostre tesaurus i les altres llengües
+
+El tesaurus és del projecte. Una base de dades nova neix **buida**; les entrades d'exemple, en 11 llengües, són només a la base de dades d'exemple (`resources/dbfiles/pyarchinit_db.sqlite`): es poden fer servir, ampliar, modificar o esborrar totes per començar de nou. El plugin no afegeix mai entrades pel seu compte.
+
+**Termes escrits en una altra llengua.** Els desplegables mostren primer les entrades en la llengua de QGIS i després les que només existeixen en una altra, marcades amb el codi: `Strato di cenere (it)`. La marca només apareix en pantalla: al registre es desa `Strato di cenere`.
+
+**Afegeix traducció.** Obriu una entrada, premeu el botó, trieu la llengua i escriviu el terme i la descripció: la nova entrada té la mateixa **sigla**, que és el que uneix les traduccions. Per a les entrades d'exemple la traducció ja es proposa. En canviar la sigla o eliminar una entrada, la fitxa pregunta si cal fer-ho també a les traduccions.
+
+**Una sigla per terme.** Si a la mateixa llista dos termes tenen la mateixa sigla, les traduccions no es poden enllaçar.
+
+### Importa des de SKOS
+
+El botó **Importa des de SKOS** porta al vostre tesaurus els termes de pyArchInit publicats al repositori de vocabularis d'Extended Matrix. És útil per a una base de dades nova, que neix buida.
+
+1. Trieu la fitxa i premeu **Baixa del repositori**, o obriu un fitxer `.ttl` amb **Obre un fitxer…**.
+2. Trieu les llistes i les llengües. Al costat de cada llengua hi ha el nombre de termes de la font.
+3. Reviseu la previsualització i desmarqueu el que no vulgueu.
+4. Premeu **Importa** i confirmeu.
+
+No s'escriu res fins que confirmeu, i les vostres entrades queden com estan. **Diferent de la vostra**: l'entrada no està seleccionada; si la seleccioneu, el text de la font substitueix el vostre. **Sigla ambigua**: la sigla indica diversos termes i l'entrada no s'importa. Les traduccions prenen la sigla que ja feu servir. Una entrada que hàgiu esborrat es torna a proposar com a nova.
 
 ### Suggeriments GPT
 

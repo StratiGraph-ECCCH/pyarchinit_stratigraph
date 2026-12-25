@@ -133,6 +133,10 @@ Sprache des Begriffs.
 - ES (Spanisch)
 - AR (Arabisch)
 - CA (Katalanisch)
+- RO (Rumänisch)
+- PT (Portugiesisch)
+- EL (Griechisch)
+- PL (Polnisch)
 
 ---
 
@@ -162,6 +166,27 @@ Ebene in der Hierarchie (0=Wurzel, 1=erste Ebene, usw.).
 ---
 
 ## Spezielle Funktionen
+
+### Ihr Thesaurus und die anderen Sprachen
+
+Der Thesaurus gehört zum Projekt. Eine neue Datenbank ist zunächst **leer**; die Beispieleinträge in 11 Sprachen stehen nur in der Beispieldatenbank (`resources/dbfiles/pyarchinit_db.sqlite`): Sie können sie verwenden, ergänzen, ändern oder alle löschen und neu beginnen. Das Plugin fügt nie von sich aus Einträge hinzu.
+
+**Begriffe in einer anderen Sprache.** Die Auswahllisten zeigen zuerst die Einträge in der QGIS-Sprache und danach jene, die es nur in einer anderen Sprache gibt, mit dem Sprachkürzel: `Strato di cenere (it)`. Der Hinweis erscheint nur am Bildschirm: Gespeichert wird `Strato di cenere`.
+
+**Übersetzung hinzufügen.** Öffnen Sie einen Eintrag, drücken Sie die Schaltfläche, wählen Sie die Sprache und geben Sie Begriff und Beschreibung ein: Der neue Eintrag erhält dasselbe **Kürzel**, das die Übersetzungen verbindet. Für die Beispieleinträge wird die Übersetzung bereits vorgeschlagen. Beim Ändern des Kürzels oder Löschen eines Eintrags fragt das Formular, ob dies auch für die Übersetzungen gelten soll.
+
+**Ein Kürzel pro Begriff.** Haben zwei Begriffe derselben Liste dasselbe Kürzel, lassen sich ihre Übersetzungen nicht verbinden.
+
+### Aus SKOS importieren
+
+Die Schaltfläche **Aus SKOS importieren** übernimmt die im Vokabular-Repository von Extended Matrix veröffentlichten pyArchInit-Begriffe in Ihren Thesaurus. Das ist praktisch für eine neue Datenbank, die leer beginnt.
+
+1. Wählen Sie das Formular und drücken Sie **Aus dem Repository laden**, oder öffnen Sie mit **Datei öffnen…** eine `.ttl`-Datei.
+2. Wählen Sie Listen und Sprachen. Neben jeder Sprache steht, wie viele Begriffe die Quelle enthält.
+3. Prüfen Sie die Vorschau und entfernen Sie die Häkchen bei unerwünschten Einträgen.
+4. Drücken Sie **Importieren** und bestätigen Sie.
+
+Vor der Bestätigung wird nichts geschrieben, und Ihre Einträge bleiben unverändert. **Anders als Ihrer**: Der Eintrag ist nicht ausgewählt; wählen Sie ihn aus, ersetzt der Text der Quelle Ihren. **Mehrdeutiges Kürzel**: Das Kürzel steht für mehrere Begriffe, der Eintrag wird nicht importiert. Übersetzungen erhalten das Kürzel, das Sie bereits verwenden. Ein gelöschter Eintrag wird wieder als neu vorgeschlagen.
 
 ### GPT-Vorschläge
 

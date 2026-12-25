@@ -59,6 +59,7 @@ from qgis.gui import QgsMapCanvas
 from ..gui.imageViewer import ImageViewer
 from ..modules.utility.delegateComboBox import ComboBoxDelegate
 from ..modules.utility.pyarchinit_theme_manager import ThemeManager
+from modules.utility.thesaurus_fallback_view import mark_form
 import urllib.parse
 
 MAIN_DIALOG_CLASS, _ = loadUiType(os.path.join(os.path.dirname(__file__), os.pardir, 'gui', 'ui', 'Tma.ui'))
@@ -211,6 +212,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         self.iface = iface
 
         self.setupUi(self)
+        mark_form(self, 'tma_materiali_archeologici', 'tma_materiali_ripetibili')
 
         # Apply theme
         ThemeManager.apply_theme(self)
@@ -391,7 +393,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         l = QgsSettings().value("locale/userLocale", QVariant)
         lang = ""
         for key, values in self.LANG.items():
-            if values.__contains__(l):
+            if l in values or str(l)[:2] in values:
                 lang = str(key)
         lang = "'" + lang + "'"
 
@@ -653,7 +655,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         l = QgsSettings().value("locale/userLocale", QVariant)
         lang = ""
         for key, values in self.LANG.items():
-            if values.__contains__(l):
+            if l in values or str(l)[:2] in values:
                 lang = str(key)
         lang = "'" + lang + "'"
 
@@ -685,6 +687,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
 
         # lista area from thesaurus
         search_dict = {
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.7' + "'"
         }
@@ -715,6 +718,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         # Load thesaurus values for TMA fields
         # 10.1 - Denominazione collocazione
         search_dict_ldcn = {
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.1' + "'"  # Correct code for denominazione collocazione
         }
@@ -738,6 +742,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         # 10.2 - Tipologia Collocazione (ldct)
         search_dict_ldct = {
 
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.2' + "'"
         }
@@ -762,6 +767,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         
         # 10.3 - Località
         search_dict_localita = {
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.3' + "'"
         }
@@ -784,6 +790,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
             
         # 10.15 - Settore
         search_dict_settore = {
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.15' + "'"
         }
@@ -804,6 +811,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         
         # 10.5 - Denominazione Scavo
         search_dict_scan = {
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.5' + "'"
         }
@@ -827,6 +835,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         # 10.4 - Fascia cronologica (dtzg)
         search_dict_dtzg = {
 
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.4' + "'"
         }
@@ -851,6 +860,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         # 10.6 - Tipologia Acquisizione (aint)
         search_dict_aint = {
 
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.6' + "'"
         }
@@ -3971,6 +3981,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
                 
                 # Get areas that belong to this località
                 search_dict_area = {
+                    'lingua': "'" + self.L.upper() + "'",
                     'nome_tabella': 'tma_materiali_archeologici',
                     'tipologia_sigla': "'10.7'",
                     'parent_sigla': f"'{localita_sigla}'"
@@ -4020,6 +4031,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
 
                 # Get settori that belong to this area
                 search_dict_settore = {
+                    'lingua': "'" + self.L.upper() + "'",
                     'nome_tabella': 'tma_materiali_archeologici',
                     'tipologia_sigla': "'10.15'",
                     'parent_sigla': f"'{area_sigla}'"
@@ -4064,7 +4076,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         l = QgsSettings().value("locale/userLocale", QVariant)[0:2]
         lang = ""
         for key, values in self.LANG.items():
-            if values.__contains__(l):
+            if l in values or str(l)[:2] in values:
                 lang = str(key)
         lang = "'" + lang + "'"
         
@@ -4206,6 +4218,7 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
         current_settore = self.comboBox_settore.currentText()
 
         search_dict = {
+            'lingua': "'" + self.L.upper() + "'",
             'nome_tabella': "'" + 'tma_materiali_archeologici' + "'",
             'tipologia_sigla': "'" + '10.15' + "'"
         }
@@ -4484,32 +4497,27 @@ class pyarchinit_Tma(QDialog, MAIN_DIALOG_CLASS):
     def setup_documentation_delegates(self):
         """Setup delegates for photo and drawing documentation tables."""
         
-        # Load photo types from thesaurus
-        ftap_values = []
+        # 10.8 = tipo di foto, 10.9 = tipo di disegno. Fino alla 5.33.2 le foto
+        # si leggevano dalla 10.9: chi ha riempito solo quella le ritrova qui.
+        ftap_values, drat_values = [], []
         if self.DB_MANAGER and self.DB_MANAGER != "":
-            # La lingua nel thesaurus è **maiuscola** (`IT`): questa
-            # copia la chiedeva minuscola e il menu non si riempiva mai.
             from modules.utility.thesaurus_voci import voci_vocabolario
+            lingua = self.L if hasattr(self, 'L') else 'it'
             ftap_values = voci_vocabolario(
-                self.DB_MANAGER, 'tma_materiali_archeologici', '10.9',
-                lingua=self.L if hasattr(self, 'L') else 'it')
-        
+                self.DB_MANAGER, 'tma_materiali_archeologici', '10.8', lingua=lingua)
+            drat_values = voci_vocabolario(
+                self.DB_MANAGER, 'tma_materiali_archeologici', '10.9', lingua=lingua)
+            if not ftap_values:
+                ftap_values, drat_values = drat_values, []
+            drat_values = drat_values or [
+                "pianta", "sezione", "prospetto", "assonometria", "dettaglio", "schizzo"]
+
         # If we have photo types, set delegate for first column of photo table
         if ftap_values and hasattr(self, 'tableWidget_foto'):
             self.delegateFotoTipo = ComboBoxDelegate()
             self.delegateFotoTipo.def_values(ftap_values)
             self.delegateFotoTipo.def_editable('True')
             self.tableWidget_foto.setItemDelegateForColumn(0, self.delegateFotoTipo)
-        
-        # For drawings, we might need drawing types from thesaurus too
-        # Currently using free text, but could be enhanced
-        
-        # Load drawing types from thesaurus if available
-        drat_values = []
-        if self.DB_MANAGER and self.DB_MANAGER != "":
-            # Assumiamo che ci sia un tipo per i disegni (es. 10.16)
-            # Per ora usiamo valori predefiniti
-            drat_values = ["pianta", "sezione", "prospetto", "assonometria", "dettaglio", "schizzo"]
         
         # Set delegate for drawing type column if we have values
         if drat_values and hasattr(self, 'tableWidget_disegni'):

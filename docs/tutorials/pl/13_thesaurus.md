@@ -133,6 +133,10 @@ Język terminu.
 - ES (hiszpański)
 - AR (arabski)
 - CA (kataloński)
+- RO (rumuński)
+- PT (portugalski)
+- EL (grecki)
+- PL (polski)
 
 ---
 
@@ -162,6 +166,27 @@ Poziom w hierarchii (0 = korzeń, 1 = pierwszy poziom itd.).
 ---
 
 ## Funkcje specjalne
+
+### Własny tezaurus i inne języki
+
+Tezaurus należy do projektu. Nowa baza danych jest na początku **pusta**; hasła przykładowe, w 11 językach, znajdują się tylko w przykładowej bazie danych (`resources/dbfiles/pyarchinit_db.sqlite`): można ich używać, uzupełniać je, zmieniać albo usunąć wszystkie i zacząć od nowa. Wtyczka nigdy sama nie dodaje haseł.
+
+**Terminy zapisane w innym języku.** Listy rozwijane pokazują najpierw hasła w języku QGIS, a potem te, które istnieją tylko w innym języku, oznaczone jego kodem: `Strato di cenere (it)`. Oznaczenie widać tylko na ekranie: w rekordzie zapisuje się `Strato di cenere`.
+
+**Dodaj tłumaczenie.** Otwórz hasło, naciśnij przycisk, wybierz język i wpisz termin oraz opis: nowe hasło ma ten sam **skrót**, który łączy tłumaczenia. Dla haseł przykładowych tłumaczenie jest już podpowiedziane. Przy zmianie skrótu lub usuwaniu hasła karta pyta, czy zrobić to samo z jego tłumaczeniami.
+
+**Jeden skrót na termin.** Jeśli dwa terminy na tej samej liście mają ten sam skrót, ich tłumaczeń nie da się powiązać.
+
+### Importuj z SKOS
+
+Przycisk **Importuj z SKOS** przenosi do Twojego tezaurusa terminy pyArchInit opublikowane w repozytorium słowników Extended Matrix. Przydaje się w nowej bazie danych, która na początku jest pusta.
+
+1. Wybierz kartę i naciśnij **Pobierz z repozytorium** albo otwórz plik `.ttl` przyciskiem **Otwórz plik…**.
+2. Wybierz listy i języki. Obok każdego języka widać, ile terminów ma źródło.
+3. Sprawdź podgląd i odznacz to, czego nie chcesz.
+4. Naciśnij **Importuj** i potwierdź.
+
+Do czasu potwierdzenia nic nie jest zapisywane, a Twoje hasła pozostają bez zmian. **Inne niż Twoje**: hasło nie jest zaznaczone; jeśli je zaznaczysz, tekst źródła zastąpi Twój. **Niejednoznaczny skrót**: skrót oznacza kilka terminów i hasło nie jest importowane. Tłumaczenia otrzymują skrót, którego już używasz. Usunięte hasło zostanie ponownie zaproponowane jako nowe.
 
 ### Podpowiedzi GPT
 

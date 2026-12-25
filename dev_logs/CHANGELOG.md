@@ -5,6 +5,91 @@
 
 ---
 
+## [fix] - 2026-12-23 — Vocabolario d'esempio: «Strato di crollo» — 5.33.4-alpha
+
+#### Removed / Tolto
+- **IT —** «Strato di crollo» da US 2.4: il crollo è una definizione stratigrafica e in 2.3 c'è «Crollo». In 11 lingue; i thesaurus dei progetti restano com'erano.
+- **EN** — "Collapse layer" removed from US list 2.4: "Collapse" is in the stratigraphic list 2.3.
+
+---
+
+## [fix] - 2026-12-23 — Vocabolario d'esempio, secondo giro; liste foto e disegni della TMA — 5.33.3-alpha
+
+#### Fixed / Corretto
+- **IT — Scheda TMA**: il tipo di foto si legge dalla lista 10.8 e il tipo di disegno dalla 10.9, come nel progetto di Festòs. Prima le foto venivano dalla 10.9 e i disegni da un elenco fisso, che ora è anche nel vocabolario d'esempio in 11 lingue. Chi ha riempito solo la 10.9 ritrova lì le foto. I nomi delle due liste, scambiati per errore nella 5.33.2, tornano quelli di prima.
+- **IT — US 2.3 → 2.4**: «Blocco di malta», «Assito di legno», «Struttura in muratura» e «Strato di macerie» sono definizioni interpretate; in 2.3 entra «Crollo».
+- **IT — US 2.7 Consistenza/texture**: completata (molto, abbastanza e poco tenace, friabile, compatta, porosa, granulosa).
+- **IT — Struttura 6.6 → Tomba 7.4**: «Taglio nuda terra»; «Cappuccina» e «Cassa laterizia» c'erano già in 7.4.
+- **IT — Sito 1.1**: sondaggio e trincea solo al singolare.
+- **IT — TMA 10.5 Denominazione scavo**: contiene nomi di scavo, che ogni progetto ha i suoi: fuori dal vocabolario comune; nel database d'esempio «Scavi Acropoli 2021» e simili. Pagine dei codici corrette in 11 lingue (10.5, 10.8, 10.9).
+- **EN** — TMA form: photo types now come from list 10.8 and drawing types from 10.9. Example vocabulary: more interpretive terms moved to 2.4, "Collapse" added to 2.3, list 2.7 completed, grave types moved to 7.4, list 10.5 holds excavation names (project data, no longer in the shared vocabulary).
+
+I thesaurus dei progetti restano com'erano / Project thesauri are untouched.
+
+---
+
+## [fix] - 2026-12-23 — Vocabolario d'esempio: voci nella lista giusta — 5.33.2-alpha
+
+#### Fixed / Corretto
+- **IT — US, 2.3 Definizione stratigrafica**: tolti i sette «Reperto …» (vanno nei materiali); «Cavi», «Materiali eterogenei» ed «Elemento in cemento» passano a 2.4 Definizione interpretata.
+- **IT — US**: «Grumi di manganese» passa dai componenti organici (2.14) agli inorganici (2.15).
+- **IT — Inventario materiali**: «Medioadriatica» passa da Tipo reperto (3.1) a Classe materiale (3.2); tolta «Sigillata africana» da 3.1, perché in 3.2 c'è già «Terra Sigillata Africana».
+- **IT — Refusi in italiano**: «Siggillata», «interessa archeologico», «Blu'»; tolte tre soprintendenze scritte due volte.
+- **IT — Scheda Thesaurus**: la lista TMA 10.9 riempie il tipo di foto, ma si chiamava «Tipo disegno»: scambiati i nomi di 10.8 e 10.9.
+- **EN** — Example vocabulary: finds removed from the stratigraphic definitions, interpretive terms moved to 2.4, manganese nodules to inorganic components, pottery classes to list 3.2; Italian typos fixed; names of TMA lists 10.8 and 10.9 swapped (10.9 is the photo type).
+
+Cambia solo il vocabolario d'esempio, in 11 lingue: i thesaurus dei progetti restano com'erano / Only the example vocabulary changes; project thesauri are untouched.
+
+---
+
+## [fix] - 2026-12-23 — Scheda Thesaurus: tolta la ricerca su vast-lab.org — 5.33.1-alpha
+
+#### Removed / Tolto
+- **IT —** La scheda cercava da sola il termine su vast-lab.org a ogni voce mostrata e a ogni lettera scritta; il sito ora rifiuta le richieste del plugin e usciva l'errore «403 Forbidden». La ricerca è tolta (`find_text`). Il riquadro in basso resta per i suggerimenti e per l'elenco delle sigle.
+- **EN** — Thesaurus form: removed the automatic vast-lab.org lookup, which ran on every record and keystroke and now fails with "403 Forbidden".
+
+---
+
+## [feat] - 2026-12-23 — «Importa da SKOS» nella scheda Thesaurus — 5.33.0-alpha
+
+#### Added / Aggiunto
+- **IT — «Importa da SKOS»** (`gui/thesaurus_skos_dialog.py`, `modules/db/skos_import.py`): porta nel thesaurus del progetto le liste di pyArchInit pubblicate in `ExtendedMatrix/vocabularies`, scaricate dal repository o da un file `.ttl`. Si scelgono scheda, liste e lingue; l'anteprima dice che cosa è nuovo, che cosa aggiunge una traduzione, che cosa è diverso. Si scrive solo ciò che è selezionato e confermato, in una transazione sola. Le voci del progetto non cambiano se l'utente non lo chiede; le traduzioni prendono la sigla che il progetto usa già; una sigla che indica più termini non si importa.
+- **IT — Lettore Turtle** (`modules/utility/turtle_reader.py`) senza dipendenze nuove: sui file SKOS del repository legge gli stessi dati di rdflib.
+- **EN** — New "Import from SKOS" button in the Thesaurus form: brings the published pyArchInit lists into the project thesaurus (download or `.ttl` file), with list/language choice and a preview; nothing is written before confirmation and existing entries are never changed unless selected. Dependency-free Turtle reader.
+
+#### Changed / Modificato
+- **IT —** Vocabolario d'esempio: la sigla «%» (Percentuale, lista 3.10) è ora `PCT`, perché un segno solo non può diventare un indirizzo SKOS.
+- **EN** — Example vocabulary: code "%" is now `PCT`.
+
+#### Docs / Test
+- Tutorial 13 in 11 lingue. Nuovo `test_skos_import.py`: lettore, confronto, scrittura su SQLite e PostgreSQL (contatore compreso), finestra. Provato con la scheda vera su un database vuoto: scaricamento, importazione, tendina della scheda US.
+- Database: nessun effetto finché non si importa.
+
+---
+
+## [feat] - 2026-12-23 — Il thesaurus è del progetto: ripiego fra lingue e «Aggiungi traduzione» — 5.32.0-alpha
+
+#### Changed / Modificato
+- **IT — Il plugin non scrive più voci nel thesaurus.** La 5.30.0 e la 5.31.0 aggiungevano da sole il vocabolario d'esempio a ogni database aperto (e, da prima, gli aggiornamenti scrivevano voci di UT, cantiere, fauna e ceramica): una lista cancellata tornava alla connessione dopo. Tolto tutto, su SQLite e PostgreSQL. Un database nuovo nasce con il thesaurus **vuoto** (tolte le 90 voci di fauna dal modello `pyarchinit.sqlite`); le voci d'esempio stanno solo in `resources/dbfiles/pyarchinit_db.sqlite`, ora in 11 lingue, riempito con `scripts/fill_example_thesaurus.py`.
+- **IT — Database già aperti con la 5.30/5.31:** le voci aggiunte restano. `scripts/remove_example_thesaurus.py <database>` le conta per lingua; con `--lingue pl,ro --esegui` toglie solo le righe rimaste uguali all'esempio. Prima fare una copia.
+- **IT — Vocabolario d'esempio riordinato:** nella stessa lista una sigla poteva indicare voci diverse (`VER` = Vernice nera e Vernice rossa), quindi 59 termini non avevano traduzione. Ora ogni termine ha la sua sigla, unica anche senza contare le maiuscole, i 59 termini sono tradotti e i doppioni tolti (830 voci delle schede per lingua). Le schede salvano il testo, non la sigla: i record non cambiano.
+- **EN** — The plugin no longer writes thesaurus entries into any database (5.30/5.31 did, and re-added deleted lists). New databases start with an empty thesaurus; the example vocabulary lives only in the example database, in 11 languages. A script counts/removes the entries added by 5.30/5.31. Example codes are now unique per term and 59 missing terms were translated.
+
+#### Added / Aggiunto
+- **IT — Ripiego nelle tendine** (`modules/db/thesaurus_lookup.py`, `modules/utility/thesaurus_fallback_view.py`): dopo le voci nella lingua di QGIS compaiono quelle che esistono solo in un'altra lingua, segnalate a schermo («Strato di cenere (it)»); nel record va il testo pulito. In 17 schede.
+- **IT — «Aggiungi traduzione» nella scheda Thesaurus** (`gui/thesaurus_translation_dialog.py`): stessa sigla, lingua a scelta fra quelle mancanti, traduzione già proposta per le voci d'esempio. Cambiando la sigla o eliminando una voce la scheda chiede se farlo anche nelle traduzioni.
+- **EN** — Drop-downs also show entries that exist only in another language, marked on screen only; new "Add translation" button in the Thesaurus form.
+
+#### Fixed / Corretto
+- **IT —** Sei schede (Sito, Struttura, Tomba, Individui, Materiali, Lapidei) riconoscevano l'inglese solo come `en_US`: con `en` o `en_GB` le tendine non filtravano la lingua. Ora in tutte le schede bastano le prime due lettere (`de_AT`, `pt_BR`).
+- **IT —** TMA cercava nel thesaurus senza indicare la lingua: con più lingue nel database mostrava voci in una lingua qualunque.
+- **EN** — Six forms recognised English only as `en_US`; TMA looked up the thesaurus without a language.
+
+#### Docs / Test
+- Tutorial 13 e 35 in 11 lingue. Nuovo `test_thesaurus_progetto.py`: nessuna voce scritta dagli aggiornamenti (SQLite e PostgreSQL), modello vuoto, esempio completo, ripiego, traduzioni, lingua di QGIS. Tolti i test della vecchia semina. Dieci schede aperte in inglese, polacco e italiano su una copia del database d'esempio.
+
+---
+
 ## [feat] - 2026-12-21 — I messaggi della gestione cantiere in 11 lingue — 5.31.0-alpha
 
 #### Changed / Modificato

@@ -133,6 +133,10 @@ Langue du terme.
 - ES (Espagnol)
 - AR (Arabe)
 - CA (Catalan)
+- RO (Roumain)
+- PT (Portugais)
+- EL (Grec)
+- PL (Polonais)
 
 ---
 
@@ -162,6 +166,27 @@ Niveau dans la hiérarchie (0=racine, 1=premier niveau, etc.).
 ---
 
 ## Fonctionnalités Spéciales
+
+### Votre thésaurus et les autres langues
+
+Le thésaurus appartient au projet. Une nouvelle base de données est **vide** ; les entrées d'exemple, en 11 langues, se trouvent uniquement dans la base d'exemple (`resources/dbfiles/pyarchinit_db.sqlite`) : on peut les utiliser, les compléter, les modifier ou tout effacer et recommencer. Le plugin n'ajoute jamais d'entrées de lui-même.
+
+**Termes écrits dans une autre langue.** Les listes déroulantes montrent d'abord les entrées dans la langue de QGIS, puis celles qui n'existent que dans une autre langue, signalées par son code : `Strato di cenere (it)`. L'indication n'apparaît qu'à l'écran : la fiche enregistre `Strato di cenere`.
+
+**Ajouter une traduction.** Ouvrez une entrée, appuyez sur le bouton, choisissez la langue et saisissez le terme et la description : la nouvelle entrée a le même **sigle**, qui relie les traductions. Pour les entrées d'exemple, la traduction est déjà proposée. Quand on change le sigle ou supprime une entrée, la fiche demande s'il faut faire de même pour ses traductions.
+
+**Un sigle par terme.** Si deux termes d'une même liste ont le même sigle, leurs traductions ne peuvent pas être reliées.
+
+### Importer depuis SKOS
+
+Le bouton **Importer depuis SKOS** apporte dans votre thésaurus les termes de pyArchInit publiés dans le dépôt de vocabulaires d'Extended Matrix. C'est pratique pour une nouvelle base de données, qui est vide au départ.
+
+1. Choisissez la fiche et appuyez sur **Télécharger depuis le dépôt**, ou ouvrez un fichier `.ttl` avec **Ouvrir un fichier…**.
+2. Choisissez les listes et les langues. À côté de chaque langue figure le nombre de termes de la source.
+3. Vérifiez l'aperçu et décochez ce que vous ne voulez pas.
+4. Appuyez sur **Importer** et confirmez.
+
+Rien n'est écrit avant votre confirmation, et vos entrées restent telles quelles. **Différente de la vôtre** : l'entrée n'est pas sélectionnée ; si vous la sélectionnez, le texte de la source remplace le vôtre. **Sigle ambigu** : le sigle désigne plusieurs termes et l'entrée n'est pas importée. Les traductions prennent le sigle que vous utilisez déjà. Une entrée supprimée est de nouveau proposée comme nouvelle.
 
 ### Suggestions GPT
 

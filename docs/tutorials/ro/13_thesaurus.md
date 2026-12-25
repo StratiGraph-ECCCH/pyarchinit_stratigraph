@@ -133,6 +133,10 @@ Limba termenului.
 - ES (Spaniolă)
 - AR (Arabă)
 - CA (Catalană)
+- RO (Română)
+- PT (Portugheză)
+- EL (Greacă)
+- PL (Poloneză)
 
 ---
 
@@ -162,6 +166,27 @@ Nivelul în ierarhie (0=rădăcină, 1=primul nivel, etc.).
 ---
 
 ## Funcții Speciale
+
+### Thesaurusul dumneavoastră și celelalte limbi
+
+Thesaurusul aparține proiectului. O bază de date nouă este **goală**; intrările de exemplu, în 11 limbi, se află doar în baza de date de exemplu (`resources/dbfiles/pyarchinit_db.sqlite`): pot fi folosite, completate, modificate sau șterse toate pentru a începe din nou. Pluginul nu adaugă niciodată intrări de la sine.
+
+**Termeni scriși în altă limbă.** Listele derulante arată întâi intrările în limba QGIS, apoi pe cele care există doar în altă limbă, marcate cu codul limbii: `Strato di cenere (it)`. Marcajul apare doar pe ecran: în înregistrare se salvează `Strato di cenere`.
+
+**Adaugă traducere.** Deschideți o intrare, apăsați butonul, alegeți limba și scrieți termenul și descrierea: noua intrare are același **cod** (sigla), care leagă traducerile. Pentru intrările de exemplu traducerea este deja propusă. Când schimbați codul sau ștergeți o intrare, fișa întreabă dacă să facă la fel și pentru traduceri.
+
+**Un cod pentru fiecare termen.** Dacă doi termeni din aceeași listă au același cod, traducerile lor nu pot fi legate.
+
+### Importă din SKOS
+
+Butonul **Importă din SKOS** aduce în thesaurusul dumneavoastră termenii pyArchInit publicați în depozitul de vocabulare Extended Matrix. Este util pentru o bază de date nouă, care pornește goală.
+
+1. Alegeți fișa și apăsați **Descarcă din depozit** sau deschideți un fișier `.ttl` cu **Deschide fișier…**.
+2. Alegeți listele și limbile. Lângă fiecare limbă apare numărul de termeni din sursă.
+3. Verificați previzualizarea și debifați ce nu doriți.
+4. Apăsați **Importă** și confirmați.
+
+Nu se scrie nimic până nu confirmați, iar intrările dumneavoastră rămân neschimbate. **Diferită de a dumneavoastră**: intrarea nu este selectată; dacă o selectați, textul sursei îl înlocuiește pe al dumneavoastră. **Siglă ambiguă**: sigla desemnează mai mulți termeni, iar intrarea nu se importă. Traducerile iau sigla pe care o folosiți deja. O intrare ștearsă este propusă din nou ca nouă.
 
 ### Sugestii GPT
 

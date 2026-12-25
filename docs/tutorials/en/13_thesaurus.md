@@ -133,6 +133,10 @@ Term language.
 - ES (Spanish)
 - AR (Arabic)
 - CA (Catalan)
+- RO (Romanian)
+- PT (Portuguese)
+- EL (Greek)
+- PL (Polish)
 
 ---
 
@@ -162,6 +166,27 @@ Level in hierarchy (0=root, 1=first level, etc.).
 ---
 
 ## Special Features
+
+### Your thesaurus and the other languages
+
+The thesaurus belongs to the project. A new database starts **empty**; the example entries, in 11 languages, are only in the example database (`resources/dbfiles/pyarchinit_db.sqlite`): you can use them, add to them, change them, or delete them all and start again. The plugin never adds entries by itself.
+
+**Terms written in another language.** Drop-down lists show the entries in the QGIS language first, then those that exist only in another language, marked with the language code: `Strato di cenere (it)`. The mark is only on screen: the record stores `Strato di cenere`.
+
+**Add translation.** Open an entry, press the button, choose the language and type the term and description: the new entry has the same **code** (sigla), which is what links translations. For the example entries the translation is already suggested. When you change the code or delete an entry, the form asks whether to do the same for its translations.
+
+**One code per term.** If two terms in the same list share a code, their translations cannot be linked.
+
+### Import from SKOS
+
+The **Import from SKOS** button brings the pyArchInit terms published in the Extended Matrix vocabulary repository into your thesaurus. It is handy for a new database, which starts empty.
+
+1. Choose the form and press **Download from the repository**, or open a `.ttl` file with **Open file…**.
+2. Choose the lists and languages. Next to each language is the number of terms the source has.
+3. Check the preview and untick what you do not want.
+4. Press **Import** and confirm.
+
+Nothing is written until you confirm, and your entries stay as they are. **Different from yours**: the entry is not selected; if you select it, the source text replaces yours. **Ambiguous code**: the code stands for several terms and the entry is not imported. Translations take the code you already use. An entry you deleted is offered again as new.
 
 ### GPT Suggestions
 
